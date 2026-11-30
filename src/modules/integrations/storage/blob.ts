@@ -1,5 +1,5 @@
 import "server-only";
-import { del, get, put } from "@vercel/blob";
+import { del, get, head, put } from "@vercel/blob";
 import { AppError, IntegrationNotConfiguredError } from "@/lib/errors";
 
 /**
@@ -45,6 +45,12 @@ export async function readBlob(pathnameOrUrl: string, kind: BlobKind, max: numbe
 
 export async function putBlob(pathname: string, buf: Buffer, contentType: string, kind: BlobKind) {
   return put(pathname, buf, { access: access(kind), token: blobToken(kind), contentType, addRandomSuffix: false, allowOverwrite: false });
+}
+
+/** O arquivo ainda existe no Blob? (false só quando o Blob responde que não existe; erro de rede = considera que existe) */
+export async function blobExists(pathnameOrUrl: string, kind: BlobKind): Promise<boolean> {
+  try { await head(pathnameOrUrl, { token: blobToken(kind) }); return true; }
+  catch (e) { return !(e instanceof Error && /not.?found|does not exist|404/i.test(`${e.name} ${e.message}`)); }
 }
 
 export async function deleteBlob(pathnameOrUrl: string, kind: BlobKind) {

@@ -4,7 +4,7 @@ import { Prisma, type CostItemCategory } from "@prisma/client";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { normalizeCnpj } from "@/modules/companies/cnpj";
-import { deleteImage } from "@/modules/integrations/storage";
+import { deleteImage, imageExists } from "@/modules/integrations/storage";
 import { MAX_PRODUCT_IMAGES } from "./limits";
 import { computeCost, normalizePrincipal, parseDecimal, parseMoney, parsePercentBps, toMm, LEAD_TIMES } from "./cost";
 
@@ -140,7 +140,12 @@ export async function saveProduct(actorId: string, raw: unknown) {
     warranty: f.warranty, careInstructions: f.careInstructions, seoTitle: f.seoTitle, seoDescription: f.seoDescription,
   };
 
-  const removedStorageKeys: string[] = [];
+  const removedStorageKeys: { key: string; url: string }[] = [];
+  // fotos novas no formulário: o arquivo precisa existir (um rascunho antigo, de outra aba ou do navegador, pode trazer foto já apagada)
+  const existingIds = f.id ? new Set((await db.productImage.findMany({ where: { productId: f.id }, select: { id: true } })).map((i) => i.id)) : new Set<string>();
+  const newImgs = f.images.filter((i) => !i.id || !existingIds.has(i.id));
+  const missing = (await Promise.all(newImgs.map(async (i) => ((await imageExists(i.storageKey, i.url)) ? null : i)))).filter(Boolean);
+  if (missing.length) throw new AppError("IMAGE_MISSING", `${missing.length === 1 ? "1 foto não existe" : `${missing.length} fotos não existem`} mais no armazenamento (provavelmente vieram de um rascunho antigo). Remova as fotos marcadas como “não encontrada” e envie os arquivos de novo.`, 422);
   try {
     const productId = await db.$transaction(async (tx) => {
       const before = isEdit ? await tx.product.findUnique({ where: { id: f.id! }, include: { suppliers: true, costItems: true } }) : null;
@@ -155,7 +160,7 @@ export async function saveProduct(actorId: string, raw: unknown) {
       // ---- Fotos: mantém, reordena (1ª = principal), cria e remove
       const existingImgs = await tx.productImage.findMany({ where: { productId: pid } });
       const keepIds = new Set(f.images.map((i) => i.id).filter(Boolean) as string[]);
-      for (const img of existingImgs) if (!keepIds.has(img.id)) { removedStorageKeys.push(img.storageKey ?? ""); await tx.productImage.delete({ where: { id: img.id } }); }
+      for (const img of existingImgs) if (!keepIds.has(img.id)) { removedStorageKeys.push({ key: img.storageKey ?? "", url: img.url }); await tx.productImage.delete({ where: { id: img.id } }); }
       for (const [position, img] of f.images.entries()) {
         const alt = img.alt || `${f.name} — foto ${position + 1}`;
         if (img.id && existingImgs.some((e) => e.id === img.id)) await tx.productImage.update({ where: { id: img.id }, data: { position, alt } });
@@ -217,7 +222,8 @@ export async function saveProduct(actorId: string, raw: unknown) {
       });
       return pid;
     });
-    await Promise.all(removedStorageKeys.filter(Boolean).map(deleteImage));
+    // só apaga o arquivo se nenhuma outra foto de produto, categoria, orçamento ou entrega ainda usa o mesmo arquivo
+    for (const r of removedStorageKeys.filter((x) => x.key)) if (!(await imageInUse(r.key, r.url))) await deleteImage(r.key);
     return { id: productId };
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
@@ -230,6 +236,17 @@ export async function saveProduct(actorId: string, raw: unknown) {
 }
 
 // =====================================================================
+/** O arquivo da foto ainda é usado em algum lugar? (produto, categoria, item de orçamento ou entrega) */
+async function imageInUse(key: string, url: string) {
+  const [imgs, cats, quoteItems, deliveries] = await Promise.all([
+    db.productImage.count({ where: { OR: [{ storageKey: key }, { url }] } }),
+    db.category.count({ where: { imageUrl: url } }),
+    db.quoteItem.count({ where: { imageUrl: url } }),
+    db.$queryRaw<{ n: bigint }[]>`SELECT count(*)::bigint AS n FROM "Delivery" WHERE "items"::text LIKE ${`%${url}%`}`,
+  ]);
+  return imgs + cats + quoteItems + Number(deliveries[0]?.n ?? 0) > 0;
+}
+
 // Carregar para o formulário (editar / duplicar)
 // =====================================================================
 export async function loadProductForm(id: string, duplicate = false) {

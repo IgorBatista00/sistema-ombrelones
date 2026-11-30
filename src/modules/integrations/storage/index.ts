@@ -1,9 +1,9 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { AppError, IntegrationNotConfiguredError } from "@/lib/errors";
-import { BLOB_PREFIX, checkRef, deleteBlob, isBlob, putBlob, readBlob } from "./blob";
+import { BLOB_PREFIX, blobExists, checkRef, deleteBlob, isBlob, putBlob, readBlob } from "./blob";
 import type { UploadInput } from "./uploads";
 
 /**
@@ -72,6 +72,13 @@ export async function readLocal(key: string) {
   } catch {
     throw new AppError("NOT_FOUND", "Arquivo não encontrado.", 404);
   }
+}
+
+/** A foto ainda existe no armazenamento? (para não gravar no produto uma foto cujo arquivo já foi apagado) */
+export async function imageExists(key: string | null | undefined, url: string): Promise<boolean> {
+  if (isBlob() && (key?.startsWith(BLOB_PREFIX.image) || /\.public\.blob\.vercel-storage\.com\//.test(url))) return blobExists(key || url, "image");
+  if (process.env.STORAGE_PROVIDER === "local" && key) return access(path.join(localDir(), safeKey(key))).then(() => true, () => false);
+  return true;
 }
 
 export async function deleteImage(key: string | null | undefined) {
