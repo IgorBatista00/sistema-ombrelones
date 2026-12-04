@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { QuoteKanban } from "@/components/admin/quote-kanban";
 import { orderCategoryOptions } from "@/modules/quotes/categories";
+import { PERIOD_LABEL, periodRange, type FunnelPeriod } from "@/modules/quotes/funnel";
 
 export const metadata = { title: "Funil de orçamentos" };
 
@@ -13,12 +14,25 @@ export default async function Funnel({ searchParams }: { searchParams: Promise<R
   await requireAdminPage("ORDERS");
   const f = funnelFilterSchema.parse(await searchParams);
   const [cards, cats] = await Promise.all([funnelCards(f), orderCategoryOptions()]);
-  const filtered = !!(f.q || f.criadoDe || f.criadoAte || f.fechadoDe || f.fechadoAte || f.categoria);
+  const filtered = !!(f.q || f.criadoDe || f.criadoAte || f.fechadoDe || f.fechadoAte || f.categoria || (f.periodo && f.periodo !== "total"));
+  const manualDates = !!(f.criadoDe || f.criadoAte || f.fechadoDe || f.fechadoAte);
+  const period: FunnelPeriod = f.periodo ?? (manualDates ? ("" as FunnelPeriod) : "total");
+  const pr = periodRange(f.periodo);
+  const br = (d: string) => d.split("-").reverse().join("/");
+  // atalho mantém busca e categoria e troca as datas digitadas pelo período
+  const quick = (p: FunnelPeriod) => { const sp = new URLSearchParams(); if (f.q) sp.set("q", f.q); if (f.categoria) sp.set("categoria", f.categoria); if (p !== "total") sp.set("periodo", p); const s = sp.toString(); return `/admin/funil${s ? `?${s}` : ""}`; };
   const closedFilter = !!(f.fechadoDe || f.fechadoAte);
   return (
     <>
       <PageHead title="Funil de orçamentos" subtitle="Todo orçamento salvo entra aqui. Arraste os cartões entre as colunas para fechar, perder ou reabrir."
         action={<Link href="/admin/orcamentos/novo" className="inline-flex h-10 items-center rounded bg-accent px-5 text-sm text-accent-ink">Novo orçamento</Link>} />
+      <nav className="mb-3 flex flex-wrap items-center gap-2" aria-label="Período rápido" data-funnel-period>
+        {(["semana", "mes", "total"] as FunnelPeriod[]).map((p) => (
+          <Link key={p} href={quick(p)} aria-current={period === p ? "page" : undefined}
+            className={`rounded-full border px-4 py-1.5 text-sm ${period === p ? "border-ink bg-ink text-canvas" : "border-line bg-white hover:border-ink/50"}`}>{PERIOD_LABEL[p]}</Link>
+        ))}
+        <span className="text-xs text-muted">{pr ? `${br(pr.from)} a ${br(pr.to)} · em aberto pela data de criação; fechados e perdidos pela data de fechamento` : manualDates ? "Período pelas datas escolhidas abaixo" : "Todos os orçamentos"}</span>
+      </nav>
       <form className="card mb-5 grid gap-3 p-4 md:grid-cols-[1.4fr_1fr_auto_auto_auto] md:items-end" role="search">
         <label className="block text-xs text-muted">Buscar
           <Input name="q" defaultValue={f.q} placeholder="Cliente ou nº (ex.: NOV-0042)" className="mt-1 h-10" />

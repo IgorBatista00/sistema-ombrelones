@@ -44,6 +44,22 @@ export function dayRange(from?: string, to?: string) {
   return r.gte || r.lt ? r : null;
 }
 
+/** Atalhos de período do funil (datas no fuso de Brasília). Semana = segunda a domingo; mês = do dia 1 ao último dia. */
+export type FunnelPeriod = "semana" | "mes" | "total";
+export const PERIOD_LABEL: Record<FunnelPeriod, string> = { semana: "Esta semana", mes: "Mês atual", total: "Total" };
+export function periodRange(p: FunnelPeriod | undefined, now = new Date()): { from: string; to: string } | null {
+  if (!p || p === "total") return null;
+  const br = new Date(now.getTime() - 3 * 3_600_000); // "agora" em Brasília (UTC−3)
+  const ymd = (d: Date) => d.toISOString().slice(0, 10);
+  if (p === "mes") {
+    const y = br.getUTCFullYear(), m = br.getUTCMonth();
+    return { from: ymd(new Date(Date.UTC(y, m, 1))), to: ymd(new Date(Date.UTC(y, m + 1, 0))) };
+  }
+  const dow = (br.getUTCDay() + 6) % 7; // 0 = segunda
+  const mon = new Date(Date.UTC(br.getUTCFullYear(), br.getUTCMonth(), br.getUTCDate() - dow));
+  return { from: ymd(mon), to: ymd(new Date(mon.getTime() + 6 * 86_400_000)) };
+}
+
 export function funnelSummary(cards: { stage: Stage; totalCents: number }[]) {
   const by = (s: Stage) => cards.filter((c) => c.stage === s);
   const sum = (s: Stage) => by(s).reduce((a, c) => a + c.totalCents, 0);

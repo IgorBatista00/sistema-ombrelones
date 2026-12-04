@@ -40,3 +40,20 @@ describe("funil de orçamentos", () => {
     expect(s.avgTicket).toBe(4000);
   });
 });
+
+import { periodRange } from "@/modules/quotes/funnel";
+describe("atalhos de período do funil", () => {
+  it("mês atual e esta semana no fuso de Brasília", () => {
+    const now = new Date("2026-12-04T15:42:00Z"); // sexta 04/12 12:42 em Brasília
+    expect(periodRange("mes", now)).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+    expect(periodRange("semana", now)).toEqual({ from: "2026-11-30", to: "2026-12-06" });
+    expect(periodRange("total", now)).toBeNull();
+    expect(periodRange(undefined, now)).toBeNull();
+  });
+  it("virada de dia e de mês considera Brasília (UTC−3)", () => {
+    const now = new Date("2026-12-01T02:00:00Z"); // ainda 30/11 23:00 em Brasília (segunda)
+    expect(periodRange("mes", now)).toEqual({ from: "2026-11-01", to: "2026-11-30" });
+    expect(periodRange("semana", now)).toEqual({ from: "2026-11-30", to: "2026-12-06" });
+    expect(periodRange("semana", new Date("2026-12-06T23:00:00Z"))).toEqual({ from: "2026-11-30", to: "2026-12-06" }); // domingo 20:00
+  });
+});

@@ -8,7 +8,7 @@ import { computeAvailability, availabilityLabel } from "@/modules/inventory/avai
 import { cubicMeters } from "@/modules/products/cost";
 import { installmentError, installmentPlan, quoteTotals, validUntil } from "./totals";
 const todayBR = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-import { dayRange, planMove, stageOf, type Stage } from "./funnel";
+import { dayRange, periodRange, planMove, stageOf, type Stage } from "./funnel";
 import { cancelSaleForQuote, syncSaleFromQuote } from "@/modules/finance/sales";
 import { cancelDeliveryForQuote, syncDeliveryFromQuote } from "@/modules/deliveries/service";
 import { docCode, nextDocNumber, parseDocNumber } from "@/lib/doc-code";
@@ -217,6 +217,7 @@ export const funnelFilterSchema = z.object({
   criadoDe: z.string().optional().catch(undefined), criadoAte: z.string().optional().catch(undefined),
   fechadoDe: z.string().optional().catch(undefined), fechadoAte: z.string().optional().catch(undefined),
   categoria: z.string().max(60).optional().catch(undefined),
+  periodo: z.enum(["semana", "mes", "total"]).optional().catch(undefined), // atalho: salvos pela criação; fechados/perdidos pela data de fechamento
 });
 export type FunnelFilters = z.infer<typeof funnelFilterSchema>;
 
@@ -227,6 +228,16 @@ export async function funnelCards(f: FunnelFilters) {
   if (created) where.createdAt = created;
   if (closed) where.closedAt = closed;
   if (f.categoria) where.category = f.categoria === "sem" ? null : f.categoria;
+  const pr = periodRange(f.periodo);
+  const period = pr ? dayRange(pr.from, pr.to)! : null;
+  if (period) {
+    // em aberto: criados no período · decididos (fechados/perdidos): decididos no período
+    where.AND = [{ OR: [
+      { status: { in: ["RASCUNHO", "EMITIDO", "ENVIADO"] }, createdAt: period },
+      { status: { in: ["APROVADO", "RECUSADO", "EXPIRADO"] }, closedAt: period },
+      { status: { in: ["APROVADO", "RECUSADO", "EXPIRADO"] }, closedAt: null, createdAt: period },
+    ] }];
+  }
   if (f.q) {
     const n = parseDocNumber(f.q), up = f.q.toUpperCase();
     where.OR = [
