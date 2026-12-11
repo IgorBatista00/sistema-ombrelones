@@ -70,7 +70,7 @@ export function QuoteKanban({ initial, closedFilter }: { initial: FunnelCard[]; 
                   <li key={c.id} draggable onDragStart={(e) => { e.dataTransfer.setData("text/plain", c.id); e.dataTransfer.effectAllowed = "move"; setDrag(c.id); }} onDragEnd={() => { setDrag(null); setOver(null); }}
                     className={`group cursor-grab rounded-md border border-line bg-white p-3 shadow-sm transition active:cursor-grabbing ${drag === c.id ? "opacity-40" : ""}`} data-card={c.code}>
                     <div className="flex gap-3">
-                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded bg-[#ece8e1]">{c.imageUrl && <img src={c.imageUrl} alt="" className="h-full w-full object-cover" />}</div>
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded bg-tint">{c.imageUrl && <img src={c.imageUrl} alt="" className="h-full w-full object-cover" />}</div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2"><Link href={`/admin/orcamentos/${c.id}`} className="text-sm font-semibold hover:underline">{c.code}</Link><span className={`rounded-full px-2 py-0.5 text-[10.5px] ${CHIP[c.status]}`}>{STATUS_LABEL[c.status]}</span></div>
                         <p className="truncate text-sm" title={c.clientName}>{c.clientName}</p>

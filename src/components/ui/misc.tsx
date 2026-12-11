@@ -19,7 +19,7 @@ export function Notice({ tone = "neutral", title, children }: { tone?: "neutral"
 /** Espaço reservado para fotografia ainda não fornecida (nunca imagem genérica). */
 export function ImagePlaceholder({ label, className, icon = true }: { label: string; className?: string; icon?: boolean }) {
   return (
-    <div className={cn("flex h-full w-full items-center justify-center bg-line/70 text-muted", className)} aria-label={label} role="img">
+    <div className={cn("flex h-full w-full items-center justify-center bg-tint text-muted", className)} aria-label={label} role="img">
       {icon && <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1" aria-hidden>
         <path d="M4 18 Q20 4 36 18 Z" /><path d="M20 11v25M14 36h12" />
       </svg>}

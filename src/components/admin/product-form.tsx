@@ -178,7 +178,7 @@ export function ProductForm(props: {
           <Section n={1} title={`Imagens · ${v.images.length} de ${MAX_PRODUCT_IMAGES}`} hint="Até 8 fotos por produto. A primeira é a principal (vitrine e carrinho).">
             <div className="flex flex-wrap gap-3">
               {v.images.map((img, i) => (
-                <div key={img.url} className={`group relative h-32 w-32 overflow-hidden rounded border bg-[#ece8e1] ${broken.has(img.url) ? "border-danger" : "border-line"}`} data-img-broken={broken.has(img.url) || undefined}>
+                <div key={img.url} className={`group relative h-32 w-32 overflow-hidden rounded border bg-tint ${broken.has(img.url) ? "border-danger" : "border-line"}`} data-img-broken={broken.has(img.url) || undefined}>
                   <img src={img.url} alt={img.alt || `Foto ${i + 1}`} className="h-full w-full object-cover" onError={() => setBroken((b) => new Set(b).add(img.url))} />
                   {broken.has(img.url) && <span className="absolute inset-x-1 top-7 rounded bg-danger px-1.5 py-1 text-center text-[10px] leading-tight text-white">Foto não encontrada: remova (✕) e envie de novo</span>}
                   {i === 0 && <span className="absolute left-1 top-1 rounded bg-ink px-1.5 py-0.5 text-[10px] text-canvas">Principal</span>}

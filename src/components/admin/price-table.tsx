@@ -106,7 +106,7 @@ export function PriceTable({ initial, profiles }: { initial: Row[]; profiles: Pr
             {view.map((r) => (
               <tr key={r.id} className={`align-top ${sel.has(r.id) ? "bg-ink/[0.03]" : ""} ${r.archived ? "opacity-60" : ""}`} data-row={r.code ?? r.name}>
                 <td className="px-3 py-3"><input type="checkbox" checked={sel.has(r.id)} onChange={() => setSel((s) => { const n = new Set(s); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; })} aria-label={`Selecionar ${r.name}`} /></td>
-                <td className="px-3 py-3"><div className="h-16 w-16 overflow-hidden rounded bg-[#ece8e1]">{r.image ? <img src={r.image} alt={r.name} className="h-full w-full object-cover" loading="lazy" /> : <span className="grid h-full place-items-center text-[10px] text-muted">sem foto</span>}</div></td>
+                <td className="px-3 py-3"><div className="h-16 w-16 overflow-hidden rounded bg-tint">{r.image ? <img src={r.image} alt={r.name} className="h-full w-full object-cover" loading="lazy" /> : <span className="grid h-full place-items-center text-[10px] text-muted">sem foto</span>}</div></td>
                 <td className="max-w-[340px] px-3 py-3">
                   <div className="flex flex-wrap items-baseline gap-x-2"><span className="font-mono text-xs text-muted">{r.code ?? "—"}</span><Link className="font-medium hover:underline" href={`/admin/produtos/${r.id}`}>{r.name}</Link></div>
                   <p className="text-xs text-muted">{r.category}{r.variants > 1 ? ` · ${r.variants} variações` : ""}{!r.isActive ? " · inativo" : ""}{r.archived ? " · arquivado" : ""}</p>

@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: { type: "website", locale: "pt_BR", siteName: s.brandName },
   };
 }
-export const viewport: Viewport = { themeColor: "#F8F5EE", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#FFFFFF", width: "device-width", initialScale: 1 };
 
 // Mona Sans (tipografia da marca, licença OFL), servida pelo próprio site
 const mona = localFont({

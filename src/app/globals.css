@@ -6,15 +6,16 @@
    DESIGN TOKENS — identidade Ombrelar (manual de identidade visual)
    Azul-marinho #112750 · Laranja #FF6B2B · Off-white #F8F5EE · Mona Sans
    Contraste (WCAG): azul sobre off-white 13,5:1 · azul sobre laranja 5,2:1 ·
-   #536C99 sobre off-white 4,9:1. Laranja sobre off-white (2,6:1) só em
+   #536C99 sobre branco 5,3:1. Laranja sobre off-white (2,6:1) só em
    elementos grandes/decorativos — nunca em texto pequeno.
    ================================================================== */
 :root {
-  --canvas: 248 245 238;     /* off-white #F8F5EE */
+  --canvas: 255 255 255;     /* fundo branco */
   --surface: 255 255 255;    /* cartões, campos */
+  --tint: 243 245 249;       /* azul bem claro (do azul-marinho) para blocos de apoio */
   --ink: 17 39 80;           /* azul-marinho #112750 (texto e fundos fortes) */
   --muted: 83 108 153;       /* azul acinzentado #536C99 (texto secundário) */
-  --line: 230 227 220;       /* off-white escuro #E6E3DC (bordas) */
+  --line: 226 230 237;       /* cinza-azulado claro #E2E6ED (bordas) */
   --accent: 17 39 80;        /* botão primário: azul-marinho */
   --accent-ink: 248 245 238;
   --brand: 255 107 43;       /* laranja #FF6B2B (destaques e chamadas) */

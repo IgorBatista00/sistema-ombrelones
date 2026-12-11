@@ -93,7 +93,7 @@ export default async function HomePage() {
       )}
 
       {/* Benefícios */}
-      <section className="border-y border-line bg-surface">
+      <section className="bg-tint">
         <div className="container grid gap-10 py-16 sm:grid-cols-2 lg:grid-cols-5 lg:gap-8">
           {BENEFITS.map((b, i) => (
             <div key={b.title} className="border-t-2 border-brand pt-5">
