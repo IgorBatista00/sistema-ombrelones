@@ -86,3 +86,13 @@ export async function deleteImage(key: string | null | undefined) {
   if (isBlob() && key.startsWith(BLOB_PREFIX.image)) return deleteBlob(key, "image");
   if (process.env.STORAGE_PROVIDER === "local") await unlink(path.join(localDir(), safeKey(key))).catch(() => {});
 }
+
+/** Lê os bytes de uma foto já salva (Blob em produção, pasta local em dev). Usado para gerar imagens derivadas. */
+export async function readImageBytes(key: string | null | undefined, url: string): Promise<Buffer> {
+  if (isBlob() && (key?.startsWith(BLOB_PREFIX.image) || /\.public\.blob\.vercel-storage\.com\//.test(url))) return readBlob(key || url, "image", MAX_BYTES);
+  if (process.env.STORAGE_PROVIDER === "local") {
+    const k = key || url.replace(/^\/api\/media\//, "");
+    return (await readLocal(k)).buf;
+  }
+  throw new AppError("NOT_FOUND", "Foto não encontrada.", 404);
+}
