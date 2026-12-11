@@ -19,7 +19,7 @@ export function MobileNav({ items }: { items: { href: string; label: string }[] 
           </div>
           <nav className="container mt-6 flex flex-col">
             {items.map((n) => (
-              <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className="border-b border-line py-5 font-display text-3xl">{n.label}</Link>
+              <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className="border-b border-line py-5 font-display text-3xl font-medium">{n.label}</Link>
             ))}
           </nav>
         </div>

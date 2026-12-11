@@ -17,6 +17,7 @@
     "vercel-build": "node scripts/vercel-build.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/mona-sans": "^5.3.1",
     "@prisma/adapter-pg": "^6.19.3",
     "@prisma/client": "^6.1.0",
     "@vercel/blob": "^2.9.0",

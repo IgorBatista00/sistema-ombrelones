@@ -7,6 +7,7 @@ import { ProductCard } from "@/components/catalog/product-card";
 import { ButtonLink } from "@/components/ui/button";
 import { ImagePlaceholder, SectionTitle } from "@/components/ui/misc";
 import { ArrowIcon } from "@/components/ui/icons";
+import { BrandSymbol } from "@/components/brand/logo";
 import type { Metadata } from "next";
 import { isPlaceholder, ldJson, siteUrl } from "@/lib/seo";
 
@@ -17,7 +18,7 @@ function orgLd(s: Awaited<ReturnType<typeof getSiteSettings>>) {
   if (isPlaceholder(s.brandName)) return null;
   const contact = s.phone || s.email ? [{ "@type": "ContactPoint", contactType: "sales", areaServed: "BR", availableLanguage: "Portuguese", ...(s.phone ? { telephone: s.phone } : {}), ...(s.email ? { email: s.email } : {}) }] : undefined;
   return [
-    { "@context": "https://schema.org", "@type": "Organization", name: s.brandName, url: siteUrl(), ...(s.legalName ? { legalName: s.legalName } : {}), ...(s.cnpj ? { taxID: s.cnpj } : {}), ...(s.address ? { address: s.address } : {}), ...(contact ? { contactPoint: contact } : {}) }, // logo: incluir quando o arquivo da marca existir
+    { "@context": "https://schema.org", "@type": "Organization", name: s.brandName, url: siteUrl(), logo: `${siteUrl()}/marca/logo-ombrelar.svg`, ...(s.legalName ? { legalName: s.legalName } : {}), ...(s.cnpj ? { taxID: s.cnpj } : {}), ...(s.address ? { address: s.address } : {}), ...(contact ? { contactPoint: contact } : {}) },
     { "@context": "https://schema.org", "@type": "WebSite", name: s.brandName, url: siteUrl(), inLanguage: "pt-BR" },
   ];
 }
@@ -40,25 +41,25 @@ export default async function HomePage() {
     <>
       {org && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(org) }} />}
       {/* Banner principal */}
-      <section className="relative">
-        <div className="relative h-[78svh] min-h-[520px] w-full overflow-hidden md:h-[86svh]">
-          {/* Inserir fotografia definitiva: ombrelone em ambiente externo sofisticado (public/hero.jpg) */}
-          <ImagePlaceholder label="Fotografia do banner principal pendente" className="absolute inset-0" icon={false} />
-          <div className="absolute inset-0 bg-gradient-to-t from-ink/55 via-ink/10 to-transparent" />
-          <div className="container relative flex h-full flex-col justify-end pb-14 md:pb-20">
-            <div className="max-w-2xl text-canvas fade-in">
-              <p className="label mb-5 text-canvas/80">Venda exclusiva para empresas</p>
-              <h1 className="text-[2.6rem] leading-[1.05] md:text-6xl">Ombrelones para revenda, direto para sua empresa.</h1>
-              <p className="mt-6 max-w-xl text-base text-canvas/85 md:text-lg">
-                Conheça nossa linha de ombrelones, bases e acessórios. Cadastre seu CNPJ e tenha acesso aos preços exclusivos para lojistas.
-              </p>
-              <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-                <ButtonLink href="/produtos" className="bg-canvas text-ink hover:bg-canvas/90">Explorar produtos</ButtonLink>
-                {!viewer.user && <ButtonLink href="/cadastro" variant="secondary" className="border-canvas/80 text-canvas hover:bg-canvas hover:text-ink">Cadastrar minha empresa</ButtonLink>}
-              </div>
+      {/* Banner principal — identidade Ombrelar: azul-marinho, símbolo de raios de sol em laranja */}
+      <section className="relative overflow-hidden bg-ink text-canvas">
+        <BrandSymbol className="pointer-events-none absolute -bottom-10 right-[-4%] hidden h-auto w-[56%] max-w-[860px] md:block" />
+        <div className="container relative flex flex-col justify-center pb-0 pt-16 md:min-h-[640px] md:py-28">
+          <div className="max-w-2xl fade-in">
+            <p className="mb-6 flex items-center gap-3 text-xs font-semibold uppercase tracking-label text-brand"><span className="h-0.5 w-8 bg-brand" aria-hidden />Venda exclusiva para empresas</p>
+            <h1 className="text-[2.6rem] font-semibold leading-[1.04] md:text-[4.2rem]">Ombrelones para revenda, <span className="text-brand">direto para sua empresa.</span></h1>
+            <p className="mt-6 max-w-xl text-base text-canvas/80 md:text-lg">
+              Conheça nossa linha de ombrelones, bases e acessórios. Cadastre seu CNPJ e tenha acesso aos preços exclusivos para lojistas.
+            </p>
+            <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+              <ButtonLink href="/produtos" variant="brand">Explorar produtos</ButtonLink>
+              {!viewer.user && <ButtonLink href="/cadastro" variant="onDark">Cadastrar minha empresa</ButtonLink>}
             </div>
           </div>
+          {/* no celular o símbolo fica abaixo do texto, sem cobrir os botões */}
+          <BrandSymbol className="mx-auto mt-14 h-auto w-[88%] max-w-[420px] translate-y-2 md:hidden" />
         </div>
+        <div className="h-1.5 bg-brand" aria-hidden />
       </section>
 
       {/* Categorias */}
@@ -73,8 +74,8 @@ export default async function HomePage() {
                   : <ImagePlaceholder label={`Imagem da categoria ${c.name} pendente`} />}
               </div>
               <div className="mt-4 flex items-center justify-between">
-                <h3 className="font-sans text-sm md:text-[15px]">{c.name}</h3>
-                <ArrowIcon width={16} className="text-muted transition-transform duration-300 group-hover:translate-x-1" />
+                <h3 className="font-sans text-sm font-medium md:text-[15px]">{c.name}</h3>
+                <ArrowIcon width={16} className="text-brand transition-transform duration-300 group-hover:translate-x-1" />
               </div>
             </Link>
           ))}
@@ -95,9 +96,9 @@ export default async function HomePage() {
       <section className="border-y border-line bg-surface">
         <div className="container grid gap-10 py-16 sm:grid-cols-2 lg:grid-cols-5 lg:gap-8">
           {BENEFITS.map((b, i) => (
-            <div key={b.title}>
-              <p className="font-display text-sm text-muted">0{i + 1}</p>
-              <h3 className="mt-3 font-sans text-[15px]">{b.title}</h3>
+            <div key={b.title} className="border-t-2 border-brand pt-5">
+              <p className="text-sm font-semibold tabular-nums text-ink">0{i + 1}</p>
+              <h3 className="mt-3 font-sans text-[15px] font-semibold">{b.title}</h3>
               <p className="mt-2 text-sm text-muted">{b.text}</p>
             </div>
           ))}
@@ -107,8 +108,8 @@ export default async function HomePage() {
       {/* Sobre */}
       <section id="sobre" className="container grid gap-10 py-20 md:grid-cols-2 md:py-28">
         <div>
-          <p className="label mb-3">Sobre nós</p>
-          <h2 className="text-3xl md:text-4xl">{settings.brandName}</h2>
+          <p className="label mb-3 flex items-center gap-3"><span className="h-0.5 w-6 bg-brand" aria-hidden />Sobre nós</p>
+          <h2 className="text-3xl font-semibold md:text-4xl">{settings.brandName}</h2>
         </div>
         <div className="space-y-4 text-muted">
           {settings.about

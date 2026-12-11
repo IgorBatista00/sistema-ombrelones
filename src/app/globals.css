@@ -3,22 +3,28 @@
 @tailwind utilities;
 
 /* ==================================================================
-   DESIGN TOKENS — paleta PROVISÓRIA (neutros quentes, tom "areia").
-   Para aplicar a identidade definitiva, altere apenas este bloco.
+   DESIGN TOKENS — identidade Ombrelar (manual de identidade visual)
+   Azul-marinho #112750 · Laranja #FF6B2B · Off-white #F8F5EE · Mona Sans
+   Contraste (WCAG): azul sobre off-white 13,5:1 · azul sobre laranja 5,2:1 ·
+   #536C99 sobre off-white 4,9:1. Laranja sobre off-white (2,6:1) só em
+   elementos grandes/decorativos — nunca em texto pequeno.
    ================================================================== */
 :root {
-  --canvas: 250 248 244;     /* off-white de fundo */
+  --canvas: 248 245 238;     /* off-white #F8F5EE */
   --surface: 255 255 255;    /* cartões, campos */
-  --ink: 28 27 25;           /* texto principal */
-  --muted: 112 107 99;       /* texto secundário */
-  --line: 229 224 216;       /* bordas discretas */
-  --accent: 52 64 58;        /* verde-oliva escuro (botão primário) */
-  --accent-ink: 250 248 244;
-  --success: 61 107 76;
-  --warning: 156 112 38;
-  --danger: 160 58 48;
-  --font-sans: ui-sans-serif, "Inter", "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --ink: 17 39 80;           /* azul-marinho #112750 (texto e fundos fortes) */
+  --muted: 83 108 153;       /* azul acinzentado #536C99 (texto secundário) */
+  --line: 230 227 220;       /* off-white escuro #E6E3DC (bordas) */
+  --accent: 17 39 80;        /* botão primário: azul-marinho */
+  --accent-ink: 248 245 238;
+  --brand: 255 107 43;       /* laranja #FF6B2B (destaques e chamadas) */
+  --brand-ink: 17 39 80;     /* texto sobre laranja: azul-marinho */
+  --brand-soft: 255 231 218; /* laranja bem claro, fundos de destaque */
+  --success: 47 107 69;
+  --warning: 156 102 20;
+  --danger: 176 52 40;
+  --font-sans: var(--font-mona), ui-sans-serif, "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font-mona), ui-sans-serif, "Helvetica Neue", Arial, sans-serif;
 }
 
 @layer base {
@@ -26,7 +32,7 @@
   body { @apply bg-canvas text-ink font-sans antialiased; }
   ::selection { @apply bg-accent text-accent-ink; }
   :focus-visible { @apply outline outline-2 outline-offset-2 outline-accent; }
-  h1, h2, h3 { @apply font-display font-normal tracking-tight; }
+  h1, h2, h3 { @apply font-display font-medium tracking-tight; }
 }
 
 @layer components {

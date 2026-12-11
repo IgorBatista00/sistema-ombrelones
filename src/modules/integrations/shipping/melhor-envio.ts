@@ -29,7 +29,7 @@ export class MelhorEnvioProvider implements ShippingProvider {
         Accept: "application/json",
         "Content-Type": "application/json",
         Authorization: `Bearer ${this.token}`,
-        "User-Agent": "[NOME DA MARCA] B2B",
+        "User-Agent": "Ombrelar B2B",
       },
       body: JSON.stringify({ from: { postal_code: input.originZip }, to: { postal_code: input.destinationZip }, products }),
       cache: "no-store",

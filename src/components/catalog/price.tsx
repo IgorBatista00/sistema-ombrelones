@@ -14,7 +14,7 @@ export function Price({ cents, locked, size = "sm" }: { cents: number | null; lo
   }
   if (cents == null) return <span className="text-xs text-muted">Preço sob consulta</span>;
   return (
-    <span className={size === "lg" ? "font-display text-3xl" : "text-base"}>
+    <span className={size === "lg" ? "font-display text-3xl font-semibold" : "text-base font-semibold"}>
       {formatBRL(cents)}
       <span className="ml-1 text-xs text-muted">/ un.</span>
     </span>

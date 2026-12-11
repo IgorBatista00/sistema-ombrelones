@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Logo } from "@/components/brand/logo";
 import { redirect } from "next/navigation";
 import { getViewer } from "@/modules/auth/session";
 import { getSiteSettings } from "@/modules/companies/site-settings";
@@ -21,7 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="flex min-h-dvh bg-[#f4f2ee]">
       <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-surface md:flex">
-        <div className="px-6 py-6"><Link href="/admin" className="font-display text-lg">{s.brandName}</Link><p className="label mt-1">Painel administrativo</p></div>
+        <div className="px-6 py-6"><Link href="/admin" aria-label={`${s.brandName} — painel`}><Logo className="h-6" alt={s.brandName} /></Link><p className="label mt-2">Painel administrativo</p></div>
         <AdminNav items={items} />
         <div className="mt-auto border-t border-line px-6 py-4 text-xs text-muted">{v.user.name} · {levelLabel(v.admin.level)}<br /><Link href="/trocar-senha" className="link">Minha senha</Link> · <Link href="/" className="link">Ver loja</Link></div>
       </aside>

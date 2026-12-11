@@ -14,7 +14,7 @@ export type EmailTemplate =
   | { kind: "order-shipped"; orderNumber: string; url: string; tracking?: string | null }
   | { kind: "order-delivered"; orderNumber: string; url: string };
 
-const brand = "[NOME DA MARCA]";
+const brand = "Ombrelar";
 
 export function render(t: EmailTemplate): { subject: string; text: string } {
   switch (t.kind) {

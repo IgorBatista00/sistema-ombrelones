@@ -22,7 +22,7 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
   const rows = await db.setting.findMany({ where: { key: { in: ["company", "contact", "brand"] } } }).catch(() => []);
   const v = Object.fromEntries(rows.map((r) => [r.key, r.value as Record<string, string>]));
   return {
-    brandName: v.brand?.name ?? "[NOME DA MARCA]",
+    brandName: v.brand?.name ?? "Ombrelar",
     legalName: v.company?.legalName ?? null,
     cnpj: v.company?.cnpj ?? null,
     address: v.company?.address ?? null,

@@ -19,7 +19,7 @@ export function Notice({ tone = "neutral", title, children }: { tone?: "neutral"
 /** Espaço reservado para fotografia ainda não fornecida (nunca imagem genérica). */
 export function ImagePlaceholder({ label, className, icon = true }: { label: string; className?: string; icon?: boolean }) {
   return (
-    <div className={cn("flex h-full w-full items-center justify-center bg-[#ece8e1] text-muted", className)} aria-label={label} role="img">
+    <div className={cn("flex h-full w-full items-center justify-center bg-line/70 text-muted", className)} aria-label={label} role="img">
       {icon && <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1" aria-hidden>
         <path d="M4 18 Q20 4 36 18 Z" /><path d="M20 11v25M14 36h12" />
       </svg>}
@@ -31,8 +31,8 @@ export function SectionTitle({ eyebrow, title, action }: { eyebrow?: string; tit
   return (
     <div className="mb-8 flex items-end justify-between gap-4 md:mb-10">
       <div>
-        {eyebrow && <p className="label mb-3">{eyebrow}</p>}
-        <h2 className="text-3xl md:text-4xl">{title}</h2>
+        {eyebrow && <p className="label mb-3 flex items-center gap-3"><span className="h-0.5 w-6 bg-brand" aria-hidden />{eyebrow}</p>}
+        <h2 className="text-3xl font-semibold md:text-4xl">{title}</h2>
       </div>
       {action}
     </div>

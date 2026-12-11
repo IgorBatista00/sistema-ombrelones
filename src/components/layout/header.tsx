@@ -3,6 +3,7 @@ import { getViewer } from "@/modules/auth/session";
 import { db } from "@/lib/db";
 import { BagIcon, UserIcon } from "@/components/ui/icons";
 import { MobileNav, SearchToggle } from "./header-client";
+import { Logo } from "@/components/brand/logo";
 
 export const NAV = [
   { href: "/", label: "Início" },
@@ -18,15 +19,22 @@ export async function Header({ brandName }: { brandName: string }) {
     : 0;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/90 backdrop-blur supports-[backdrop-filter]:bg-canvas/75">
+    <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/90 backdrop-blur supports-[backdrop-filter]:bg-canvas/80">
+      {!viewer.user && (
+        <div className="bg-ink text-canvas">
+          <p className="container flex h-9 items-center justify-center gap-2 text-center text-xs">
+            <span className="hidden sm:inline">Venda exclusiva para empresas.</span>
+            <Link href="/cadastro" className="underline decoration-brand underline-offset-4 hover:text-brand">Cadastre seu CNPJ e veja os preços de atacado</Link>
+          </p>
+        </div>
+      )}
       <div className="container flex h-16 items-center gap-6 md:h-20">
         <MobileNav items={NAV} />
-        {/* Logotipo provisório — substituir pelo definitivo */}
-        <Link href="/" className="min-w-0 truncate whitespace-nowrap font-display text-base tracking-tight sm:text-lg md:text-xl" aria-label={`${brandName} — início`}>
-          {brandName}
+        <Link href="/" className="flex min-w-0 shrink-0 items-center" aria-label={`${brandName} — início`}>
+          <Logo className="h-6 sm:h-7 md:h-8" alt={brandName} />
         </Link>
-        <nav aria-label="Principal" className="ml-8 hidden gap-8 text-sm lg:flex">
-          {NAV.map((n) => <Link key={n.href} href={n.href} className="text-muted transition-colors hover:text-ink">{n.label}</Link>)}
+        <nav aria-label="Principal" className="ml-8 hidden gap-8 text-sm font-medium lg:flex">
+          {NAV.map((n) => <Link key={n.href} href={n.href} className="text-ink/75 transition-colors hover:text-ink">{n.label}</Link>)}
         </nav>
         <div className="ml-auto flex items-center gap-1">
           <SearchToggle />
@@ -36,7 +44,7 @@ export async function Header({ brandName }: { brandName: string }) {
           </Link>
           <Link href="/carrinho" className="relative flex h-10 w-10 items-center justify-center rounded hover:bg-ink/5" aria-label={`Carrinho, ${cartCount} itens`}>
             <BagIcon />
-            {cartCount > 0 && <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] text-accent-ink">{cartCount}</span>}
+            {cartCount > 0 && <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-semibold text-brand-ink">{cartCount}</span>}
           </Link>
         </div>
       </div>
