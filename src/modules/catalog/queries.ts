@@ -104,7 +104,7 @@ export async function listProducts(filters: CatalogFilters, canSeePrices: boolea
 
   const [total, products] = await Promise.all([
     db.product.count({ where }),
-    db.product.findMany({ where, include: cardInclude, orderBy: { name: "asc" }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+    db.product.findMany({ where, include: cardInclude, orderBy: filters.sort === "name" ? { name: "asc" } : [{ category: { position: "asc" } }, { name: "asc" }], skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
   ]);
   return { items: await toCards(products, canSeePrices), total, page, pageSize: PAGE_SIZE };
 }

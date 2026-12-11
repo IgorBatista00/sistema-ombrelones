@@ -53,8 +53,8 @@ export function CatalogFilters({ categories, facets, values, canSortByPrice, bas
         {facets.colors.length > 0 && <FilterSelect name="cor" label="Cor" value={v("cor")} options={facets.colors.map((s) => ({ value: s, label: s }))} onChange={submitOnChange} />}
         {facets.openings.length > 0 && <FilterSelect name="abertura" label="Tipo de abertura" value={v("abertura")} options={facets.openings.map((s) => ({ value: s, label: OPENING_LABEL[s] ?? s }))} onChange={submitOnChange} />}
         <FilterSelect name="disponibilidade" label="Disponibilidade" value={v("disponibilidade")} options={[{ value: "in_stock", label: "Pronta entrega" }, { value: "made_to_order", label: "Sob encomenda" }]} onChange={submitOnChange} />
-        <FilterSelect name="ordem" label="Ordenar por" value={v("ordem")} placeholder="Nome (A–Z)"
-          options={canSortByPrice ? [{ value: "price_asc", label: "Menor preço" }, { value: "price_desc", label: "Maior preço" }] : []} onChange={submitOnChange} />
+        <FilterSelect name="ordem" label="Ordenar por" value={v("ordem")} placeholder="Padrão (por categoria)"
+          options={canSortByPrice ? [{ value: "name", label: "Nome (A–Z)" }, { value: "price_asc", label: "Menor preço" }, { value: "price_desc", label: "Maior preço" }] : [{ value: "name", label: "Nome (A–Z)" }]} onChange={submitOnChange} />
         <div className="flex gap-2">
           <Button type="submit" className="flex-1">Aplicar</Button>
           {activeCount + (values.q ? 1 : 0) > 0 && <a href={pathname} className="flex h-12 items-center px-3 text-sm text-muted hover:text-ink">Limpar</a>}
