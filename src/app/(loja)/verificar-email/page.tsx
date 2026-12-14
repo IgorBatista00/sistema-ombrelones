@@ -24,7 +24,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
         <AuthShell title={review ? "E-mail confirmado" : "Cadastro liberado"}>
           {review
             ? <Notice tone="warning" title="Cadastro em análise">Seu e-mail foi confirmado. Para sua segurança, o cadastro passará por uma verificação adicional da nossa equipe. Avisaremos por e-mail.</Notice>
-            : <Notice tone="success">Seu e-mail foi confirmado e os preços estão liberados.</Notice>}
+            : <Notice tone="success">Seu e-mail foi confirmado e as compras pelo site estão liberadas.</Notice>}
           <ButtonLink href="/produtos" className="mt-8 w-full">Ver produtos</ButtonLink>
         </AuthShell>
       );
@@ -35,7 +35,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
 
   const viewer = await getViewer();
   return (
-    <AuthShell title="Confirme seu e-mail" intro={<>Enviamos um link para <strong className="text-ink">{viewer.user?.email ?? "seu e-mail"}</strong>. Após a confirmação, os preços são liberados automaticamente.</>}>
+    <AuthShell title="Confirme seu e-mail" intro={<>Enviamos um link para <strong className="text-ink">{viewer.user?.email ?? "seu e-mail"}</strong>. Após a confirmação, as compras são liberadas automaticamente.</>}>
       {sp.analise && <div className="mb-6"><Notice tone="warning">Após confirmar o e-mail, seu cadastro passará por uma verificação adicional.</Notice></div>}
       {viewer.user && !viewer.user.emailVerified && <ResendVerification />}
     </AuthShell>

@@ -82,7 +82,7 @@ export default async function ProductPage({ params }: Props) {
             variants={product.variants}
             locked={!viewer.canSeePrices}
             loggedIn={!!viewer.user}
-            canBuy={viewer.canSeePrices && viewer.role !== "VIEWER"}
+            canBuy={viewer.canBuy && viewer.role !== "VIEWER"}
           />
           {product.description && <div className="mt-10 space-y-3 border-t border-line pt-8 text-sm leading-relaxed text-muted">{product.description.split("\n").map((p, i) => <p key={i}>{p}</p>)}</div>}
         </div>

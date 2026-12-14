@@ -24,7 +24,7 @@ export async function Header({ brandName }: { brandName: string }) {
         <div className="bg-ink text-canvas">
           <p className="container flex h-9 items-center justify-center gap-2 text-center text-xs">
             <span className="hidden sm:inline">Especialistas em soluções de sombreamento.</span>
-            <Link href="/cadastro" className="underline decoration-brand underline-offset-4 hover:text-brand">Cadastre-se e veja os preços</Link>
+            <Link href="/cadastro" className="underline decoration-brand underline-offset-4 hover:text-brand">Cadastre-se e compre pelo site</Link>
           </p>
         </div>
       )}
@@ -48,13 +48,13 @@ export async function Header({ brandName }: { brandName: string }) {
           </Link>
         </div>
       </div>
-      {viewer.user && !viewer.canSeePrices && (
+      {viewer.user && !viewer.canBuy && !viewer.admin && (
         <div className="border-t border-line/70 bg-warning/5 py-2 text-center text-xs text-muted">
           {!viewer.user.emailVerified
-            ? "Confirme seu e-mail para liberar os preços."
+            ? "Confirme seu e-mail para liberar as compras."
             : viewer.company?.status === "UNDER_REVIEW"
               ? "Seu cadastro está em análise. Nossa equipe retornará em breve."
-              : "Seu acesso aos preços está temporariamente indisponível. Fale com o comercial."}
+              : "As compras pela sua conta estão temporariamente indisponíveis. Fale com o comercial."}
         </div>
       )}
     </header>

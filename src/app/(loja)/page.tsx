@@ -49,7 +49,7 @@ export default async function HomePage() {
             <p className="mb-6 flex items-center gap-3 text-xs font-semibold uppercase tracking-label text-brand"><span className="h-0.5 w-8 bg-brand" aria-hidden />Especialistas em soluções de sombreamento</p>
             <h1 className="text-[2.6rem] font-semibold leading-[1.04] md:text-[4.2rem]">Sombra e conforto <span className="text-brand">para o seu espaço.</span></h1>
             <p className="mt-6 max-w-xl text-base text-canvas/80 md:text-lg">
-              Conheça nossa linha de ombrelones, guarda-sóis, bases e acessórios importados. Faça seu cadastro e veja os preços.
+              Conheça nossa linha de ombrelones, guarda-sóis, bases e acessórios importados. Veja os preços e compre direto pelo site.
             </p>
             <div className="mt-10 flex flex-col gap-3 sm:flex-row">
               <ButtonLink href="/produtos" variant="brand">Explorar produtos</ButtonLink>

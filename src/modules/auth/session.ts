@@ -37,39 +37,41 @@ export type Viewer = Awaited<ReturnType<typeof getViewer>>;
 
 /**
  * Contexto do visitante, resolvido UMA vez por requisição.
- * `canSeePrices` é a única fonte de verdade para exposição de preços B2B.
+ * Preços são públicos (loja aberta): `canSeePrices` é sempre verdadeiro.
+ * `canBuy` é a única fonte de verdade para COMPRAR: e-mail confirmado + empresa ativa.
  */
 export const getViewer = cache(async () => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!token) return { user: null, company: null, role: null, admin: null, canSeePrices: false } as const;
+  if (!token) return { user: null, company: null, role: null, admin: null, canSeePrices: true, canBuy: false } as const;
 
   const session = await db.session.findUnique({
     where: { id: sha256(token) },
     include: { user: { include: { adminRole: true, memberships: { include: { company: true } } } } },
   });
   if (!session || session.expiresAt < new Date() || !session.user.isActive) {
-    return { user: null, company: null, role: null, admin: null, canSeePrices: false } as const;
+    return { user: null, company: null, role: null, admin: null, canSeePrices: true, canBuy: false } as const;
   }
   const { user } = session;
   const membership =
     user.memberships.find((m) => m.companyId === session.activeCompanyId) ?? user.memberships[0] ?? null;
   const company = membership?.company ?? null;
-  const canSeePrices = !!user.emailVerifiedAt && company?.status === "ACTIVE";
+  const canBuy = !!user.emailVerifiedAt && company?.status === "ACTIVE";
 
   return {
     user: { id: user.id, name: user.name, email: user.email, emailVerified: !!user.emailVerifiedAt, mustChangePassword: user.mustChangePassword },
     company,
     role: membership?.role ?? null,
     admin: user.adminRole,
-    canSeePrices,
+    canSeePrices: true,
+    canBuy,
   } as const;
 });
 
-/** Exige comprador de empresa validada (preços liberados). */
+/** Exige comprador de empresa validada (compras liberadas). */
 export async function requireBuyer() {
   const v = await getViewer();
   if (!v.user) throw new AppError("UNAUTHENTICATED", "Faça login para continuar.", 401);
-  if (!v.canSeePrices || !v.company) {
+  if (!v.canBuy || !v.company) {
     throw new AppError("COMPANY_NOT_VALIDATED", "Sua empresa ainda não está validada para compras.", 403);
   }
   if (v.role === "VIEWER") throw new AppError("FORBIDDEN", "Seu usuário não tem permissão de compra.", 403);

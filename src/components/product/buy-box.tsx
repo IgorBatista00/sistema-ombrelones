@@ -74,11 +74,16 @@ export function BuyBox({ variants, locked, loggedIn, canBuy }: { variants: Varia
           {msg && <p role="status" className={`text-sm ${msg.ok ? "text-success" : "text-danger"}`}>{msg.text} {msg.ok && <Link href="/carrinho" className="link text-ink">Ver carrinho</Link>}</p>}
         </div>
       ) : !loggedIn ? (
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          <ButtonLink href="/cadastro" variant="brand" className="flex-1">Cadastrar minha empresa</ButtonLink>
-          <ButtonLink href="/entrar" variant="secondary" className="flex-1">Já tenho cadastro</ButtonLink>
+        <div className="mt-8" data-buy-signup>
+          <p className="mb-3 text-sm text-muted">Para comprar pelo site, faça seu cadastro. É rápido e sem pedido mínimo.</p>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <ButtonLink href="/cadastro" variant="brand" className="flex-1">Fazer cadastro</ButtonLink>
+            <ButtonLink href="/entrar" variant="secondary" className="flex-1">Já tenho cadastro</ButtonLink>
+          </div>
         </div>
-      ) : null}
+      ) : (
+        <p className="mt-8 text-sm text-muted">As compras pelo site são liberadas assim que o seu cadastro for confirmado.</p>
+      )}
     </div>
   );
 }

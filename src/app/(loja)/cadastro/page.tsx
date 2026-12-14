@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Cadastro", robots: { index: false } 
 export default async function RegisterPage() {
   if ((await getViewer()).user) redirect("/minha-conta");
   return (
-    <AuthShell eyebrow="Cadastro" title="Faça seu cadastro" intro="Informe o CNPJ para liberar os preços. Sem pedido mínimo.">
+    <AuthShell eyebrow="Cadastro" title="Faça seu cadastro" intro="Informe o CNPJ para comprar pelo site. Sem pedido mínimo.">
       <RegisterForm />
     </AuthShell>
   );
