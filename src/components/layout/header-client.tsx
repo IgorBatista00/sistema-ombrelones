@@ -2,18 +2,27 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CloseIcon, MenuIcon, SearchIcon } from "@/components/ui/icons";
 
 export function MobileNav({ items }: { items: { href: string; label: string }[] }) {
   const [open, setOpen] = useState(false);
-  useEffect(() => { document.body.style.overflow = open ? "hidden" : ""; }, [open]);
+  useEffect(() => {
+    document.body.style.overflow = open ? "hidden" : "";
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+  }, [open]);
+  // O menu é renderizado direto no <body>: o cabeçalho usa desfoque de fundo (backdrop-blur), que prende
+  // elementos "fixed" dentro da altura dele — por isso o menu ficava transparente sobre a página no celular.
   return (
     <>
       <button className="-ml-2 flex h-10 w-10 items-center justify-center lg:hidden" aria-label="Abrir menu" aria-expanded={open} onClick={() => setOpen(true)}>
         <MenuIcon />
       </button>
-      {open && (
-        <div className="fixed inset-0 z-50 bg-canvas fade-in lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+      {open && createPortal(
+        <div className="fixed inset-0 z-[60] overflow-y-auto bg-canvas text-ink fade-in lg:hidden" data-mobile-menu role="dialog" aria-modal="true" aria-label="Menu">
           <div className="container flex h-16 items-center justify-end">
             <button className="flex h-10 w-10 items-center justify-center" aria-label="Fechar menu" onClick={() => setOpen(false)}><CloseIcon /></button>
           </div>
@@ -22,7 +31,8 @@ export function MobileNav({ items }: { items: { href: string; label: string }[] 
               <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className="border-b border-line py-5 font-display text-3xl font-medium">{n.label}</Link>
             ))}
           </nav>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

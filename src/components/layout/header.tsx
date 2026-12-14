@@ -28,10 +28,10 @@ export async function Header({ brandName }: { brandName: string }) {
           </p>
         </div>
       )}
-      <div className="container flex h-16 items-center gap-6 md:h-20">
+      <div className="container flex h-16 items-center gap-2 sm:gap-6 md:h-20">
         <MobileNav items={NAV} />
-        <Link href="/" className="flex min-w-0 shrink-0 items-center" aria-label={`${brandName} — início`}>
-          <Logo className="h-6 sm:h-7 md:h-8" alt={brandName} />
+        <Link href="/" className="flex min-w-0 shrink items-center" aria-label={`${brandName} — início`}>
+          <Logo className="h-6 max-w-full object-contain object-left sm:h-7 md:h-8" alt={brandName} />
         </Link>
         <nav aria-label="Principal" className="ml-8 hidden gap-8 text-sm font-medium lg:flex">
           {NAV.map((n) => <Link key={n.href} href={n.href} className="text-ink/75 transition-colors hover:text-ink">{n.label}</Link>)}
