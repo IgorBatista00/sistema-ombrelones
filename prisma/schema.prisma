@@ -1539,3 +1539,21 @@ model MarkupProfile {
   products Product[]
   quotes   Quote[]
 }
+
+/// Acesso a uma página da loja — contador próprio, sem cookies.
+/// `visitor` é um código diário (IP + navegador + dia, embaralhados): permite contar visitantes únicos do dia
+/// sem guardar o IP e sem identificar a pessoa.
+model PageView {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  path      String
+  productId String?
+  visitor   String
+  entry     Boolean  @default(false) // primeira página da visita (é a que define a origem)
+  source    String // google | instagram | facebook | whatsapp | direto | outros sites | interno | utm_source
+  refHost   String?
+  device    String // celular | computador | tablet
+
+  @@index([createdAt])
+  @@index([productId, createdAt])
+}
