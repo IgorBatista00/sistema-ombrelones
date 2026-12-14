@@ -19,7 +19,7 @@ export function Footer({ s, categories = [] }: { s: SiteSettings; categories?: {
       <div className="container grid gap-12 py-16 md:grid-cols-5">
         <div className="md:col-span-2">
           <Logo tone="dark" className="h-8" alt={s.brandName} />
-          <p className="mt-5 max-w-sm text-sm text-canvas/75">Ombrelones, bases e acessórios para empresas.</p>
+          <p className="mt-5 max-w-sm text-sm text-canvas/75">Especialistas em soluções de sombreamento. Ombrelones, guarda-sóis, bases e acessórios importados.</p>
         </div>
         {categories.length > 0 && (
           <nav aria-label="Categorias">
@@ -53,7 +53,6 @@ export function Footer({ s, categories = [] }: { s: SiteSettings; categories?: {
             {s.legalName ?? "[RAZÃO SOCIAL]"} · CNPJ {s.cnpj ? formatCnpj(s.cnpj) : "[pendente]"}
             {s.address ? ` · ${s.address}` : " · Endereço [pendente]"}
           </p>
-          <p>Venda exclusiva para pessoas jurídicas.</p>
         </div>
       </div>
     </footer>

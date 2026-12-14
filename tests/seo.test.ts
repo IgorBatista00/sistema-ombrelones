@@ -13,7 +13,7 @@ describe("SEO", () => {
     expect(d.length).toBeLessThanOrEqual(60); expect(d.endsWith("…")).toBe(true); expect(d).not.toMatch(/palav…$/);
   });
   it("descrição montada só com dados do cadastro", () => {
-    expect(productMetaDescription({ name: "BASE VILLA", categoryName: "Bases e acessórios", color: "PRETO" })).toBe("Base Villa — Bases e acessórios. Cor Preto. Ficha técnica completa e preço de atacado para empresas com CNPJ.");
+    expect(productMetaDescription({ name: "BASE VILLA", categoryName: "Bases e acessórios", color: "PRETO" })).toBe("Base Villa — Bases e acessórios. Cor Preto. Ficha técnica completa. Ombrelar, especialista em sombreamento.");
     expect(productMetaDescription({ name: "X", categoryName: "Y", seoDescription: "Minha descrição" })).toBe("Minha descrição");
   });
   it("URLs absolutas, trilha e filtros", () => {

@@ -8,8 +8,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const s = await getSiteSettings();
   return {
     metadataBase: new URL(appUrl()),
-    title: { default: `${s.brandName} · Ombrelones para empresas`, template: `%s · ${s.brandName}` },
-    description: "Ombrelones, guarda-sóis, bases e acessórios com preços exclusivos para lojistas e empresas. Cadastre seu CNPJ.",
+    title: { default: `${s.brandName} · Soluções em sombreamento`, template: `%s · ${s.brandName}` },
+    description: "Especialistas em soluções de sombreamento: ombrelones centrais e laterais, modelos com LED, guarda-sóis, bases e acessórios importados.",
     openGraph: { type: "website", locale: "pt_BR", siteName: s.brandName },
   };
 }

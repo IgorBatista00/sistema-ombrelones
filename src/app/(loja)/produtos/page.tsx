@@ -8,7 +8,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const sp = catalogParamsSchema.parse(await searchParams);
   return {
     title: sp.pagina && sp.pagina > 1 ? `Catálogo de ombrelones, bases e acessórios — página ${sp.pagina}` : "Catálogo de ombrelones, bases e acessórios",
-    description: "Catálogo de ombrelones centrais, laterais, com LED, bases e acessórios para empresas, com ficha técnica completa e preço de atacado para CNPJ.",
+    description: "Catálogo de ombrelones centrais, laterais, com LED, guarda-sóis, bases e acessórios, com ficha técnica completa. Ombrelar, especialista em soluções de sombreamento.",
     ...listingRobots(sp, "/produtos"),
   };
 }

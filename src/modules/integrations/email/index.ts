@@ -19,7 +19,7 @@ const brand = "Ombrelar";
 export function render(t: EmailTemplate): { subject: string; text: string } {
   switch (t.kind) {
     case "verify-email":
-      return { subject: `Confirme seu e-mail — ${brand}`, text: `Olá, ${t.name}.\n\nConfirme seu e-mail para liberar os preços para empresas:\n${t.url}\n\nO link expira em 48 horas.` };
+      return { subject: `Confirme seu e-mail — ${brand}`, text: `Olá, ${t.name}.\n\nConfirme seu e-mail para liberar os preços:\n${t.url}\n\nO link expira em 48 horas.` };
     case "password-reset":
       return { subject: `Redefinição de senha — ${brand}`, text: `Olá, ${t.name}.\n\nPara criar uma nova senha, acesse:\n${t.url}\n\nO link expira em 1 hora. Se não foi você, ignore esta mensagem.` };
     case "order-created":

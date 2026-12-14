@@ -41,13 +41,13 @@ export function productMetaDescription(p: { name: string; seoDescription?: strin
   if (p.seoDescription?.trim()) return clip(p.seoDescription);
   if (p.description?.trim()) return clip(p.description);
   const bits = [p.color && `Cor ${displayTitle(p.color)}`, p.frameMaterial && `estrutura em ${p.frameMaterial.toLowerCase()}`].filter(Boolean).join(", ");
-  return clip(`${displayTitle(p.name)} — ${p.categoryName}.${bits ? ` ${bits}.` : ""} Ficha técnica completa e preço de atacado para empresas com CNPJ.`);
+  return clip(`${displayTitle(p.name)} — ${p.categoryName}.${bits ? ` ${bits}.` : ""} Ficha técnica completa. Ombrelar, especialista em sombreamento.`);
 }
 
 export function categoryMetaDescription(c: { name: string; seoDescription?: string | null; description?: string | null }, total: number) {
   if (c.seoDescription?.trim()) return clip(c.seoDescription);
   if (c.description?.trim()) return clip(c.description);
-  return clip(`${c.name}: ${total} ${total === 1 ? "produto" : "produtos"} no catálogo, com ficha técnica completa e preço de atacado para empresas com CNPJ.`);
+  return clip(`${c.name}: ${total} ${total === 1 ? "produto" : "produtos"} no catálogo, com ficha técnica completa. Ombrelar, especialista em soluções de sombreamento.`);
 }
 
 export type Crumb = { name: string; path: string };

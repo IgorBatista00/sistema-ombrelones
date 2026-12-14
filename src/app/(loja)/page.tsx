@@ -25,10 +25,10 @@ function orgLd(s: Awaited<ReturnType<typeof getSiteSettings>>) {
 
 const BENEFITS = [
   { title: "Compra direta pelo site", text: "Monte seu pedido e finalize online, a qualquer hora." },
-  { title: "Preços exclusivos para empresas", text: "Valores de atacado liberados após validação do CNPJ." },
-  { title: "Catálogo completo", text: "Ombrelones, bases e acessórios com ficha técnica detalhada." },
-  { title: "Sem pedido mínimo", text: "Compre a quantidade que sua operação precisa." },
-  { title: "Atendimento comercial especializado", text: "Equipe dedicada a lojistas, distribuidores e hotelaria." },
+  { title: "Especialistas em sombreamento", text: "Ombrelones, guarda-sóis, bases e acessórios importados." },
+  { title: "Catálogo completo", text: "Todos os modelos com ficha técnica detalhada." },
+  { title: "Sem pedido mínimo", text: "Compre a quantidade que o seu espaço precisa." },
+  { title: "Atendimento especializado", text: "Ajudamos a escolher o modelo, o tamanho e a quantidade certos." },
 ];
 
 export default async function HomePage() {
@@ -46,14 +46,14 @@ export default async function HomePage() {
         <BrandSymbol className="pointer-events-none absolute -bottom-10 right-[-4%] hidden h-auto w-[56%] max-w-[860px] md:block" />
         <div className="container relative flex flex-col justify-center pb-0 pt-16 md:min-h-[640px] md:py-28">
           <div className="max-w-2xl fade-in">
-            <p className="mb-6 flex items-center gap-3 text-xs font-semibold uppercase tracking-label text-brand"><span className="h-0.5 w-8 bg-brand" aria-hidden />Venda exclusiva para empresas</p>
-            <h1 className="text-[2.6rem] font-semibold leading-[1.04] md:text-[4.2rem]">Ombrelones para revenda, <span className="text-brand">direto para sua empresa.</span></h1>
+            <p className="mb-6 flex items-center gap-3 text-xs font-semibold uppercase tracking-label text-brand"><span className="h-0.5 w-8 bg-brand" aria-hidden />Especialistas em soluções de sombreamento</p>
+            <h1 className="text-[2.6rem] font-semibold leading-[1.04] md:text-[4.2rem]">Sombra e conforto <span className="text-brand">para o seu espaço.</span></h1>
             <p className="mt-6 max-w-xl text-base text-canvas/80 md:text-lg">
-              Conheça nossa linha de ombrelones, bases e acessórios. Cadastre seu CNPJ e tenha acesso aos preços exclusivos para lojistas.
+              Conheça nossa linha de ombrelones, guarda-sóis, bases e acessórios importados. Faça seu cadastro e veja os preços.
             </p>
             <div className="mt-10 flex flex-col gap-3 sm:flex-row">
               <ButtonLink href="/produtos" variant="brand">Explorar produtos</ButtonLink>
-              {!viewer.user && <ButtonLink href="/cadastro" variant="onDark">Cadastrar minha empresa</ButtonLink>}
+              {!viewer.user && <ButtonLink href="/cadastro" variant="onDark">Fazer meu cadastro</ButtonLink>}
             </div>
           </div>
           {/* no celular o símbolo fica abaixo do texto, sem cobrir os botões */}
@@ -115,7 +115,7 @@ export default async function HomePage() {
           {settings.about
             ? settings.about.split("\n").map((p, i) => <p key={i}>{p}</p>)
             : <p>[Texto institucional pendente — edite em Admin › Configurações › Dados empresariais.]</p>}
-          {locked && <Link href="/cadastro" className="link inline-block pt-2 text-ink">Cadastre sua empresa</Link>}
+          {locked && <Link href="/cadastro" className="link inline-block pt-2 text-ink">Faça seu cadastro</Link>}
         </div>
       </section>
     </>

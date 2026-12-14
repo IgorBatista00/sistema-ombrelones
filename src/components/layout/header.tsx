@@ -23,8 +23,8 @@ export async function Header({ brandName }: { brandName: string }) {
       {!viewer.user && (
         <div className="bg-ink text-canvas">
           <p className="container flex h-9 items-center justify-center gap-2 text-center text-xs">
-            <span className="hidden sm:inline">Venda exclusiva para empresas.</span>
-            <Link href="/cadastro" className="underline decoration-brand underline-offset-4 hover:text-brand">Cadastre seu CNPJ e veja os preços de atacado</Link>
+            <span className="hidden sm:inline">Especialistas em soluções de sombreamento.</span>
+            <Link href="/cadastro" className="underline decoration-brand underline-offset-4 hover:text-brand">Cadastre-se e veja os preços</Link>
           </p>
         </div>
       )}
@@ -51,7 +51,7 @@ export async function Header({ brandName }: { brandName: string }) {
       {viewer.user && !viewer.canSeePrices && (
         <div className="border-t border-line/70 bg-warning/5 py-2 text-center text-xs text-muted">
           {!viewer.user.emailVerified
-            ? "Confirme seu e-mail para liberar os preços para empresas."
+            ? "Confirme seu e-mail para liberar os preços."
             : viewer.company?.status === "UNDER_REVIEW"
               ? "Seu cadastro está em análise. Nossa equipe retornará em breve."
               : "Seu acesso aos preços está temporariamente indisponível. Fale com o comercial."}
