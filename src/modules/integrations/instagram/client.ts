@@ -16,7 +16,8 @@ const DIALOG = "https://www.facebook.com/dialog/oauth"; // igual à "URL de logi
 const GRAPH = `${process.env.INSTAGRAM_API_BASE || "https://graph.facebook.com"}/${V}`;
 
 export function igConfig() {
-  const appId = process.env.META_APP_ID ?? "", appSecret = process.env.META_APP_SECRET ?? "", configId = process.env.INSTAGRAM_CONFIG_ID ?? "";
+  // .trim(): um espaço ou quebra de linha colados junto com o valor no Vercel invalidam a chave
+  const appId = (process.env.META_APP_ID ?? "").trim(), appSecret = (process.env.META_APP_SECRET ?? "").trim(), configId = (process.env.INSTAGRAM_CONFIG_ID ?? "").trim();
   const base = (process.env.APP_URL ?? "").trim().replace(/\/$/, "");
   const missing = [!appId && "META_APP_ID", !appSecret && "META_APP_SECRET", !configId && "INSTAGRAM_CONFIG_ID", !base && "APP_URL", !hasEncryptionKey() && "APP_ENCRYPTION_KEY"].filter(Boolean) as string[];
   return { appId, appSecret, configId, redirectUri: `${base}/api/admin/integracoes/instagram/callback`, missing, configured: missing.length === 0 };
