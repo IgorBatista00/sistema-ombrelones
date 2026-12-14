@@ -43,10 +43,15 @@ async function call<T>(url: string, revalidate = 0): Promise<T> {
   if (res.ok) return res.json() as Promise<T>;
   const body = (await res.json().catch(() => ({}))) as MetaError;
   const code = body.error?.code;
+  if (code != null && code !== 100) console.error("instagram.api", new URL(url).pathname.replace(/\/\d{6,}/g, "/{id}"), `#${code}`, body.error?.message?.slice(0, 220));
   if (code === 190 || res.status === 401) throw new AppError("IG_UNAUTHORIZED", "A autorização do Instagram expirou ou foi revogada. Conecte a conta novamente.", 401);
   if (code === 4 || code === 17 || code === 32 || code === 613 || res.status === 429) throw new AppError("IG_RATE_LIMIT", "Limite de consultas do Instagram atingido. Aguarde alguns minutos.", 429);
   if (code === 10 || code === 200) throw new AppError("IG_PERMISSION", "O Instagram não liberou estas estatísticas. Confira se a conta é Profissional e se a permissão de estatísticas (instagram_manage_insights) está na configuração do login.", 403);
-  throw new AppError("IG_ERROR", `Instagram respondeu com erro (${res.status}).`, 502);
+  // detalhe técnico da Meta (sem tokens) para diagnóstico: etapa + código + mensagem
+  const step = new URL(url).pathname.replace(/^\/v[\d.]+/, "").replace(/\/\d{6,}/g, "/{id}");
+  const det = [step, body.error?.code != null ? `#${body.error.code}${body.error.error_subcode ? `/${body.error.error_subcode}` : ""}` : `HTTP ${res.status}`, body.error?.message?.slice(0, 220)].filter(Boolean).join(" · ");
+  console.error("instagram.api", det);
+  throw new AppError("IG_ERROR", `Instagram respondeu com erro (${det}).`, 502);
 }
 const q = (o: Record<string, string>) => new URLSearchParams(o).toString();
 
@@ -59,7 +64,7 @@ export async function exchangeCode(code: string) {
 
 /** Contas do Instagram compartilhadas com o app na hora do login. */
 export const getAssignedAccounts = (token: string) =>
-  call<{ data: { id: string; username?: string }[] }>(`${GRAPH}/me/assigned_instagram_accounts?${q({ fields: "id,username", access_token: token })}`);
+  call<{ data: { id: string; username?: string }[] }>(`${GRAPH}/me/assigned_instagram_accounts?${q({ access_token: token })}`);
 
 export interface IgProfile { id: string; username: string; name?: string; profile_picture_url?: string; followers_count?: number; follows_count?: number; media_count?: number }
 export const getProfile = (token: string, igId: string) =>

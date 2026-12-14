@@ -135,9 +135,9 @@ const IG_MSG: Record<string, [string, string]> = {
   pendente: ["danger", "A integração ainda não foi configurada no servidor."],
 };
 
-async function InstagramView({ period, msg }: { period: MkPeriod; msg?: string }) {
+async function InstagramView({ period, msg, det }: { period: MkPeriod; msg?: string; det?: string }) {
   const st = await igStatus();
-  const note = msg && IG_MSG[msg] ? <p className={`mb-4 rounded border px-3 py-2 text-sm ${IG_MSG[msg][0] === "success" ? "border-success/40 text-success" : IG_MSG[msg][0] === "danger" ? "border-danger/40 text-danger" : "border-line text-muted"}`} data-ig-msg>{IG_MSG[msg][1]}</p> : null;
+  const note = msg && IG_MSG[msg] ? <p className={`mb-4 rounded border px-3 py-2 text-sm ${IG_MSG[msg][0] === "success" ? "border-success/40 text-success" : IG_MSG[msg][0] === "danger" ? "border-danger/40 text-danger" : "border-line text-muted"}`} data-ig-msg>{IG_MSG[msg][1]}{det && <span className="mt-1 block text-xs opacity-80">Detalhe técnico: {det.slice(0, 300)}</span>}</p> : null;
 
   if (!st.configured) {
     return (
@@ -242,7 +242,7 @@ function DisconnectForm({ username }: { username: string | null }) {
   );
 }
 
-export default async function MarketingPage({ searchParams }: { searchParams: Promise<{ periodo?: string; fonte?: string; ig?: string }> }) {
+export default async function MarketingPage({ searchParams }: { searchParams: Promise<{ periodo?: string; fonte?: string; ig?: string; det?: string }> }) {
   await requireAdminPage("DASHBOARD");
   const sp = await searchParams;
   const period: MkPeriod = (MK_PERIODS as string[]).includes(sp.periodo ?? "") ? (sp.periodo as MkPeriod) : "30d";
@@ -265,7 +265,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
           ))}
         </nav>
       </div>
-      {fonte === "site" ? <SiteView period={period} /> : <InstagramView period={period} msg={sp.ig} />}
+      {fonte === "site" ? <SiteView period={period} /> : <InstagramView period={period} msg={sp.ig} det={sp.det} />}
     </>
   );
 }
