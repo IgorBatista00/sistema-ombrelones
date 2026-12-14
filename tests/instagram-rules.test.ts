@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunks, needsRefresh, seriesByDay, sumBreakdown, sumTotals } from "@/modules/integrations/instagram/rules";
+import { chunks, seriesByDay, sumBreakdown, sumTotals } from "@/modules/integrations/instagram/rules";
 
 describe("Instagram", () => {
   it("quebra períodos longos em pedaços de até 30 dias", () => {
@@ -22,11 +22,5 @@ describe("Instagram", () => {
   it("série diária: o valor é do dia anterior ao end_time", () => {
     const s = seriesByDay([{ data: [{ name: "reach", values: [{ value: 12, end_time: "2026-12-10T08:00:00+0000" }, { value: 3, end_time: "2026-12-11T08:00:00+0000" }] }] }]);
     expect(s).toEqual({ "2026-12-09": 12, "2026-12-10": 3 });
-  });
-  it("renova o token só perto de vencer", () => {
-    const now = new Date("2026-12-14T12:00:00Z");
-    expect(needsRefresh(new Date("2026-12-20T12:00:00Z"), new Date("2026-10-21T12:00:00Z"), now)).toBe(true);
-    expect(needsRefresh(new Date("2027-02-10T12:00:00Z"), new Date("2026-12-12T12:00:00Z"), now)).toBe(false);
-    expect(needsRefresh(new Date("2026-12-13T12:00:00Z"), new Date("2026-10-14T12:00:00Z"), now)).toBe(false); // já venceu
   });
 });

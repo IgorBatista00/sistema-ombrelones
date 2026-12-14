@@ -48,9 +48,4 @@ export const LINK_LABEL: Record<string, string> = {
   INSTANT_EXPERIENCE: "Experiência instantânea", TEXT: "Botão Mensagem", UNDEFINED: "Link da bio",
 };
 
-/** Token precisa ser renovado? (vence em menos de 10 dias e já tem mais de 1 dia) */
-export function needsRefresh(expiresAt: Date, issuedAt: Date, now = new Date()) {
-  return expiresAt.getTime() - now.getTime() < 10 * DAY && now.getTime() - issuedAt.getTime() > DAY && expiresAt.getTime() > now.getTime();
-}
-
 export const MEDIA_LABEL: Record<string, string> = { IMAGE: "Foto", VIDEO: "Vídeo", CAROUSEL_ALBUM: "Carrossel", REELS: "Reels", FEED: "Post", STORY: "Story" };

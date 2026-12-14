@@ -4,7 +4,7 @@ import { PageHead } from "@/components/admin/ui";
 import { marketingDashboard } from "@/modules/marketing/service";
 import { MK_LABEL, MK_PERIODS, type MkPeriod } from "@/modules/marketing/rules";
 import { instagramDashboard, igStatus } from "@/modules/integrations/instagram/service";
-import { IG_SCOPES } from "@/modules/integrations/instagram/client";
+import { IG_PERMISSIONS } from "@/modules/integrations/instagram/client";
 import { LINK_LABEL, MEDIA_LABEL } from "@/modules/integrations/instagram/rules";
 import { AppError } from "@/lib/errors";
 
@@ -131,7 +131,7 @@ const IG_MSG: Record<string, [string, string]> = {
   desconectado: ["muted", "Instagram desconectado. O acesso guardado foi apagado."],
   negado: ["danger", "A conexão foi cancelada no Instagram."],
   invalido: ["danger", "Não foi possível confirmar a conexão (o link expirou). Tente de novo."],
-  erro: ["danger", "O Instagram recusou a conexão. Confira se a conta é Profissional (Empresa ou Criador) e se ela foi adicionada como testadora no app da Meta."],
+  erro: ["danger", "A Meta recusou a conexão. Confira se a conta é Profissional, se foi adicionada como testadora no app e se você escolheu a conta do Instagram na tela de autorização."],
   pendente: ["danger", "A integração ainda não foi configurada no servidor."],
 };
 
@@ -147,12 +147,13 @@ async function InstagramView({ period, msg }: { period: MkPeriod; msg?: string }
           <p className="mt-1 text-muted">O Instagram só entrega as estatísticas para um aplicativo registrado na Meta. Ele é gratuito e fica na sua conta.</p>
           <ol className="mt-3 list-decimal space-y-2 pl-5">
             <li>A conta do Instagram precisa ser <b>Profissional</b> (Empresa ou Criador de conteúdo): no app, Configurações → Tipo de conta e ferramentas.</li>
-            <li>Em <b>developers.facebook.com</b>, crie um app do tipo <b>Empresa</b> e adicione o produto <b>Instagram</b> → “API com login do Instagram”.</li>
-            <li>Em “Configurar login comercial do Instagram”, cadastre este endereço de retorno: <code className="break-all rounded bg-tint px-1">{st.redirectUri}</code></li>
-            <li>Em “Funções do app → Testadores do Instagram”, adicione a conta <b>@ da Ombrelar</b> e aceite o convite no Instagram (Configurações → Apps e sites). Assim não é preciso enviar o app para análise da Meta.</li>
-            <li>No <b>Vercel</b> (Settings → Environment Variables), cadastre como <b>Sensitive</b>: {st.missing.map((m, i) => <span key={m}>{i ? ", " : ""}<code className="rounded bg-tint px-1">{m}</code></span>)}. O ID e a chave secreta do app aparecem na tela do produto Instagram{st.missing.includes("APP_ENCRYPTION_KEY") ? "; a APP_ENCRYPTION_KEY é uma chave aleatória de 32 bytes em base64 (gere com openssl rand -base64 32)" : ""}. Depois, faça um novo deploy.</li>
+            <li>Em <b>developers.facebook.com</b>, crie um app com o caso de uso <b>“Gerencie mensagens e conteúdo no Instagram”</b> e abra <b>API do Instagram → API setup with Unified login</b>.</li>
+            <li>Na etapa do endereço de retorno (Redirect URL), cadastre: <code className="break-all rounded bg-tint px-1">{st.redirectUri}</code></li>
+            <li>Na configuração do login, inclua as permissões <code className="rounded bg-tint px-1">{IG_PERMISSIONS.join(", ")}</code> e copie o número da configuração (<code className="rounded bg-tint px-1">config_id</code>, aparece na “Login URL”).</li>
+            <li>Em “Funções do app → Testadores do Instagram”, adicione o <b>@ da Ombrelar</b> e aceite o convite pelo instagram.com (Configurações → Apps e sites). Assim não é preciso enviar o app para análise da Meta.</li>
+            <li>No <b>Vercel</b> (Settings → Environment Variables), cadastre como <b>Sensitive</b>: {st.missing.map((m, i) => <span key={m}>{i ? ", " : ""}<code className="rounded bg-tint px-1">{m}</code></span>)}. <code className="rounded bg-tint px-1">META_APP_ID</code> e <code className="rounded bg-tint px-1">META_APP_SECRET</code> ficam em “Configurações do app → Básico” (ID do aplicativo e Chave secreta); <code className="rounded bg-tint px-1">INSTAGRAM_CONFIG_ID</code> é o config_id{st.missing.includes("APP_ENCRYPTION_KEY") ? "; a APP_ENCRYPTION_KEY é uma chave aleatória de 32 bytes em base64 (gere com openssl rand -base64 32)" : ""}. Depois, faça um novo deploy.</li>
           </ol>
-          <p className="mt-3 text-xs text-muted">Permissões pedidas: {IG_SCOPES.join(", ")} — somente leitura do perfil e das estatísticas. O sistema não publica nada nem lê mensagens.</p>
+          <p className="mt-3 text-xs text-muted">Somente leitura do perfil e das estatísticas. O sistema não publica nada nem lê mensagens.</p>
         </section>
       </>
     );
@@ -162,7 +163,7 @@ async function InstagramView({ period, msg }: { period: MkPeriod; msg?: string }
       <>{note}
         <section className="card p-6 text-center" data-ig-connect>
           <h2 className="text-lg font-medium">{st.expired ? "A conexão com o Instagram expirou" : "Conecte o Instagram da Ombrelar"}</h2>
-          <p className="mx-auto mt-1 max-w-xl text-sm text-muted">Você vai entrar no Instagram e autorizar a leitura do perfil e das estatísticas. Sua senha é digitada só no Instagram — o sistema não vê nem guarda.</p>
+          <p className="mx-auto mt-1 max-w-xl text-sm text-muted">Você vai entrar com o Instagram (ou o Facebook), escolher a conta da Ombrelar e autorizar a leitura do perfil e das estatísticas. Sua senha é digitada só na Meta — o sistema não vê nem guarda.</p>
           <a href="/api/admin/integracoes/instagram/conectar" className="mt-4 inline-flex h-11 items-center rounded bg-brand px-6 text-sm font-medium text-brand-ink">Conectar Instagram</a>
         </section>
       </>
@@ -228,7 +229,7 @@ async function InstagramView({ period, msg }: { period: MkPeriod; msg?: string }
           </ul>
         )}
       </section>
-      <p className="mt-4 text-xs text-muted">Algumas estatísticas só aparecem para contas com 100 seguidores ou mais. A conexão é renovada automaticamente; se ficar 60 dias sem abrir esta aba, será preciso conectar de novo.</p>
+      <p className="mt-4 text-xs text-muted">Algumas estatísticas só aparecem para contas com 100 seguidores ou mais. Se a Meta encerrar a autorização, esta aba pede para conectar de novo.</p>
     </>
   );
 }

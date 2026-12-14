@@ -3,11 +3,11 @@ import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { open, seal } from "@/lib/secret-box";
 import { delta, mkRange, type MkPeriod } from "@/modules/marketing/rules";
-import { exchangeCode, getAccountSeries, getAccountTotals, getMedia, getMediaInsights, getProfile, igConfig, refreshToken } from "./client";
-import { chunks, needsRefresh, seriesByDay, sumBreakdown, sumTotals } from "./rules";
+import { exchangeCode, getAccountSeries, getAccountTotals, getAssignedAccounts, getMedia, getMediaInsights, getProfile, igConfig } from "./client";
+import { chunks, seriesByDay, sumBreakdown, sumTotals } from "./rules";
 
 const KEY = "instagram";
-interface Stored { userId: string; username: string; token: string; expiresAt: string; issuedAt: string; connectedAt: string; connectedBy: string }
+interface Stored { userId: string; username: string; token: string; expiresAt: string | null; connectedAt: string; connectedBy: string }
 
 async function load(): Promise<Stored | null> {
   const s = await db.setting.findUnique({ where: { key: KEY } });
@@ -21,16 +21,19 @@ async function store(v: Stored, by: string) {
 export async function igStatus() {
   const c = igConfig();
   const s = await load();
-  const expired = s ? new Date(s.expiresAt).getTime() < Date.now() : false;
+  const expired = s?.expiresAt ? new Date(s.expiresAt).getTime() < Date.now() : false;
   return { configured: c.configured, missing: c.missing, redirectUri: c.redirectUri, connected: !!s && !expired, expired, username: s?.username ?? null, connectedAt: s?.connectedAt ?? null, expiresAt: s?.expiresAt ?? null };
 }
 
 export async function completeIgConnection(actorId: string, code: string) {
   const t = await exchangeCode(code);
-  const p = await getProfile(t.token);
+  const accounts = (await getAssignedAccounts(t.token)).data ?? [];
+  const acc = accounts[0];
+  if (!acc) throw new AppError("IG_NO_ACCOUNT", "Nenhuma conta do Instagram foi compartilhada na conexão.", 400);
+  const p = await getProfile(t.token, acc.id);
   const now = new Date();
-  await store({ userId: p.user_id ?? p.id ?? t.userId, username: p.username, token: seal(t.token), expiresAt: new Date(now.getTime() + t.expiresIn * 1000).toISOString(), issuedAt: now.toISOString(), connectedAt: now.toISOString(), connectedBy: actorId }, actorId);
-  await db.auditLog.create({ data: { actorId, action: "instagram.connect", entity: "Setting", entityId: KEY, after: { username: p.username } } });
+  await store({ userId: acc.id, username: p.username ?? acc.username ?? "", token: seal(t.token), expiresAt: t.expiresIn ? new Date(now.getTime() + t.expiresIn * 1000).toISOString() : null, connectedAt: now.toISOString(), connectedBy: actorId }, actorId);
+  await db.auditLog.create({ data: { actorId, action: "instagram.connect", entity: "Setting", entityId: KEY, after: { username: p.username, accounts: accounts.length } } });
 }
 
 export async function disconnectIg(actorId: string) {
@@ -38,22 +41,12 @@ export async function disconnectIg(actorId: string) {
   await db.auditLog.create({ data: { actorId, action: "instagram.disconnect", entity: "Setting", entityId: KEY } });
 }
 
-/** Token válido (renova sozinho quando faltam menos de 10 dias para vencer). */
+/** Token válido (o token do usuário do sistema normalmente não vence; se vencer, pede nova conexão). */
 async function token(): Promise<{ token: string; userId: string } | null> {
   const s = await load();
   if (!s) return null;
-  let t = open(s.token);
-  const exp = new Date(s.expiresAt), iss = new Date(s.issuedAt);
-  if (exp.getTime() < Date.now()) return null;
-  if (needsRefresh(exp, iss)) {
-    try {
-      const r = await refreshToken(t);
-      t = r.access_token;
-      const now = new Date();
-      await store({ ...s, token: seal(t), expiresAt: new Date(now.getTime() + r.expires_in * 1000).toISOString(), issuedAt: now.toISOString() }, s.connectedBy);
-    } catch { /* segue com o token atual enquanto ele valer */ }
-  }
-  return { token: t, userId: s.userId };
+  if (s.expiresAt && new Date(s.expiresAt).getTime() < Date.now()) return null;
+  return { token: open(s.token), userId: s.userId };
 }
 
 const TOTALS = ["views", "reach", "accounts_engaged", "total_interactions", "likes", "comments", "shares", "saves"];
@@ -76,11 +69,11 @@ export async function instagramDashboard(period: MkPeriod, now = new Date()) {
   const { from, to, prevFrom, prevTo } = mkRange(period, now);
   const until = new Date(Math.min(to.getTime(), now.getTime()));
   const [profile, cur, prev, series, media, siteVisits, sitePrev] = await Promise.all([
-    getProfile(tk.token),
+    getProfile(tk.token, tk.userId),
     totals(tk.token, tk.userId, from, until),
     totals(tk.token, tk.userId, prevFrom, new Date(Math.min(prevTo.getTime(), prevFrom.getTime() + (until.getTime() - from.getTime())))).catch(() => null),
     period === "hoje" ? Promise.resolve([]) : Promise.all(chunks(from, until).map(([a, b]) => getAccountSeries(tk.token, tk.userId, "reach", a, b))).catch(() => []),
-    getMedia(tk.token, 12).catch(() => ({ data: [] })),
+    getMedia(tk.token, tk.userId, 12).catch(() => ({ data: [] })),
     db.pageView.count({ where: { entry: true, source: "instagram", createdAt: { gte: from, lt: to } } }),
     db.pageView.count({ where: { entry: true, source: "instagram", createdAt: { gte: prevFrom, lt: prevTo } } }),
   ]);
