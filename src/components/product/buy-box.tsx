@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import type { ProductDetail } from "@/modules/catalog/queries";
 import { formatBRL } from "@/lib/money";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -17,6 +17,16 @@ export function BuyBox({ variants, locked, loggedIn, canBuy }: { variants: Varia
   const [qty, setQty] = useState(v?.saleUnit ?? 1);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
+  // aviso do desconto por quantidade depois de adicionar menos que o mínimo
+  const [offer, setOffer] = useState<{ inCart: number; target: number; base: number; vol: number } | null>(null);
+  const offerBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!offer) return;
+    offerBox.current?.querySelector<HTMLButtonElement>("[data-offer-take]")?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOffer(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [offer]);
   const router = useRouter();
   if (!v) return <p className="mt-6 text-sm text-muted">Produto indisponível no momento.</p>;
 
@@ -33,8 +43,22 @@ export function BuyBox({ variants, locked, loggedIn, canBuy }: { variants: Varia
 
   const add = () => start(async () => {
     setMsg(null);
-    const r = await api("/api/cart", { method: "POST", body: { variantId: v.id, quantity: qty } });
-    if (r.ok) { setMsg({ ok: true, text: "Adicionado ao carrinho." }); router.refresh(); }
+    const r = await api<{ lines: { variantId: string; quantity: number; volumeApplied: boolean; volumePriceCents: number | null; basePriceCents: number | null }[] }>("/api/cart", { method: "POST", body: { variantId: v.id, quantity: qty } });
+    if (!r.ok) { setMsg({ ok: false, text: r.error.message }); return; }
+    const line = r.data.lines.find((l) => l.variantId === v.id);
+    setMsg({ ok: true, text: line?.volumeApplied ? "Adicionado com desconto por quantidade." : "Adicionado ao carrinho." });
+    router.refresh();
+    if (line && !line.volumeApplied && line.volumePriceCents != null && line.basePriceCents != null) {
+      const target = Math.ceil(VOLUME_MIN_QTY / step) * step; // respeita a venda em múltiplos
+      if (target <= maxQty) setOffer({ inCart: line.quantity, target, base: line.basePriceCents, vol: line.volumePriceCents });
+    }
+  });
+
+  const takeOffer = () => start(async () => {
+    if (!offer) return;
+    const r = await api("/api/cart", { method: "PATCH", body: { variantId: v.id, quantity: offer.target } });
+    setOffer(null);
+    if (r.ok) { setMsg({ ok: true, text: `Pronto: ${offer.target} unidades com desconto por quantidade.` }); router.refresh(); }
     else setMsg({ ok: false, text: r.error.message });
   });
 
@@ -91,6 +115,26 @@ export function BuyBox({ variants, locked, loggedIn, canBuy }: { variants: Varia
         </div>
       ) : (
         <p className="mt-8 text-sm text-muted">As compras pelo site são liberadas assim que o seu cadastro for confirmado.</p>
+      )}
+
+      {offer && (
+        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/50 p-4 sm:items-center" onClick={() => setOffer(null)} data-volume-popup>
+          <div ref={offerBox} role="dialog" aria-modal="true" aria-labelledby="vol-title" className="w-full max-w-md rounded-lg bg-surface p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <p className="label">Desconto por quantidade</p>
+            <h2 id="vol-title" className="mt-2 text-xl font-medium">Leve {offer.target} e pague {formatBRL(offer.vol)} cada</h2>
+            <p className="mt-2 text-sm text-muted">
+              Você tem {offer.inCart} {offer.inCart === 1 ? "unidade" : "unidades"} no carrinho a {formatBRL(offer.base)} cada. A partir de {offer.target} unidades o preço cai para <b className="text-ink">{formatBRL(offer.vol)}</b> por unidade ({volumeOffPct(offer.base, offer.vol)}% de desconto).
+            </p>
+            <p className="mt-3 rounded bg-brand-soft px-3 py-2 text-sm">
+              {offer.target} un. × {formatBRL(offer.vol)} = <b>{formatBRL(offer.target * offer.vol)}</b>
+              <span className="ml-1 text-xs text-muted">(sem o desconto seriam {formatBRL(offer.target * offer.base)})</span>
+            </p>
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
+              <Button data-offer-take variant="brand" className="w-full sm:flex-1" onClick={takeOffer} disabled={pending}>Quero {offer.target} unidades</Button>
+              <Button variant="secondary" className="w-full sm:flex-1" onClick={() => setOffer(null)}>Continuar com {offer.inCart}</Button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
