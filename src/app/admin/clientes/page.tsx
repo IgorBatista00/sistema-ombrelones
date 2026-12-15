@@ -78,7 +78,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
                 <p className="label mb-2">Ações</p>
                 <ActionForm action={setCompanyStatusAction} submit="Aplicar" className="space-y-2">
                   <input type="hidden" name="companyId" value={c.id} />
-                  <Select name="status" defaultValue="" required className="h-10"><option value="" disabled>Alterar situação…</option><option value="ACTIVE">Aprovar / desbloquear</option><option value="UNDER_REVIEW">Enviar para análise</option><option value="BLOCKED">Bloquear</option></Select>
+                  <Select name="status" defaultValue="" required className="h-10"><option value="" disabled>Alterar situação…</option><option value="ACTIVE">Aprovar / desbloquear</option><option value="ACTIVE_MANUAL">Aprovar e confirmar o e-mail manualmente</option><option value="UNDER_REVIEW">Enviar para análise</option><option value="BLOCKED">Bloquear</option></Select>
                   <Input name="reason" placeholder="Motivo (obrigatório para bloqueio)" className="h-10" />
                 </ActionForm>
                 <a href={`/admin/pedidos?q=${c.cnpj}`} className="link mt-3 inline-block text-xs">Histórico de compras</a>

@@ -91,9 +91,15 @@ export async function setCompanyStatusAction(_: ActionState, fd: FormData): Prom
   try {
     const { user } = await requireAdmin("CUSTOMERS");
     const id = String(fd.get("companyId"));
-    const status = z.enum(["ACTIVE", "BLOCKED", "UNDER_REVIEW"]).parse(fd.get("status")) as CompanyStatus;
+    const choice = z.enum(["ACTIVE", "ACTIVE_MANUAL", "BLOCKED", "UNDER_REVIEW"]).parse(fd.get("status"));
+    const status = (choice === "ACTIVE_MANUAL" ? "ACTIVE" : choice) as CompanyStatus;
     const reason = (fd.get("reason") as string) || null;
     const before = await db.company.findUniqueOrThrow({ where: { id } });
+    if (choice === "ACTIVE_MANUAL") {
+      // a equipe confirmou o contato por outro meio (telefone/WhatsApp) enquanto o envio de e-mail não está ativo
+      await db.user.updateMany({ where: { memberships: { some: { companyId: id } }, emailVerifiedAt: null }, data: { emailVerifiedAt: new Date() } });
+      await audit(user.id, "company.email.manual_verify", "Company", id, { by: "admin" }, null);
+    }
     if (status === "ACTIVE") {
       const verified = await db.companyMember.count({ where: { companyId: id, user: { emailVerifiedAt: { not: null } } } });
       if (!verified) throw new AppError("NOT_VERIFIED", "Nenhum usuário da empresa confirmou o e-mail.");

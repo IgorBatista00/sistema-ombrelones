@@ -43,22 +43,23 @@ function mapStatus(v: unknown): CnpjRegistrationStatus {
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export function mapResponse(cnpj: string, d: any): CnpjLookupResult {
-  const addr = d.address ?? d.endereco ?? null;
+  // BrasilAPI (/api/cnpj/v1) devolve o endereço "solto" no objeto, e a situação em descricao_situacao_cadastral
+  const addr = d.address ?? d.endereco ?? (d.logradouro || d.cep ? d : null);
   return {
     cnpj,
     legalName: d.company?.name ?? d.razao_social ?? d.nome ?? "",
     tradeName: d.alias ?? d.nome_fantasia ?? d.fantasia ?? null,
-    registrationStatus: mapStatus(d.status?.text ?? d.situacao_cadastral ?? d.situacao),
+    registrationStatus: mapStatus(d.status?.text ?? d.descricao_situacao_cadastral ?? d.situacao_cadastral ?? d.situacao),
     openedAt: d.founded ?? d.data_inicio_atividade ?? d.abertura ?? null,
     mainActivity: d.mainActivity
       ? { code: String(d.mainActivity.id), description: d.mainActivity.text }
       : d.cnae_fiscal ? { code: String(d.cnae_fiscal), description: d.cnae_fiscal_descricao ?? "" } : null,
     email: d.emails?.[0]?.address ?? d.email ?? null,
-    phone: d.phones?.[0] ? `${d.phones[0].area}${d.phones[0].number}` : d.telefone ?? null,
+    phone: d.phones?.[0] ? `${d.phones[0].area}${d.phones[0].number}` : d.telefone ?? (d.ddd_telefone_1 ? String(d.ddd_telefone_1).replace(/\D/g, "") : null),
     address: addr
       ? {
           zipCode: String(addr.zip ?? addr.cep ?? "").replace(/\D/g, ""),
-          street: addr.street ?? addr.logradouro ?? "",
+          street: [addr.descricao_tipo_de_logradouro, addr.street ?? addr.logradouro].filter(Boolean).join(" ").trim(),
           number: addr.number ?? addr.numero ?? "",
           complement: addr.details ?? addr.complemento ?? null,
           district: addr.district ?? addr.bairro ?? "",
