@@ -7,6 +7,7 @@ import type { PricedCart } from "@/modules/cart/service";
 import type { ShippingOption } from "@/modules/integrations/shipping";
 import { api } from "@/lib/api-client";
 import { formatBRL } from "@/lib/money";
+import { VOLUME_MIN_QTY } from "@/modules/pricing/volume";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { ImagePlaceholder, Notice } from "@/components/ui/misc";
@@ -65,7 +66,9 @@ export function Checkout({ initialCart, addresses: initialAddresses, autoShippin
                 <div className="min-w-0">
                   <Link href={`/produtos/${l.productSlug}`} className="text-[15px] hover:underline">{l.productName}</Link>
                   <p className="mt-1 text-xs text-muted">SKU {l.sku}{l.variantName && ` · ${l.variantName}`}</p>
-                  <p className="mt-1 text-xs text-muted">{l.unitPriceCents != null ? `${formatBRL(l.unitPriceCents)} / un.` : "Sem preço"}{l.madeToOrder && ` · Sob encomenda${l.leadTimeDays ? ` (${l.leadTimeDays} dias)` : ""}`}</p>
+                  <p className="mt-1 text-xs text-muted">{l.unitPriceCents != null ? <>{l.volumeApplied && l.basePriceCents != null && <s className="mr-1">{formatBRL(l.basePriceCents)}</s>}{formatBRL(l.unitPriceCents)} / un.</> : "Sem preço"}{l.madeToOrder && ` · Sob encomenda${l.leadTimeDays ? ` (${l.leadTimeDays} dias)` : ""}`}</p>
+                  {l.volumeApplied && <p className="mt-1 text-xs text-success" data-volume-applied>Desconto por quantidade aplicado ({VOLUME_MIN_QTY}+ unidades)</p>}
+                  {!l.volumeApplied && l.volumePriceCents != null && l.quantity < VOLUME_MIN_QTY && <p className="mt-1 text-xs text-muted" data-volume-hint>Leve {VOLUME_MIN_QTY - l.quantity} a mais e pague {formatBRL(l.volumePriceCents)} cada</p>}
                   {l.issues.length > 0 && <p className="mt-1 text-xs text-danger">{l.issues.join(" · ")}</p>}
                   <div className="mt-3 flex items-center gap-4 md:hidden"><Qty l={l} onChange={updateQty} disabled={pending} /></div>
                 </div>

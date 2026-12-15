@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
-import { getUnitPrices } from "./index";
+import { getUnitPrices, getVolumePrices, VOLUME_PRICE_LIST } from "./index";
 import { parseMarkup, rowPricing, validateMarkup, type PricingState } from "./markup";
 import { listProfiles, PROFILE_SELECT } from "./profiles";
 
@@ -37,16 +37,18 @@ export async function priceTable(f: TableFilters) {
     db.category.findMany({ orderBy: { name: "asc" }, select: { slug: true, name: true } }),
     listProfiles(),
   ]);
-  const prices = await getUnitPrices(products.flatMap((p) => p.variants.map((v) => v.id)));
+  const ids = products.flatMap((p) => p.variants.map((v) => v.id));
+  const [prices, volume] = await Promise.all([getUnitPrices(ids), getVolumePrices(ids)]);
   const rows = products.map((p) => {
     const sitePrices = p.variants.map((v) => prices.get(v.id) ?? null);
     const sitePriceCents = sitePrices[0] ?? null;
-    const pr = rowPricing({ costCents: p.costFinalCents, markup: p.markup, profile: p.markupProfile, sitePriceCents });
+    const siteVolumeCents = p.variants[0] ? volume.get(p.variants[0].id) ?? null : null;
+    const pr = rowPricing({ costCents: p.costFinalCents, markup: p.markup, profile: p.markupProfile, sitePriceCents, siteVolumeCents });
     const calc = pr.calc, state = pr.state;
     return {
       id: p.id, code: p.code, name: p.name, description: p.description, category: p.category.name, image: p.images[0]?.url ?? null, isActive: p.isActive, archived: !!p.deletedAt,
       variants: p.variants.length, mixedSitePrices: new Set(sitePrices).size > 1,
-      costCents: p.costFinalCents, costUpdatedAt: p.costUpdatedAt, markup: p.markup, profileId: p.markupProfileId, calcCents: calc, minCents: pr.min, marginBps: pr.marginBps, siteMarginBps: pr.siteMarginBps, sitePriceCents,
+      costCents: p.costFinalCents, costUpdatedAt: p.costUpdatedAt, markup: p.markup, profileId: p.markupProfileId, calcCents: calc, minCents: pr.min, siteVolumeCents, marginBps: pr.marginBps, siteMarginBps: pr.siteMarginBps, sitePriceCents,
       diffCents: calc != null && sitePriceCents != null ? calc - sitePriceCents : null, state,
     };
   }).filter((r) => !f.situacao || r.state === f.situacao);
@@ -77,15 +79,25 @@ export async function applyCalculatedPrices(actorId: string, productIds: string[
   if (!productIds.length) throw new AppError("VALIDATION", "Selecione ao menos um produto.", 422);
   return db.$transaction(async (tx) => {
     const list = await tx.priceList.findFirstOrThrow({ where: { isDefault: true } });
+    const volList = await tx.priceList.upsert({ where: { code: VOLUME_PRICE_LIST }, update: {}, create: { code: VOLUME_PRICE_LIST, name: "Desconto por quantidade (margem mínima)" } });
     const products = await tx.product.findMany({ where: { id: { in: productIds } }, select: { id: true, code: true, name: true, costFinalCents: true, markup: true, markupProfile: { select: PROFILE_SELECT }, variants: { select: { id: true } } } });
     const now = new Date();
     const applied: string[] = [], skipped: { name: string; reason: string }[] = [];
     for (const p of products) {
-      const cents = rowPricing({ costCents: p.costFinalCents, markup: p.markup, profile: p.markupProfile, sitePriceCents: null }).calc;
+      const pr = rowPricing({ costCents: p.costFinalCents, markup: p.markup, profile: p.markupProfile, sitePriceCents: null });
+      const cents = pr.calc;
+      // desconto por quantidade: preço da margem mínima (só com perfil de markup e se for menor que o preço normal)
+      const volCents = cents != null && pr.min != null && pr.min < cents ? pr.min : null;
       if (cents == null) { skipped.push({ name: p.code ?? p.name, reason: p.costFinalCents == null ? "sem custo" : "sem markup" }); continue; }
       if (!p.markupProfile && (p.markup ?? 0) < 10_000) { skipped.push({ name: p.code ?? p.name, reason: "markup menor que 1 (abaixo do custo)" }); continue; }
       let changed = false;
       for (const v of p.variants) {
+        const curVol = await tx.price.findFirst({ where: { variantId: v.id, priceListId: volList.id, validTo: null }, orderBy: { validFrom: "desc" } });
+        if ((curVol?.amountCents ?? null) !== volCents) {
+          if (curVol) await tx.price.update({ where: { id: curVol.id }, data: { validTo: now } });
+          if (volCents != null) await tx.price.create({ data: { variantId: v.id, priceListId: volList.id, amountCents: volCents, validFrom: now } });
+          changed = true;
+        }
         const current = await tx.price.findFirst({ where: { variantId: v.id, priceListId: list.id, validTo: null }, orderBy: { validFrom: "desc" } });
         if (current?.amountCents === cents) continue;
         if (current) await tx.price.update({ where: { id: current.id }, data: { validTo: now } });
@@ -94,7 +106,7 @@ export async function applyCalculatedPrices(actorId: string, productIds: string[
       }
       if (changed) {
         applied.push(p.code ?? p.name);
-        await tx.auditLog.create({ data: { actorId, action: "product.price.from-markup", entity: "Product", entityId: p.id, after: { priceCents: cents, costFinalCents: p.costFinalCents, markup: p.markup } } });
+        await tx.auditLog.create({ data: { actorId, action: "product.price.from-markup", entity: "Product", entityId: p.id, after: { priceCents: cents, volumePriceCents: volCents, costFinalCents: p.costFinalCents, markup: p.markup } } });
       }
     }
     return { applied, skipped };

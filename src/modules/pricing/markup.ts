@@ -97,7 +97,7 @@ export type PricingState = PriceRowState | "abaixo_minimo";
 export const PRICING_LABEL: Record<PricingState, string> = { ...STATE_LABEL, sem_markup: "Sem markup", abaixo_minimo: "Abaixo da margem mínima" };
 
 /** Preço sugerido para a linha da tabela: perfil (divisor) tem prioridade; senão, markup manual (multiplicador). */
-export function rowPricing(r: { costCents: number | null; markup: number | null; profile: MarkupProfileRule | null; sitePriceCents: number | null }) {
+export function rowPricing(r: { costCents: number | null; markup: number | null; profile: MarkupProfileRule | null; sitePriceCents: number | null; siteVolumeCents?: number | null }) {
   if (r.profile) {
     const calc = priceFromDivisor(r.costCents, divisorBps(r.profile, "ideal"));
     const min = priceFromDivisor(r.costCents, divisorBps(r.profile, "min"));
@@ -106,6 +106,8 @@ export function rowPricing(r: { costCents: number | null; markup: number | null;
     if (r.costCents == null || r.costCents <= 0) state = "sem_custo";
     else if (calc !== r.sitePriceCents) state = r.sitePriceCents != null && min != null && r.sitePriceCents < min ? "abaixo_minimo" : "desatualizado";
     else state = "ok";
+    // desconto por quantidade (3+ un) = preço mínimo; se o publicado não bate, a linha pede "Atualizar"
+    if (state === "ok" && r.siteVolumeCents !== undefined && min != null && calc != null && (min < calc ? r.siteVolumeCents !== min : r.siteVolumeCents != null)) state = "desatualizado";
     return { calc, min, marginBps: calc != null ? r.profile.idealMarginBps : null, siteMarginBps: siteMargin, state };
   }
   const calc = calcPrice(r.costCents, r.markup);

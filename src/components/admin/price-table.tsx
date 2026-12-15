@@ -7,7 +7,7 @@ import { applyPricesAction, setMarkupAction, setProfileAction } from "@/modules/
 import { PRICING_LABEL, divisorBps, formatMarkup, parseMarkup, rowPricing, validateMarkup, type MarkupProfileRule, type PricingState } from "@/modules/pricing/markup";
 import { formatBRL } from "@/lib/money";
 
-export type Row = { id: string; code: string | null; name: string; description: string | null; category: string; image: string | null; isActive: boolean; archived: boolean; variants: number; mixedSitePrices: boolean; costCents: number | null; markup: number | null; profileId: string | null; sitePriceCents: number | null; state: PricingState };
+export type Row = { id: string; code: string | null; name: string; description: string | null; category: string; image: string | null; isActive: boolean; archived: boolean; variants: number; mixedSitePrices: boolean; costCents: number | null; markup: number | null; profileId: string | null; sitePriceCents: number | null; siteVolumeCents?: number | null; state: PricingState };
 export type ProfileOpt = MarkupProfileRule & { id: string; name: string };
 const TONE: Record<PricingState, string> = { sem_custo: "bg-[#f5e4e0] text-[#a24a3a]", sem_markup: "bg-[#f3ead6] text-[#7a5a17]", abaixo_custo: "bg-[#f5e4e0] text-[#a24a3a]", abaixo_minimo: "bg-[#f5e4e0] text-[#a24a3a]", desatualizado: "bg-[#e6eef4] text-[#2d5872]", ok: "bg-[#e3efe6] text-[#2f6b45]" };
 const pct = (bps: number | null) => (bps == null ? "—" : `${(bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
@@ -34,12 +34,12 @@ export function PriceTable({ initial, profiles }: { initial: Row[]; profiles: Pr
     const invalid = raw !== undefined && !!validateMarkup(m);
     const mk = invalid ? null : m;
     const profile = r.profileId ? byId.get(r.profileId) ?? null : null;
-    const pr = rowPricing({ costCents: r.costCents, markup: mk, profile, sitePriceCents: r.sitePriceCents });
+    const pr = rowPricing({ costCents: r.costCents, markup: mk, profile, sitePriceCents: r.sitePriceCents, siteVolumeCents: r.siteVolumeCents });
     const calc = pr.calc;
     return { ...r, profile, editing: raw !== undefined, invalid, liveMarkup: mk, calc, min: pr.min, margin: pr.marginBps, siteMargin: pr.siteMarginBps, diff: calc != null && r.sitePriceCents != null ? calc - r.sitePriceCents : null, liveState: invalid ? r.state : pr.state };
   }), [rows, draft, byId]);
 
-  const recompute = (x: Row, patch: Partial<Row>): Row => { const n = { ...x, ...patch }; const profile = n.profileId ? byId.get(n.profileId) ?? null : null; return { ...n, state: rowPricing({ costCents: n.costCents, markup: n.markup, profile, sitePriceCents: n.sitePriceCents }).state }; };
+  const recompute = (x: Row, patch: Partial<Row>): Row => { const n = { ...x, ...patch }; const profile = n.profileId ? byId.get(n.profileId) ?? null : null; return { ...n, state: rowPricing({ costCents: n.costCents, markup: n.markup, profile, sitePriceCents: n.sitePriceCents, siteVolumeCents: n.siteVolumeCents }).state }; };
   const saveProfile = (ids: string[], profileId: string | null, after?: () => void) => start(async () => {
     const r = await setProfileAction(ids, profileId);
     if (!r.ok) { setMsg({ ok: false, text: r.error }); return; }
@@ -125,7 +125,7 @@ export function PriceTable({ initial, profiles }: { initial: Row[]; profiles: Pr
                       onBlur={() => commit(r)} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setDraft((d) => { const n = { ...d }; delete n[r.id]; return n; }); }}
                       aria-label={`Multiplicador de ${r.name}`} />)}
                 </td>
-                <td className="whitespace-nowrap px-3 py-3" data-calc><span className="font-medium">{r.calc != null ? formatBRL(r.calc) : "—"}</span>{r.min != null && <div className="text-xs text-muted">mínimo {formatBRL(r.min)}</div>}</td>
+                <td className="whitespace-nowrap px-3 py-3" data-calc><span className="font-medium">{r.calc != null ? formatBRL(r.calc) : "—"}</span>{r.min != null && <div className="text-xs text-muted">mínimo {formatBRL(r.min)}{r.calc != null && r.min < r.calc && <> · <span title="Preço por unidade a partir de 3 unidades no carrinho">3+ un</span></>}</div>}</td>
                 <td className={`whitespace-nowrap px-3 py-3 ${r.margin != null && r.margin < 0 ? "text-danger" : ""}`}>{pct(r.margin)}{r.siteMargin != null && r.sitePriceCents !== r.calc && <div className={`text-xs ${r.profile && r.siteMargin < r.profile.minMarginBps ? "text-danger" : "text-muted"}`}>no site: {pct(r.siteMargin)}</div>}</td>
                 <td className="whitespace-nowrap px-3 py-3">{r.sitePriceCents != null ? formatBRL(r.sitePriceCents) : <span className="text-muted">sem preço</span>}
                   {r.diff != null && r.diff !== 0 && <div className={`text-xs ${r.diff > 0 ? "text-success" : "text-danger"}`}>{r.diff > 0 ? "+" : "−"}{formatBRL(Math.abs(r.diff))} p/ calculado</div>}

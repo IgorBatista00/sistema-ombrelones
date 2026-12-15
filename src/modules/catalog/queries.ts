@@ -1,7 +1,7 @@
 import "server-only";
 import type { OpeningType, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { getUnitPrices } from "@/modules/pricing";
+import { getUnitPrices, getVolumePrices } from "@/modules/pricing";
 import { availabilityLabel, computeAvailability, type AvailabilityInfo } from "@/modules/inventory/availability";
 import { getStockDisplay } from "@/modules/inventory/movements";
 
@@ -152,7 +152,8 @@ export async function getProductBySlug(slug: string, canSeePrices: boolean) {
     },
   });
   if (!product) return null;
-  const prices = canSeePrices ? await getUnitPrices(product.variants.map((v) => v.id)) : new Map<string, number>();
+  const vids = product.variants.map((v) => v.id);
+  const [prices, volume] = canSeePrices ? await Promise.all([getUnitPrices(vids), getVolumePrices(vids)]) : [new Map<string, number>(), new Map<string, number>()];
   const display = await getStockDisplay();
 
   const variants = product.variants.map((v) => ({
@@ -166,6 +167,8 @@ export async function getProductBySlug(slug: string, canSeePrices: boolean) {
     availability: computeAvailability(v.availability, v.stock, v.leadTimeDays),
     stockLabel: availabilityLabel(computeAvailability(v.availability, v.stock, v.leadTimeDays), display),
     priceCents: canSeePrices ? prices.get(v.id) ?? null : null,
+    // desconto por quantidade (a partir de VOLUME_MIN_QTY unidades); só quando menor que o preço normal
+    volumePriceCents: canSeePrices && volume.get(v.id) != null && prices.get(v.id) != null && volume.get(v.id)! < prices.get(v.id)! ? volume.get(v.id)! : null,
     packages: (v.packages.length ? v.packages : product.packages.map((p) => ({ ...p, weightG: p.weightG ?? 0 }))).map((p) => ({ label: p.label, lengthMm: p.lengthMm, widthMm: p.widthMm, heightMm: p.heightMm, weightG: p.weightG, quantity: p.quantity })),
     imageIds: product.images.filter((i) => i.variantId === v.id).map((i) => i.id),
   }));

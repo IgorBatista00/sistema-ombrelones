@@ -1,7 +1,8 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
-import { getUnitPrices } from "@/modules/pricing";
+import { getUnitPrices, getVolumePrices } from "@/modules/pricing";
+import { effectiveUnitPrice } from "@/modules/pricing/volume";
 import { computeAvailability, isValidQuantity } from "@/modules/inventory/availability";
 import { cartSubtotal } from "./totals";
 
@@ -31,13 +32,17 @@ export async function getPricedCart(ctx: Ctx) {
     },
     orderBy: { id: "asc" },
   });
-  const prices = await getUnitPrices(items.map((i) => i.variantId));
+  const ids = items.map((i) => i.variantId);
+  const [prices, volume] = await Promise.all([getUnitPrices(ids), getVolumePrices(ids)]);
 
   const lines = items.map((i) => {
     const v = i.variant;
     const availability = computeAvailability(v.availability, v.stock, v.leadTimeDays);
     const sellable = v.isActive && v.product.isActive && !v.product.deletedAt && availability.state !== "unavailable";
-    const unitPriceCents = prices.get(v.id) ?? null;
+    const basePriceCents = prices.get(v.id) ?? null;
+    const volumePriceCents = volume.get(v.id) ?? null;
+    // desconto por quantidade: 3+ unidades do mesmo item → preço de volume (margem mínima)
+    const { unitCents: unitPriceCents, volume: volumeApplied } = effectiveUnitPrice(basePriceCents, volumePriceCents, i.quantity);
     const issues: string[] = [];
     if (!sellable) issues.push("Produto indisponível");
     if (unitPriceCents == null) issues.push("Sem preço vigente");
@@ -55,6 +60,9 @@ export async function getPricedCart(ctx: Ctx) {
       saleUnit: v.saleUnit,
       quantity: i.quantity,
       unitPriceCents,
+      basePriceCents,
+      volumePriceCents: volumePriceCents != null && basePriceCents != null && volumePriceCents < basePriceCents ? volumePriceCents : null,
+      volumeApplied,
       totalCents: unitPriceCents == null ? null : unitPriceCents * i.quantity,
       availability,
       madeToOrder: v.availability === "MADE_TO_ORDER",

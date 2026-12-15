@@ -2,6 +2,9 @@ import "server-only";
 import { db } from "@/lib/db";
 
 export const DEFAULT_PRICE_LIST = "ATACADO";
+/** Lista do desconto por quantidade: preço da margem mínima, gravado junto com o preço do site na aba Tabela. */
+export const VOLUME_PRICE_LIST = "VOLUME";
+export { VOLUME_MIN_QTY } from "./volume";
 
 /**
  * Preço vigente por variação. ÚNICA função autorizada a ler a tabela Price.
@@ -23,3 +26,6 @@ export async function getUnitPrices(variantIds: string[], priceListCode = DEFAUL
   for (const r of rows) if (!map.has(r.variantId)) map.set(r.variantId, r.amountCents);
   return map;
 }
+
+/** Preço com desconto por quantidade (lista VOLUME), por variação. */
+export const getVolumePrices = (variantIds: string[]) => getUnitPrices(variantIds, VOLUME_PRICE_LIST);

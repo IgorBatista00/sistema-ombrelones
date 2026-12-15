@@ -6,6 +6,7 @@ import type { ProductDetail } from "@/modules/catalog/queries";
 import { formatBRL } from "@/lib/money";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Price } from "@/components/catalog/price";
+import { VOLUME_MIN_QTY, effectiveUnitPrice, volumeOffPct } from "@/modules/pricing/volume";
 import { api } from "@/lib/api-client";
 
 type Variant = ProductDetail["variants"][number];
@@ -41,6 +42,13 @@ export function BuyBox({ variants, locked, loggedIn, canBuy }: { variants: Varia
     <div className="mt-6">
       <p className="text-xs text-muted">SKU {v.sku}{v.sizeLabel && <> · {v.sizeLabel}</>}</p>
       <div className="mt-6"><Price cents={v.priceCents} locked={locked} size="lg" /></div>
+      {v.priceCents != null && v.volumePriceCents != null && (
+        <p className="mt-2 inline-flex flex-wrap items-baseline gap-x-2 rounded bg-brand-soft px-3 py-1.5 text-sm text-ink" data-volume-offer>
+          <span>A partir de <b>{VOLUME_MIN_QTY} unidades</b>:</span>
+          <span><b>{formatBRL(v.volumePriceCents)}</b> cada</span>
+          <span className="text-xs text-muted">({volumeOffPct(v.priceCents, v.volumePriceCents)}% de desconto)</span>
+        </p>
+      )}
 
       {variants.length > 1 && (
         <fieldset className="mt-8">
@@ -70,7 +78,7 @@ export function BuyBox({ variants, locked, loggedIn, canBuy }: { variants: Varia
             </div>
             <Button variant="brand" className="flex-1" onClick={add} disabled={!sellable || pending || v.priceCents == null}>{pending ? "Adicionando…" : "Adicionar ao carrinho"}</Button>
           </div>
-          {v.priceCents != null && <p className="text-sm text-muted">Subtotal: <span className="text-ink">{formatBRL(v.priceCents * qty)}</span>{step > 1 && <> · vendido em múltiplos de {step}</>}</p>}
+          {v.priceCents != null && <p className="text-sm text-muted">Subtotal: <span className="text-ink">{formatBRL((effectiveUnitPrice(v.priceCents, v.volumePriceCents, qty).unitCents ?? v.priceCents) * qty)}</span>{effectiveUnitPrice(v.priceCents, v.volumePriceCents, qty).volume && <span className="ml-1 text-xs text-success">com desconto por quantidade</span>}{step > 1 && <> · vendido em múltiplos de {step}</>}</p>}
           {msg && <p role="status" className={`text-sm ${msg.ok ? "text-success" : "text-danger"}`}>{msg.text} {msg.ok && <Link href="/carrinho" className="link text-ink">Ver carrinho</Link>}</p>}
         </div>
       ) : !loggedIn ? (
