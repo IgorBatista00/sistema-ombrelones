@@ -7,8 +7,7 @@ import { Notice } from "@/components/ui/misc";
 import { formatBRL } from "@/lib/money";
 
 export function LogoutButton() {
-  const router = useRouter();
-  return <Button variant="ghost" onClick={async () => { await api("/api/auth/logout", { method: "POST" }); router.push("/"); router.refresh(); }}>Sair</Button>;
+  return <Button variant="ghost" onClick={async () => { await api("/api/auth/logout", { method: "POST" }); window.location.assign("/"); }}>Sair</Button>;
 }
 
 export function ReorderButton({ orderId }: { orderId: string }) {

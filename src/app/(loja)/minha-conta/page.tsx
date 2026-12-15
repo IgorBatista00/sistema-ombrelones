@@ -7,6 +7,7 @@ import { formatBRL } from "@/lib/money";
 import { formatCnpj } from "@/modules/companies/cnpj";
 import { StatusBadge } from "@/components/account/status";
 import { LogoutButton } from "@/components/account/account-actions";
+import { Notice } from "@/components/ui/misc";
 
 export const metadata: Metadata = { title: "Minha conta", robots: { index: false } };
 
@@ -30,6 +31,10 @@ export default async function AccountPage() {
         </div>
         <LogoutButton />
       </div>
+
+      {viewer.admin && !company && (
+        <div className="mb-10"><Notice tone="warning" title="Você está na conta de administrador">Esta conta não tem empresa cadastrada, por isso os dados aparecem vazios. Para testar como cliente, saia e entre com uma conta de cliente (ou use outro navegador). <Link href="/admin" className="link text-ink">Ir para o painel</Link></Notice></div>
+      )}
 
       <nav className="mb-12 flex gap-6 overflow-x-auto border-b border-line text-sm" aria-label="Seções">
         {[["#pedidos", "Meus pedidos"], ["#cadastro", "Meu cadastro"], ["#documentos", "Documentos"]].map(([h, l]) => <a key={h} href={h} className="-mb-px whitespace-nowrap border-b border-transparent pb-3 text-muted hover:border-ink hover:text-ink">{l}</a>)}

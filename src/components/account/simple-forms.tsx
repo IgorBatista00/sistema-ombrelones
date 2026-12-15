@@ -11,7 +11,6 @@ import { Notice } from "@/components/ui/misc";
 export function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const router = useRouter();
   const next = useSearchParams().get("next");
   return (
     <form className="space-y-6" onSubmit={(e) => {
@@ -21,8 +20,8 @@ export function LoginForm() {
         const r = await api<{ admin: boolean }>("/api/auth/login", { method: "POST", body: { email: f.get("email"), password: f.get("password") } });
         if (!r.ok) return setError(r.error.message);
         const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : null;
-        router.push(safeNext ?? (r.data.admin ? "/admin" : "/produtos"));
-        router.refresh();
+        // Recarrega a página inteira: o cabeçalho (Entrar/Minha conta) e o carrinho precisam refletir o login.
+        window.location.assign(safeNext ?? (r.data.admin ? "/admin" : "/produtos"));
       });
     }}>
       <Field label="E-mail" htmlFor="email"><Input id="email" name="email" type="email" autoComplete="email" required /></Field>
