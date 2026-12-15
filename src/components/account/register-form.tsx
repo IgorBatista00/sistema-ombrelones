@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { api } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Notice } from "@/components/ui/misc";
 import { formatCnpj, isValidCnpj } from "@/modules/companies/cnpj";
 
@@ -71,7 +72,7 @@ export function RegisterForm() {
       <Field label="Nome do responsável" htmlFor="name" error={fe("name")}><Input id="name" name="name" autoComplete="name" required /></Field>
       <Field label="E-mail" htmlFor="email" error={fe("email")} hint="Preferencialmente o e-mail corporativo."><Input id="email" name="email" type="email" autoComplete="email" required /></Field>
       <Field label="Telefone / WhatsApp" htmlFor="phone" error={fe("phone")}><Input id="phone" name="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="(00) 00000-0000" required /></Field>
-      <Field label="Senha" htmlFor="password" error={fe("password")} hint="Mínimo de 10 caracteres, com letras e números."><Input id="password" name="password" type="password" autoComplete="new-password" required /></Field>
+      <Field label="Senha" htmlFor="password" error={fe("password")} hint="Mínimo de 10 caracteres, com letras e números."><PasswordInput id="password" name="password" autoComplete="new-password" required /></Field>
       <label className="flex items-start gap-3 text-sm text-muted">
         <input type="checkbox" name="acceptTerms" className="mt-1 h-4 w-4 accent-[rgb(var(--accent))]" required />
         <span>Declaro que represento esta empresa e aceito os <Link href="/institucional/termos-comerciais" className="link text-ink" target="_blank">termos comerciais</Link> e a <Link href="/institucional/politica-de-privacidade" className="link text-ink" target="_blank">política de privacidade</Link>.</span>

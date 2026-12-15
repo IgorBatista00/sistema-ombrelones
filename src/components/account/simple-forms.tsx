@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { api } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Notice } from "@/components/ui/misc";
 
 export function LoginForm() {
@@ -25,7 +26,7 @@ export function LoginForm() {
       });
     }}>
       <Field label="E-mail" htmlFor="email"><Input id="email" name="email" type="email" autoComplete="email" required /></Field>
-      <Field label="Senha" htmlFor="password"><Input id="password" name="password" type="password" autoComplete="current-password" required /></Field>
+      <Field label="Senha" htmlFor="password"><PasswordInput id="password" name="password" autoComplete="current-password" required /></Field>
       {error && <Notice tone="danger">{error}</Notice>}
       <Button type="submit" className="w-full" disabled={pending}>{pending ? "Entrando…" : "Entrar"}</Button>
       <div className="flex justify-between text-sm">
@@ -64,7 +65,7 @@ export function ResetForm({ token }: { token: string }) {
       const password = new FormData(e.currentTarget).get("password");
       start(async () => { const r = await api("/api/auth/reset", { method: "POST", body: { token, password } }); r.ok ? router.push("/entrar?redefinida=1") : setError(r.error.message); });
     }}>
-      <Field label="Nova senha" htmlFor="password" hint="Mínimo de 10 caracteres, com letras e números."><Input id="password" name="password" type="password" autoComplete="new-password" required /></Field>
+      <Field label="Nova senha" htmlFor="password" hint="Mínimo de 10 caracteres, com letras e números."><PasswordInput id="password" name="password" autoComplete="new-password" required /></Field>
       {error && <Notice tone="danger">{error}</Notice>}
       <Button type="submit" className="w-full" disabled={pending}>Salvar nova senha</Button>
     </form>
