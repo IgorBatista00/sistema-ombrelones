@@ -14,3 +14,23 @@ describe("BrasilAPI (/api/cnpj/v1)", () => {
     expect(r.phone).toBe("3799999999");
   });
 });
+
+describe("BrasilAPI com reserva no CNPJá", () => {
+  it("se a BrasilAPI falhar, consulta a API pública do CNPJá", async () => {
+    const { HttpCnpjProvider } = await import("@/modules/integrations/cnpj/http-provider");
+    const calls: string[] = [];
+    const orig = globalThis.fetch;
+    globalThis.fetch = (async (url: string) => {
+      calls.push(new URL(url).host);
+      if (url.includes("brasilapi")) return new Response("{}", { status: 403 });
+      return new Response(JSON.stringify({ company: { name: "EMPRESA [TESTE] LTDA" }, alias: null, status: { text: "Ativa" }, address: { zip: "35530000", street: "Rua A", number: "1", district: "Centro", city: "Cláudio", state: "MG" } }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const r = await new HttpCnpjProvider("brasilapi", "https://brasilapi.com.br/api/cnpj/v1").lookup("43945764000162");
+      expect(calls).toEqual(["brasilapi.com.br", "open.cnpja.com"]);
+      expect(r?.registrationStatus).toBe("ATIVA");
+      expect(r?.legalName).toBe("EMPRESA [TESTE] LTDA");
+      expect(r?.address?.city).toBe("Cláudio");
+    } finally { globalThis.fetch = orig; }
+  });
+});
