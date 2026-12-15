@@ -1,9 +1,10 @@
 import "server-only";
-import type { OpeningType, Prisma } from "@prisma/client";
+import { Prisma, type OpeningType } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getUnitPrices, getVolumePrices } from "@/modules/pricing";
 import { availabilityLabel, computeAvailability, type AvailabilityInfo } from "@/modules/inventory/availability";
 import { getStockDisplay } from "@/modules/inventory/movements";
+import { SQL_TRANSLATE, searchTerms, termForms } from "./search";
 
 /**
  * DTOs públicos do catálogo. O campo `priceCents` só é preenchido quando o
@@ -51,11 +52,36 @@ const cardInclude = {
 
 type ProductWithCard = Prisma.ProductGetPayload<{ include: typeof cardInclude }>;
 
-function buildWhere(f: CatalogFilters): Prisma.ProductWhereInput {
+/**
+ * Ids dos produtos que batem com a busca: TODAS as palavras precisam aparecer em algum lugar do produto —
+ * nome, código, descrição, cor, material, cobertura, abertura, palavras-chave, categoria ou variações (SKU, cor, acabamento, medida).
+ * Sem acento e sem diferença de maiúsculas ("aco" acha "Aço").
+ */
+async function searchProductIds(q: string): Promise<string[] | null> {
+  const terms = searchTerms(q);
+  if (!terms.length) return null;
+  const { from, to } = SQL_TRANSLATE;
+  // cada palavra: o texto do produto precisa conter ao menos uma das formas (singular/plural)
+  const conds = terms.map((t) => Prisma.sql`txt LIKE ANY (${termForms(t).map((x) => `%${x}%`)}::text[])`);
+  const rows = await db.$queryRaw<{ id: string }[]>(Prisma.sql`
+    SELECT id FROM (
+    SELECT p.id, translate(lower(concat_ws(' ', p.name, p.code, p.description, p.color, p."frameMaterial", p."coverFeatures", p."openingType"::text, p.tags, c.name, va.vt)), ${from}, ${to}) AS txt
+    FROM "Product" p
+    JOIN "Category" c ON c.id = p."categoryId"
+    LEFT JOIN LATERAL (
+      SELECT string_agg(concat_ws(' ', v.sku, v.name, v.color, v.finish, v."sizeLabel"), ' ') AS vt
+      FROM "ProductVariant" v WHERE v."productId" = p.id AND v."isActive"
+    ) va ON true
+    WHERE p."deletedAt" IS NULL AND p."isActive"
+    ) s WHERE ${Prisma.join(conds, " AND ")}`);
+  return rows.map((r) => r.id);
+}
+
+async function buildWhere(f: CatalogFilters): Promise<Prisma.ProductWhereInput> {
   const and: Prisma.ProductWhereInput[] = [{ isActive: true, deletedAt: null, category: { isActive: true } }];
   if (f.q?.trim()) {
-    const q = f.q.trim();
-    and.push({ OR: [{ name: { contains: q, mode: "insensitive" } }, { variants: { some: { sku: { contains: q, mode: "insensitive" } } } }] });
+    const ids = await searchProductIds(f.q.trim());
+    if (ids) and.push({ id: { in: ids } });
   }
   if (f.category) and.push({ category: { slug: f.category } });
   if (f.opening) and.push({ openingType: f.opening });
@@ -91,7 +117,7 @@ async function toCards(products: ProductWithCard[], canSeePrices: boolean): Prom
 }
 
 export async function listProducts(filters: CatalogFilters, canSeePrices: boolean) {
-  const where = buildWhere(filters);
+  const where = await buildWhere(filters);
   const page = Math.max(1, filters.page ?? 1);
   const sortByPrice = canSeePrices && (filters.sort === "price_asc" || filters.sort === "price_desc");
 

@@ -56,7 +56,7 @@ export function SearchToggle() {
         >
           <div className="container flex items-center gap-3">
             <SearchIcon className="text-muted" />
-            <input ref={ref} name="q" placeholder="Buscar por nome ou SKU" className="h-10 flex-1 bg-transparent text-base outline-none placeholder:text-muted" aria-label="Buscar por nome ou SKU" onKeyDown={(e) => e.key === "Escape" && setOpen(false)} />
+            <input ref={ref} name="q" placeholder="Buscar produtos (ex.: madeira, aço, 2,70 m)" className="h-10 flex-1 bg-transparent text-base outline-none placeholder:text-muted" aria-label="Buscar produtos" onKeyDown={(e) => e.key === "Escape" && setOpen(false)} />
           </div>
         </form>
       )}

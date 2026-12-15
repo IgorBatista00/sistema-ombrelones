@@ -25,13 +25,13 @@ export interface FormValues {
   description: string; internalNotes: string; color: string; measureUnit: "CM" | "M";
   height: string; length: string; depth: string; diameter: string;
   frameMaterial: string; openingType: string; coverFeatures: string; weightKg: string; warranty: string; careInstructions: string;
-  seoTitle: string; seoDescription: string;
+  seoTitle: string; seoDescription: string; tags: string;
   packages: Pkg[]; suppliers: Link_[]; costItems: CostLine[]; images: Img[];
 }
 export const EMPTY_FORM: FormValues = {
   id: null, code: "", name: "", slug: "", categoryId: "", isActive: true, isFeatured: false, description: "", internalNotes: "", color: "",
   measureUnit: "CM", height: "", length: "", depth: "", diameter: "", frameMaterial: "", openingType: "", coverFeatures: "", weightKg: "",
-  warranty: "", careInstructions: "", seoTitle: "", seoDescription: "", packages: [], suppliers: [], costItems: [], images: [],
+  warranty: "", careInstructions: "", seoTitle: "", seoDescription: "", tags: "", packages: [], suppliers: [], costItems: [], images: [],
 };
 
 const OPENINGS = [["", "—"], ["MANIVELA", "Manivela"], ["MANUAL", "Manual"], ["ALAVANCA", "Alavanca"], ["AUTOMATICA", "Automática"], ["OUTRO", "Outro"]];
@@ -326,8 +326,9 @@ export function ProductForm(props: {
             </div>
           </Section>
 
-          <Section n={8} title="SEO" hint="Opcional — título e descrição para buscadores.">
+          <Section n={8} title="Busca e SEO" hint="Palavras-chave ajudam o cliente a achar o produto na busca do site.">
             <div className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2"><Field label="Palavras-chave da busca" htmlFor="tags" hint="Separe por vírgula. Ex.: madeira, aço, alumínio, piscina, varanda, área gourmet. Não aparecem para o cliente — só fazem o produto ser encontrado. Nome, descrição, categoria, cor e material já entram na busca automaticamente."><Input id="tags" maxLength={500} value={v.tags} onChange={up("tags")} placeholder="madeira, aço, piscina, jardim" className="h-10" /></Field></div>
               <Field label="URL (slug)" htmlFor="slug" hint="Gerado pelo nome se vazio."><Input id="slug" value={v.slug} onChange={up("slug")} className="h-10" /></Field>
               <Field label="Título SEO" htmlFor="seoTitle"><Input id="seoTitle" maxLength={70} value={v.seoTitle} onChange={up("seoTitle")} className="h-10" /></Field>
               <div className="sm:col-span-2"><Field label="Descrição SEO" htmlFor="seoDescription"><Input id="seoDescription" maxLength={170} value={v.seoDescription} onChange={up("seoDescription")} className="h-10" /></Field></div>

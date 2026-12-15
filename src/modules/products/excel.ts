@@ -8,6 +8,7 @@ import { isValidCnpj, normalizeCnpj } from "@/modules/companies/cnpj";
 import { parseDecimal, parseLeadTime, parseMoney, parsePercentBps, toMm } from "./cost";
 import { recalcProductCost, slugify } from "./service";
 import type { AdminProductRow } from "./admin-queries";
+import { cleanTags } from "@/modules/catalog/search";
 import { parseMarkup, validateMarkup } from "@/modules/pricing/markup";
 
 // =====================================================================
@@ -20,6 +21,7 @@ export const TEMPLATE_COLUMNS = [
   ["status", "ativo ou inativo (novos sem status entram como inativo)"],
   ["descricao", "Descrição exibida na loja"],
   ["cor", "Cor / acabamento"],
+  ["palavras_chave", "Palavras-chave da busca da loja, separadas por vírgula (ex.: madeira, aço, piscina). Não aparecem para o cliente"],
   ["unidade_medida", "cm ou m (medidas montado)"],
   ["altura", "Altura montado"], ["comprimento", "Comprimento montado"], ["profundidade", "Profundidade montado"], ["diametro", "Diâmetro montado"],
   ["caixa_altura_cm", "Embalagem: altura (cm)"], ["caixa_largura_cm", "Embalagem: largura (cm)"], ["caixa_comprimento_cm", "Embalagem: comprimento (cm)"],
@@ -33,20 +35,20 @@ export const TEMPLATE_COLUMNS = [
 type Col = (typeof TEMPLATE_COLUMNS)[number][0];
 const ALIASES: Record<string, Col> = {
   nome: "produto", nome_do_produto: "produto", sku: "codigo", codigo_sku: "codigo", nome_do_fornecedor: "fornecedor_nome",
-  fornecedor: "fornecedor_nome", ipi_de_compra: "ipi_compra", ipi: "ipi_compra", custo: "custo_mercadoria", observacoes: "observacoes_internas", markup_de_venda: "markup", mkp: "markup",
+  fornecedor: "fornecedor_nome", ipi_de_compra: "ipi_compra", ipi: "ipi_compra", custo: "custo_mercadoria", observacoes: "observacoes_internas", tags: "palavras_chave", palavras: "palavras_chave", palavras_chaves: "palavras_chave", markup_de_venda: "markup", mkp: "markup",
 };
 const norm = (h: string) => h.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 const COLS = new Set<string>(TEMPLATE_COLUMNS.map(([c]) => c));
 
 const REQUIRED = new Set(["codigo", "produto", "categoria"]);
 const GROUPS: [string, string, Col[]][] = [
-  ["Identificação", "FF1F2522", ["codigo", "produto", "categoria", "status", "descricao", "cor"]],
+  ["Identificação", "FF1F2522", ["codigo", "produto", "categoria", "status", "descricao", "cor", "palavras_chave"]],
   ["Medidas montado", "FF4A5A4F", ["unidade_medida", "altura", "comprimento", "profundidade", "diametro"]],
   ["Embalagem", "FF6B5B3E", ["caixa_altura_cm", "caixa_largura_cm", "caixa_comprimento_cm", "caixa_peso_kg", "volumes"]],
   ["Fornecedor e custo", "FF2D5872", ["fornecedor_cnpj", "fornecedor_nome", "custo_mercadoria", "ipi_compra", "codigo_no_fornecedor", "prazo_entrega", "moq"]],
   ["Venda", "FF2F6B45", ["markup", "observacoes_internas"]],
 ];
-const WIDTH: Partial<Record<Col, number>> = { codigo: 16, produto: 38, categoria: 24, descricao: 48, fornecedor_nome: 30, fornecedor_cnpj: 20, observacoes_internas: 30, prazo_entrega: 16 };
+const WIDTH: Partial<Record<Col, number>> = { codigo: 16, produto: 38, categoria: 24, descricao: 48, palavras_chave: 34, fornecedor_nome: 30, fornecedor_cnpj: 20, observacoes_internas: 30, prazo_entrega: 16 };
 const NUMFMT: Partial<Record<Col, string>> = { custo_mercadoria: "#,##0.00", ipi_compra: "0.00", markup: "0.00##", caixa_peso_kg: "0.0##", altura: "0.0#", comprimento: "0.0#", profundidade: "0.0#", diametro: "0.0#" };
 
 /**
@@ -276,6 +278,7 @@ export async function commitImport(actorId: string, rows: RawRow[]) {
           ...(cat ? { categoryId: cat.id } : {}),
           ...(r.descricao ? { description: r.descricao } : {}),
           ...(r.cor ? { color: r.cor } : {}),
+          ...(r.palavras_chave ? { tags: cleanTags(r.palavras_chave) } : {}),
           ...(r.observacoes_internas ? { internalNotes: r.observacoes_internas } : {}),
           ...(r.markup ? { markup: parseMarkup(r.markup), markupUpdatedAt: new Date() } : {}),
           ...(r.unidade_medida ? { measureUnit: unit } : {}),
@@ -348,7 +351,7 @@ export async function buildExport(rows: AdminProductRow[]) {
   const ws = wb.addWorksheet("produtos");
   ws.columns = [
     { header: "codigo", key: "codigo", width: 16 }, { header: "produto", key: "produto", width: 40 }, { header: "categoria", key: "categoria", width: 22 },
-    { header: "cor", key: "cor", width: 14 }, { header: "status", key: "status", width: 10 }, { header: "fornecedor_principal", key: "forn", width: 28 },
+    { header: "cor", key: "cor", width: 14 }, { header: "palavras_chave", key: "tags", width: 34 }, { header: "status", key: "status", width: 10 }, { header: "fornecedor_principal", key: "forn", width: 28 },
     { header: "fornecedor_cnpj", key: "cnpj", width: 18 }, { header: "custo_mercadoria", key: "merc", width: 16, style: { numFmt: "#,##0.00" } },
     { header: "ipi_compra_%", key: "ipi", width: 12, style: { numFmt: "0.00" } }, { header: "custo_final_base", key: "custo", width: 16, style: { numFmt: "#,##0.00" } },
     { header: "preco_atacado", key: "preco", width: 14, style: { numFmt: "#,##0.00" } }, { header: "margem_%", key: "margem", width: 10, style: { numFmt: "0.0" } },
@@ -360,12 +363,12 @@ export async function buildExport(rows: AdminProductRow[]) {
   const c = (v: number | null) => (v == null ? null : v / 100);
   for (const r of rows) {
     ws.addRow({
-      codigo: r.code, produto: r.name, categoria: r.category, cor: r.color, status: r.archived ? "arquivado" : r.isActive ? "ativo" : "inativo",
+      codigo: r.code, produto: r.name, categoria: r.category, cor: r.color, tags: r.tags, status: r.archived ? "arquivado" : r.isActive ? "ativo" : "inativo",
       forn: r.supplier, cnpj: r.supplierCnpj, merc: c(r.supplierCostCents), ipi: r.supplierIpiBps == null ? null : r.supplierIpiBps / 100,
       custo: c(r.costFinalCents), preco: c(r.priceCents), margem: r.marginBps == null ? null : r.marginBps / 100,
       cub: r.cubage || null, saldo: r.freeStock, skus: r.skus.join(", "), pend: r.alerts.join(", "),
     });
   }
-  ws.autoFilter = { from: "A1", to: "P1" };
+  ws.autoFilter = { from: "A1", to: "Q1" };
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

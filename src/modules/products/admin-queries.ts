@@ -59,7 +59,7 @@ export async function listAdminProducts(f: AdminProductFilters) {
     if (p.costFinalCents == null || (principal && principal.costCents == null)) alerts.push("Sem custo");
     if (margin != null && margin < LOW_MARGIN_BPS) alerts.push("Margem baixa");
     return {
-      id: p.id, code: p.code, name: p.name, slug: p.slug, color: p.color, category: p.category.name,
+      id: p.id, code: p.code, name: p.name, slug: p.slug, color: p.color, tags: p.tags, category: p.category.name,
       image: p.images[0]?.url ?? null, isActive: p.isActive, archived: !!p.deletedAt, isFeatured: p.isFeatured,
       supplier: principal ? principal.supplier.tradeName ?? principal.supplier.legalName : null,
       supplierCnpj: principal?.supplier.cnpj ?? null, supplierCostCents: principal?.costCents ?? null, supplierIpiBps: principal?.ipiBps ?? null,

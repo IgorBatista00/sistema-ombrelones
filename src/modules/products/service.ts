@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Prisma, type CostItemCategory } from "@prisma/client";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
+import { cleanTags } from "@/modules/catalog/search";
 import { normalizeCnpj } from "@/modules/companies/cnpj";
 import { deleteImage, imageExists } from "@/modules/integrations/storage";
 import { MAX_PRODUCT_IMAGES } from "./limits";
@@ -36,7 +37,7 @@ export const productFormSchema = z.object({
   height: num, length: num, depth: num, diameter: num,
   frameMaterial: txt(160), openingType: z.enum(["MANIVELA", "MANUAL", "ALAVANCA", "AUTOMATICA", "OUTRO"]).optional().nullable().or(z.literal("").transform(() => null)),
   coverFeatures: txt(1000), weightKg: num, warranty: txt(300), careInstructions: txt(2000),
-  seoTitle: txt(70), seoDescription: txt(170),
+  seoTitle: txt(70), seoDescription: txt(170), tags: txt(500),
   packages: z.array(z.object({
     label: txt(60), lengthCm: num, widthCm: num, heightCm: num, weightKg: num,
     quantity: z.coerce.number().int().min(1).max(50).default(1),
@@ -137,7 +138,7 @@ export async function saveProduct(actorId: string, raw: unknown) {
     heightMm: toMm(f.height, unit), lengthMm: toMm(f.length, unit), depthMm: toMm(f.depth, unit), diameterMm: toMm(f.diameter, unit),
     frameMaterial: f.frameMaterial, openingType: f.openingType ?? null, coverFeatures: f.coverFeatures,
     weightG: f.weightKg == null ? null : Math.round(f.weightKg * 1000),
-    warranty: f.warranty, careInstructions: f.careInstructions, seoTitle: f.seoTitle, seoDescription: f.seoDescription,
+    warranty: f.warranty, careInstructions: f.careInstructions, seoTitle: f.seoTitle, seoDescription: f.seoDescription, tags: cleanTags(f.tags),
   };
 
   const removedStorageKeys: { key: string; url: string }[] = [];
@@ -273,7 +274,7 @@ export async function loadProductForm(id: string, duplicate = false) {
     height: conv(p.heightMm), length: conv(p.lengthMm), depth: conv(p.depthMm), diameter: conv(p.diameterMm),
     frameMaterial: p.frameMaterial ?? "", openingType: p.openingType ?? "", coverFeatures: p.coverFeatures ?? "",
     weightKg: p.weightG == null ? "" : String(p.weightG / 1000).replace(".", ","), warranty: p.warranty ?? "", careInstructions: p.careInstructions ?? "",
-    seoTitle: p.seoTitle ?? "", seoDescription: p.seoDescription ?? "",
+    seoTitle: p.seoTitle ?? "", seoDescription: p.seoDescription ?? "", tags: p.tags ?? "",
     packages: p.packages.map((k) => ({ label: k.label ?? "", lengthCm: String(k.lengthMm / 10).replace(".", ","), widthCm: String(k.widthMm / 10).replace(".", ","), heightCm: String(k.heightMm / 10).replace(".", ","), weightKg: k.weightG == null ? "" : String(k.weightG / 1000).replace(".", ","), quantity: k.quantity })),
     suppliers: p.suppliers.map((s) => ({
       id: duplicate ? null : s.id, supplierId: s.supplierId, supplierCode: s.supplierCode ?? "", leadTime: s.leadTime ?? "",
