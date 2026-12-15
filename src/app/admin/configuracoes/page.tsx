@@ -8,6 +8,7 @@ import { PageHead } from "@/components/admin/ui";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { Badge } from "@/components/ui/misc";
 import { isAutomaticShippingConfigured } from "@/modules/integrations/shipping";
+import { isEmailConfigured } from "@/modules/integrations/email";
 import { isPaymentConfigured } from "@/modules/integrations/payments";
 
 export default async function Settings() {
@@ -20,7 +21,7 @@ export default async function Settings() {
     ["Frete automático", isAutomaticShippingConfigured()],
     ["Pagamentos", isPaymentConfigured()],
     ["ERP", false],
-    ["E-mail transacional", false],
+    ["E-mail transacional", isEmailConfigured()],
     ["Armazenamento de imagens", false],
   ] as const;
   const F = ({ k, label, v, area }: { k: string; label: string; v?: string; area?: boolean }) => (

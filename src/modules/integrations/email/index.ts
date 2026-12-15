@@ -48,7 +48,36 @@ export async function sendEmail(to: string, template: EmailTemplate) {
     console.error(`[email] PENDENTE: EMAIL_PROVIDER não configurado. E-mail "${subject}" não enviado.`);
     return { sent: false, reason: "not-configured" as const };
   }
-  // PENDENTE: implementar o provedor escolhido (Resend/SES/SMTP).
-  console.error(`[email] Provedor "${provider}" ainda não implementado.`);
+  if (provider === "resend") return sendViaResend(to, subject, text);
+  console.error(`[email] Provedor "${provider}" não suportado (use "resend").`);
   return { sent: false, reason: "not-implemented" as const };
+}
+
+/** O envio está pronto para uso? (aparece em Configurações → Integrações) */
+export const isEmailConfigured = () => process.env.EMAIL_PROVIDER === "resend" && !!process.env.RESEND_API_KEY?.trim() && !!process.env.EMAIL_FROM?.trim();
+
+/** Resend (resend.com): plano gratuito de 3.000 e-mails/mês (100/dia). Remetente precisa ser de um domínio verificado lá. */
+async function sendViaResend(to: string, subject: string, text: string) {
+  const key = process.env.RESEND_API_KEY?.trim(), from = process.env.EMAIL_FROM?.trim();
+  if (!key || !from) {
+    console.error("[email] PENDENTE: RESEND_API_KEY ou EMAIL_FROM não configurados.");
+    return { sent: false, reason: "not-configured" as const };
+  }
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [to], subject, text, ...(process.env.EMAIL_REPLY_TO?.trim() ? { reply_to: process.env.EMAIL_REPLY_TO.trim() } : {}) }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { name?: string; message?: string };
+      console.error(`[email] Resend recusou (${res.status}) ${body.name ?? ""}: ${body.message?.slice(0, 200) ?? ""}`); // sem destinatário nem conteúdo no log
+      return { sent: false, reason: "provider-error" as const };
+    }
+    return { sent: true as const };
+  } catch {
+    console.error("[email] Resend indisponível (falha de rede/tempo).");
+    return { sent: false, reason: "provider-error" as const };
+  }
 }
