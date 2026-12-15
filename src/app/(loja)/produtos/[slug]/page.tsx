@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getViewer } from "@/modules/auth/session";
-import { getProductBySlug, listRelated } from "@/modules/catalog/queries";
+import { getProductBySlug, listCompatible, listRelated, toCompatItem as toCompat } from "@/modules/catalog/queries";
+import { CompatibleList } from "@/components/product/compatible-list";
 import { formatKg, formatMm } from "@/lib/money";
 import { Gallery } from "@/components/product/gallery";
 import { BuyBox } from "@/components/product/buy-box";
@@ -30,7 +31,9 @@ export default async function ProductPage({ params }: Props) {
   const viewer = await getViewer();
   const product = await getProductBySlug((await params).slug, viewer.canSeePrices);
   if (!product) notFound();
-  const related = await listRelated(product.id, product.categoryId, viewer.canSeePrices);
+  const compatible = await listCompatible([product.id], viewer.canSeePrices);
+  // "Relacionados" não repete o que já aparece como compatível
+  const related = (await listRelated(product.id, product.categoryId, viewer.canSeePrices)).filter((r) => !compatible.some((c) => c.id === r.id));
 
   const pkg = product.variants[0]?.packages ?? [];
   const specs: [string, string | null | undefined][] = [
@@ -84,6 +87,13 @@ export default async function ProductPage({ params }: Props) {
             loggedIn={!!viewer.user}
             canBuy={viewer.canBuy && viewer.role !== "VIEWER"}
           />
+          <CompatibleList
+            className="mt-10"
+            title="Complete seu pedido"
+            intro="Itens compatíveis com este produto."
+            items={compatible.map(toCompat)}
+            canBuy={viewer.canBuy && viewer.role !== "VIEWER"}
+          />
           {product.description && <div className="mt-10 space-y-3 border-t border-line pt-8 text-sm leading-relaxed text-muted">{product.description.split("\n").map((p, i) => <p key={i}>{p}</p>)}</div>}
         </div>
       </div>
@@ -114,3 +124,4 @@ export default async function ProductPage({ params }: Props) {
     </div>
   );
 }
+

@@ -5,6 +5,8 @@ import { isAutomaticShippingConfigured } from "@/modules/integrations/shipping";
 import { db } from "@/lib/db";
 import { ButtonLink } from "@/components/ui/button";
 import { Checkout } from "@/components/cart/checkout";
+import { listCompatible, toCompatItem } from "@/modules/catalog/queries";
+import { CompatibleList } from "@/components/product/compatible-list";
 
 export const metadata: Metadata = { title: "Carrinho", robots: { index: false } };
 
@@ -31,6 +33,11 @@ export default async function CartPage() {
     db.address.findMany({ where: { companyId: viewer.company.id }, orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }] }),
   ]);
 
+  // Sugere base, capa… compatíveis com o que está no carrinho (e que ainda não estão nele)
+  const inCart = await db.cartItem.findMany({ where: { cart: { userId: viewer.user.id, companyId: viewer.company.id } }, select: { variant: { select: { productId: true } } } });
+  const cartProductIds = [...new Set(inCart.map((i) => i.variant.productId))];
+  const suggestions = await listCompatible(cartProductIds, true, { take: 6 });
+
   return (
     <div className="container py-10 md:py-16">
       <h1 className="mb-10 text-4xl md:text-5xl">Carrinho</h1>
@@ -46,6 +53,13 @@ export default async function CartPage() {
           autoShipping={isAutomaticShippingConfigured()}
         />
       )}
+      <CompatibleList
+        className="mt-16 max-w-2xl"
+        title="Compatíveis com os itens do seu carrinho"
+        intro="Base, capa e acessórios que servem nos produtos que você escolheu."
+        items={suggestions.map(toCompatItem)}
+        canBuy={viewer.role !== "VIEWER"}
+      />
     </div>
   );
 }

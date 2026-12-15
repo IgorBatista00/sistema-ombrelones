@@ -9,6 +9,7 @@ import { loadProductForm } from "@/modules/products/service";
 import { saveVariantAction } from "@/modules/admin/actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { ProductForm } from "@/components/admin/product-form";
+import { CompatiblesEditor } from "@/components/admin/compatibles-editor";
 import { Input, Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/misc";
 
@@ -24,6 +25,12 @@ export default async function ProductEdit({ params, searchParams }: { params: Pr
   if (!initial || !p) notFound();
   const prices = await getUnitPrices(p.variants.map((v) => v.id));
   const wholesale = p.variants[0] ? prices.get(p.variants[0].id) ?? null : null;
+  const [compatLinks, usedInLinks, allProducts] = await Promise.all([
+    db.productCompatible.findMany({ where: { productId: id }, orderBy: { position: "asc" }, select: { compatibleId: true } }),
+    db.productCompatible.findMany({ where: { compatibleId: id }, select: { productId: true } }),
+    db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, code: true, category: { select: { name: true, position: true } }, variants: { where: { isActive: true }, orderBy: { position: "asc" }, take: 1, select: { sku: true } } }, orderBy: [{ category: { position: "asc" } }, { name: "asc" }] }),
+  ]);
+  const compatOptions = allProducts.map((x) => ({ id: x.id, name: x.name, sku: x.variants[0]?.sku ?? x.code, category: x.category.name }));
   const history = await db.supplierCostHistory.findMany({
     where: { productSupplier: { productId: id } },
     include: { productSupplier: { include: { supplier: { select: { legalName: true } } } } },
@@ -70,6 +77,13 @@ export default async function ProductEdit({ params, searchParams }: { params: Pr
           </div>
           <p className="mt-3 text-xs text-muted">Alterações de preço criam um novo registro com data de vigência (histórico preservado). Pedidos já criados mantêm o preço da compra. Quando o ERP for integrado, preço e saldo passam a vir dele.</p>
         </section>
+
+        <CompatiblesEditor
+          productId={p.id}
+          options={compatOptions}
+          initial={compatLinks.map((l) => l.compatibleId)}
+          usedIn={usedInLinks.map((l) => compatOptions.find((o) => o.id === l.productId)).filter((o): o is NonNullable<typeof o> => !!o)}
+        />
 
         <section className="card mt-8 p-6">
           <h2 className="label mb-3">Histórico de custo por fornecedor</h2>

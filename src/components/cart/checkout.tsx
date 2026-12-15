@@ -2,7 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import type { PricedCart } from "@/modules/cart/service";
 import type { ShippingOption } from "@/modules/integrations/shipping";
 import { api } from "@/lib/api-client";
@@ -16,6 +16,9 @@ type Address = { id: string; label: string | null; line: string };
 
 export function Checkout({ initialCart, addresses: initialAddresses, autoShipping }: { initialCart: PricedCart; addresses: Address[]; autoShipping: boolean }) {
   const [cart, setCart] = useState(initialCart);
+  // Item adicionado fora daqui (ex.: sugestão de compatíveis) → o servidor manda o carrinho novo
+  const serverSig = initialCart.lines.map((l) => `${l.variantId}:${l.quantity}`).join("|");
+  useEffect(() => { setCart(initialCart); }, [serverSig]); // eslint-disable-line react-hooks/exhaustive-deps
   const [addresses, setAddresses] = useState(initialAddresses);
   const [addressId, setAddressId] = useState(initialAddresses[0]?.id ?? "");
   const [mode, setMode] = useState<"AUTOMATIC" | "MANUAL_QUOTE">(autoShipping ? "AUTOMATIC" : "MANUAL_QUOTE");

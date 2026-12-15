@@ -271,6 +271,8 @@ model Product {
   suppliers ProductSupplier[]
   costItems ProductCostItem[]
   packages  ProductPackage[]
+  compatibles   ProductCompatible[] @relation("CompatFrom")
+  compatibleOf  ProductCompatible[] @relation("CompatTo")
 
   @@index([categoryId, isActive])
   @@index([markupProfileId])
@@ -1556,4 +1558,19 @@ model PageView {
 
   @@index([createdAt])
   @@index([productId, createdAt])
+}
+
+/// Itens compatíveis escolhidos no painel (ex.: base e capa que servem num ombrelone).
+/// Nunca é preenchido automaticamente: a compatibilidade é confirmada por quem cadastra.
+/// Vale nos dois sentidos na loja (a base também mostra os ombrelones em que serve).
+model ProductCompatible {
+  productId    String
+  compatibleId String
+  position     Int      @default(0)
+  createdAt    DateTime @default(now())
+  product      Product  @relation("CompatFrom", fields: [productId], references: [id], onDelete: Cascade)
+  compatible   Product  @relation("CompatTo", fields: [compatibleId], references: [id], onDelete: Cascade)
+
+  @@id([productId, compatibleId])
+  @@index([compatibleId])
 }

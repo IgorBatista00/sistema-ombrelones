@@ -22,6 +22,8 @@ export interface ProductCard {
   /** Texto de estoque para o cliente (segue a configuração do painel) */
   stockLabel: string;
   priceCents: number | null;
+  /** variação principal (usada no botão "Adicionar" das recomendações) */
+  variantId: string;
 }
 
 export interface CatalogFilters {
@@ -83,6 +85,7 @@ async function toCards(products: ProductWithCard[], canSeePrices: boolean): Prom
         availability: computeAvailability(v.availability, v.stock, v.leadTimeDays),
         stockLabel: availabilityLabel(computeAvailability(v.availability, v.stock, v.leadTimeDays), display),
         priceCents: canSeePrices ? prices.get(v.id) ?? null : null,
+        variantId: v.id,
       };
     });
 }
@@ -192,4 +195,34 @@ export async function listRelated(productId: string, categoryId: string, canSeeP
     take: 4,
   });
   return toCards(products, canSeePrices);
+}
+
+const visible = { isActive: true, deletedAt: null, category: { isActive: true } } satisfies Prisma.ProductWhereInput;
+
+/**
+ * Itens compatíveis cadastrados no painel, nos dois sentidos:
+ * no ombrelone aparecem a base e a capa; na base aparecem os ombrelones em que ela serve.
+ * Os escolhidos para o próprio produto vêm primeiro, na ordem definida.
+ */
+export async function listCompatible(productIds: string[], canSeePrices: boolean, opts: { exclude?: string[]; take?: number } = {}) {
+  if (!productIds.length) return [];
+  const links = await db.productCompatible.findMany({
+    where: { OR: [{ productId: { in: productIds } }, { compatibleId: { in: productIds } }] },
+    orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+  });
+  const skip = new Set([...productIds, ...(opts.exclude ?? [])]);
+  const ordered: string[] = [];
+  const push = (id: string) => { if (!skip.has(id) && !ordered.includes(id)) ordered.push(id); };
+  links.filter((l) => productIds.includes(l.productId)).forEach((l) => push(l.compatibleId));
+  links.filter((l) => productIds.includes(l.compatibleId)).forEach((l) => push(l.productId));
+  const ids = ordered.slice(0, opts.take ?? 8);
+  if (!ids.length) return [];
+  const products = await db.product.findMany({ where: { ...visible, id: { in: ids } }, include: cardInclude });
+  const cards = await toCards(products, canSeePrices);
+  return cards.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+}
+
+/** Formato enxuto para a lista de compatíveis (sem dados internos). */
+export function toCompatItem(c: ProductCard) {
+  return { id: c.id, slug: c.slug, name: c.name, category: { name: c.category.name }, image: c.image, priceCents: c.priceCents, variantId: c.variantId, orderable: c.availability.state === "in_stock" || c.availability.state === "made_to_order" };
 }
