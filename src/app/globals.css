@@ -167,3 +167,7 @@
 @media (max-width: 767px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea { font-size: 16px; }
 }
+
+/* listas com busca (SearchableSelects): o toque vai para o painel de busca, não para a lista nativa */
+select[data-searchable="1"] { pointer-events: none; }
+:has(> select[data-searchable="1"]) { cursor: pointer; }

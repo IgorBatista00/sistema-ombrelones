@@ -3,6 +3,7 @@ import "./globals.css";
 import localFont from "next/font/local";
 import { getSiteSettings } from "@/modules/companies/site-settings";
 import { appUrl } from "@/lib/app-url";
+import { SearchableSelects } from "@/components/ui/searchable-selects";
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSiteSettings();
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="flex min-h-dvh flex-col">
         <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-ink focus:px-4 focus:py-2 focus:text-canvas">Pular para o conteúdo</a>
         {children}
+        <SearchableSelects />
       </body>
     </html>
   );
