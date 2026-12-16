@@ -7,7 +7,7 @@ import { ORDER_LABEL, priceTable, tableFilterSchema } from "@/modules/pricing/ta
 import { PRICING_LABEL } from "@/modules/pricing/markup";
 import { PriceTable } from "@/components/admin/price-table";
 
-export const metadata = { title: "Tabela" };
+export const metadata = { title: "Tabela de preços" };
 
 export default async function PriceTablePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireAdminPage("PRODUCTS");
@@ -20,7 +20,7 @@ export default async function PriceTablePage({ searchParams }: { searchParams: P
   };
   return (
     <>
-      <PageHead title="Tabela" subtitle="Escolha o markup de cada produto e atualize o preço do site. Os markups são criados na aba Markup." action={<Link href="/admin/markup" className="inline-flex h-10 items-center rounded border border-ink/70 px-4 text-sm">Gerenciar markups</Link>} />
+      <PageHead title="Tabela de preços" subtitle="Escolha o markup de cada produto e atualize o preço do site. Os markups são criados na aba Markup." action={<Link href="/admin/markup" className="inline-flex h-10 items-center rounded border border-ink/70 px-4 text-sm">Gerenciar markups</Link>} />
       <form className="card mb-4 flex flex-wrap items-end gap-3 p-4" role="search">
         <label className="block min-w-[220px] max-w-md flex-1 text-xs text-muted">Buscar<Input name="q" defaultValue={f.q} placeholder="Código, nome, descrição ou SKU" className="mt-1 h-10" /></label>
         <label className="block text-xs text-muted">Categoria<Select name="categoria" defaultValue={f.categoria ?? ""} className="mt-1 h-10"><option value="">Todas</option>{categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</Select></label>

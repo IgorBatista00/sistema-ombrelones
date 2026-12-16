@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MATRIX, generateTempPassword, guardChange, levelLabel, matrixError, normalizeMatrix, permissionsFor } from "@/modules/admin-users/levels";
-import { allowedMenu, homeFor } from "@/modules/admin/menu";
+import { allowedMenu, allowedMenuGroups, homeFor } from "@/modules/admin/menu";
 import { passwordSchema } from "@/modules/auth/password";
 
 describe("níveis de acesso", () => {
@@ -43,10 +43,13 @@ describe("níveis de acesso", () => {
 
   it("monta o menu e a página inicial de cada nível", () => {
     const com = allowedMenu(permissionsFor("COMERCIAL", DEFAULT_MATRIX)).map((m) => m.label);
-    expect(com).toEqual(["Meu dia", "Pedidos", "Orçamentos", "Funil de orçamentos", "Mercado Livre", "Clientes"]);
-    expect(allowedMenu(permissionsFor("EXPEDICAO", DEFAULT_MATRIX)).map((m) => m.label)).toEqual(["Meu dia", "Mercado Livre", "Logística", "Entregas", "Estoque", "Ordens de compra"]);
+    expect(com).toEqual(["Meu dia", "Pedidos", "Orçamentos", "Funil de orçamentos", "Clientes", "Mercado Livre"]);
+    expect(allowedMenu(permissionsFor("EXPEDICAO", DEFAULT_MATRIX)).map((m) => m.label)).toEqual(["Meu dia", "Mercado Livre", "Estoque", "Ordens de compra", "Logística", "Entregas"]);
     expect(allowedMenu(permissionsFor("FINANCEIRO", DEFAULT_MATRIX)).map((m) => m.label)).toEqual(["Meu dia", "Dashboard", "Mercado Livre", "Marketing", "Financeiro"]);
     expect(allowedMenu(permissionsFor("ADM", DEFAULT_MATRIX)).map((m) => m.label)).toContain("Usuários");
+    // agrupado por setor, sem setor vazio
+    expect(allowedMenuGroups(permissionsFor("EXPEDICAO", DEFAULT_MATRIX)).map((g) => g.label)).toEqual(["Visão geral", "Vendas", "Compras e estoque", "Logística"]);
+    expect(allowedMenuGroups(permissionsFor("ADM", DEFAULT_MATRIX)).map((g) => g.label)).toEqual(["Visão geral", "Vendas", "Produtos e preços", "Marketing", "Compras e estoque", "Logística", "Gestão"]);
     expect(homeFor(["CUSTOMERS"])).toBe("/admin/clientes");
     expect(homeFor([])).toBe("/admin/sem-acesso");
   });
