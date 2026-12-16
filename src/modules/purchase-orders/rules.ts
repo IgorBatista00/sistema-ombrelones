@@ -109,3 +109,28 @@ export function checkReceipt(progress: (PoItemProgress & { pending: number })[],
   }
   return null;
 }
+
+/** Alíquota de IPI digitada ("5", "6,5", "10%") → número entre 0 e 100, ou null se vazio. -1 = inválido. */
+export function parseIpi(v: unknown): number | null {
+  const t = String(v ?? "").trim().replace("%", "").trim();
+  if (!t) return null;
+  const n = Number(t.replace(",", "."));
+  if (!Number.isFinite(n) || n < 0 || n > 100) return -1;
+  return Math.round(n * 100) / 100;
+}
+
+/**
+ * Totais da OC: mercadoria (valor unit. × qtd.), IPI (sobre a mercadoria de cada item) e total.
+ * Itens sem valor ficam fora da conta (e `partial` avisa).
+ */
+export function poTotals(items: { unitCostCents: number | null; quantity: number; ipiPct: number | null }[]) {
+  const lines = items.map((i) => {
+    if (i.unitCostCents == null) return { goodsCents: null, ipiCents: null, totalCents: null };
+    const goodsCents = Math.round(i.unitCostCents * i.quantity);
+    const ipiCents = i.ipiPct ? Math.round((goodsCents * i.ipiPct) / 100) : 0;
+    return { goodsCents, ipiCents, totalCents: goodsCents + ipiCents };
+  });
+  const priced = lines.filter((l) => l.goodsCents != null);
+  const sum = (k: "goodsCents" | "ipiCents" | "totalCents") => priced.reduce((a, l) => a + (l[k] ?? 0), 0);
+  return { lines, goodsCents: priced.length ? sum("goodsCents") : null, ipiCents: priced.length ? sum("ipiCents") : null, totalCents: priced.length ? sum("totalCents") : null, partial: priced.length > 0 && priced.length < items.length };
+}

@@ -1468,7 +1468,9 @@ model PurchaseOrderItem {
   quantity      Decimal @db.Decimal(12, 3)
   unitCostCents Int? // valor combinado (opcional)
   leadDays      Int? // prazo do cadastro do produto com este fornecedor (para estimar a entrega)
-  notes         String?
+  notes         String? // descrição do item (aparece na OC)
+  imageUrl      String? // foto do item comprado
+  ipiPct        Decimal? @db.Decimal(5, 2) // alíquota de IPI (%), calculada sobre valor unit. × qtd.
 
   order    PurchaseOrder              @relation(fields: [orderId], references: [id], onDelete: Cascade)
   variant  ProductVariant?            @relation(fields: [variantId], references: [id], onDelete: SetNull)

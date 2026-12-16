@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { parseMoney } from "@/modules/products/cost";
 import {
-  LEAD_DAYS, PO_STATE, brDate, receivedPct, checkReceipt, deadline, dueDate, fmtQty, isIsoDay, itemProgress, parseQty, poCode, poState, spDay, supplierPerformance, type PoState,
+  LEAD_DAYS, PO_STATE, brDate, parseIpi, poTotals, receivedPct, checkReceipt, deadline, dueDate, fmtQty, isIsoDay, itemProgress, parseQty, poCode, poState, spDay, supplierPerformance, type PoState,
 } from "./rules";
 
 type Tx = Prisma.TransactionClient;
@@ -20,7 +20,10 @@ const itemSchema = z.object({
   unit: z.string().trim().max(12).default("un").transform((v) => v || "un"),
   quantity: z.union([z.string(), z.number()]).transform((v) => parseQty(v)),
   unitCost: z.string().optional().transform((v) => (v && v.trim() ? parseMoney(v) ?? -1 : null)),
-  notes: txt(300),
+  notes: txt(1000),
+  imageUrl: z.string().trim().max(500).optional().nullable().transform((v) => v || null)
+    .refine((v) => v == null || v.startsWith("/") || /^https:\/\//.test(v), "Foto inválida."),
+  ipi: z.union([z.string(), z.number()]).optional().nullable().transform((v) => parseIpi(v)),
 });
 export const poInputSchema = z.object({
   supplierId: z.string().min(1, "Escolha o fornecedor."),
@@ -51,8 +54,9 @@ async function buildItems(tx: Tx, supplierId: string, raw: z.output<typeof itemS
     if (!description) throw new AppError("VALIDATION", `Item ${position + 1}: escolha um produto ou descreva o item.`, 422);
     if (i.quantity == null || i.quantity <= 0) throw new AppError("VALIDATION", `“${description}”: informe a quantidade.`, 422);
     if (i.unitCost != null && i.unitCost < 0) throw new AppError("VALIDATION", `“${description}”: valor inválido.`, 422);
+    if (i.ipi === -1) throw new AppError("VALIDATION", `“${description}”: IPI deve ser um percentual entre 0 e 100.`, 422);
     const lt = v?.product.suppliers[0]?.leadTime;
-    return { id: i.id || null, variantId: v?.id ?? null, description, unit: i.unit, quantity: i.quantity, unitCostCents: i.unitCost, leadDays: lt ? LEAD_DAYS[lt] ?? null : null, notes: i.notes, position };
+    return { id: i.id || null, variantId: v?.id ?? null, description, unit: i.unit, quantity: i.quantity, unitCostCents: i.unitCost, leadDays: lt ? LEAD_DAYS[lt] ?? null : null, notes: i.notes, imageUrl: i.imageUrl, ipiPct: i.ipi, position };
   });
 }
 
@@ -249,7 +253,7 @@ export type PoFilter = z.infer<typeof poFilterSchema>;
 
 const listInclude = {
   supplier: { select: { id: true, legalName: true, tradeName: true } },
-  items: { orderBy: { position: "asc" as const }, select: { id: true, description: true, unit: true, quantity: true, unitCostCents: true, leadDays: true, received: { select: { quantity: true } } } },
+  items: { orderBy: { position: "asc" as const }, select: { id: true, description: true, unit: true, quantity: true, unitCostCents: true, ipiPct: true, leadDays: true, received: { select: { quantity: true } } } },
   receipts: { select: { receivedAt: true }, orderBy: [{ receivedAt: "desc" as const }, { createdAt: "desc" as const }] },
 };
 type ListRow = Prisma.PurchaseOrderGetPayload<{ include: typeof listInclude }>;
@@ -260,8 +264,8 @@ function derive(po: ListRow, now = new Date()) {
   const due = dueDate(po, po.items.map((i) => i.leadDays));
   const lastReceiptAt = po.receipts[0]?.receivedAt ?? null;
   const dl = deadline(state, due.date, lastReceiptAt, now);
-  const priced = po.items.filter((i) => i.unitCostCents != null);
-  const totalCents = priced.length ? priced.reduce((a, i) => a + Math.round((i.unitCostCents ?? 0) * num(i.quantity)), 0) : null;
+  const tot = poTotals(po.items.map((i) => ({ unitCostCents: i.unitCostCents, quantity: num(i.quantity), ipiPct: i.ipiPct == null ? null : num(i.ipiPct) })));
+  const totalCents = tot.totalCents;
   return {
     id: po.id, code: poCode(po.number), number: po.number, status: po.status, state, stateLabel: PO_STATE[state].label, stateTone: PO_STATE[state].tone,
     supplierId: po.supplierId, supplierName: po.supplier.tradeName || po.supplier.legalName,
@@ -270,7 +274,7 @@ function derive(po: ListRow, now = new Date()) {
     buyer: po.buyer, supplierRef: po.supplierRef, lastReceiptAt, closedAt: po.closedAt, canceledAt: po.canceledAt,
     items: po.items.map((i) => ({ description: i.description, unit: i.unit, ...prog.find((p) => p.id === i.id)! })),
     itemsCount: po.items.length, receivedPct: receivedPct(prog),
-    totalCents, partialValue: priced.length > 0 && priced.length < po.items.length,
+    totalCents, goodsCents: tot.goodsCents, ipiCents: tot.ipiCents, partialValue: tot.partial,
     open: po.status === "ABERTA", ...dl,
   };
 }
@@ -346,7 +350,8 @@ export async function getPurchaseOrder(id: string, now = new Date()) {
     where: { id },
     include: {
       ...listInclude,
-      items: { orderBy: { position: "asc" }, include: { received: { select: { quantity: true } }, variant: { select: { id: true, sku: true, product: { select: { id: true, name: true } } } } } },
+      items: { orderBy: { position: "asc" }, include: { received: { select: { quantity: true } }, variant: { select: { id: true, sku: true, product: { select: { id: true, name: true, images: { orderBy: { position: "asc" }, take: 1, select: { url: true } } } } } } } },
+      supplier: { select: { id: true, legalName: true, tradeName: true, cnpj: true, contact: true, phone: true, email: true } },
       receipts: { orderBy: [{ receivedAt: "desc" }, { createdAt: "desc" }], include: { lines: true } },
       events: { orderBy: { createdAt: "desc" } },
     },
@@ -363,6 +368,8 @@ export async function getPurchaseOrder(id: string, now = new Date()) {
     detailItems: po.items.map((i, k) => ({
       id: i.id, variantId: i.variantId, sku: i.variant?.sku ?? null, productId: i.variant?.product.id ?? null, description: i.description, unit: i.unit,
       quantity: num(i.quantity), unitCostCents: i.unitCostCents, leadDays: i.leadDays, notes: i.notes, received: prog[k].received, pending: prog[k].pending,
+      imageUrl: i.imageUrl ?? i.variant?.product.images[0]?.url ?? null, ipiPct: i.ipiPct == null ? null : num(i.ipiPct),
+      ...poTotals([{ unitCostCents: i.unitCostCents, quantity: num(i.quantity), ipiPct: i.ipiPct == null ? null : num(i.ipiPct) }]).lines[0],
     })),
     receipts: po.receipts.map((r) => ({
       id: r.id, receivedAt: r.receivedAt, invoiceNumber: r.invoiceNumber, receivedBy: r.receivedBy, notes: r.notes, by: who(r.createdById),
@@ -376,14 +383,16 @@ export async function getPurchaseOrder(id: string, now = new Date()) {
 /** Dados para o formulário: fornecedores ativos e produtos (com o prazo de cada fornecedor). */
 export async function poFormData() {
   const [suppliers, variants] = await Promise.all([
-    db.supplier.findMany({ where: { isActive: true }, orderBy: { legalName: "asc" }, select: { id: true, legalName: true, tradeName: true } }),
+    db.supplier.findMany({ where: { isActive: true }, orderBy: { legalName: "asc" }, select: { id: true, legalName: true, tradeName: true, cnpj: true, contact: true, phone: true, email: true } }),
     db.productVariant.findMany({
       where: { product: { deletedAt: null } }, orderBy: { sku: "asc" },
-      select: { id: true, sku: true, product: { select: { name: true, suppliers: { select: { supplierId: true, leadTime: true, supplierCode: true } } } } },
+      select: { id: true, sku: true, product: { select: { name: true, images: { orderBy: { position: "asc" }, take: 1, select: { url: true } }, suppliers: { select: { supplierId: true, leadTime: true, supplierCode: true } } } } },
     }),
   ]);
+  const last = await db.purchaseOrder.findFirst({ orderBy: { number: "desc" }, select: { number: true } });
   return {
-    suppliers: suppliers.map((s) => ({ id: s.id, name: s.tradeName || s.legalName })),
-    variants: variants.map((v) => ({ id: v.id, sku: v.sku, name: v.product.name, links: v.product.suppliers.map((l) => ({ supplierId: l.supplierId, leadDays: l.leadTime ? LEAD_DAYS[l.leadTime] ?? null : null, leadLabel: l.leadTime, code: l.supplierCode })) })),
+    nextCode: poCode((last?.number ?? 0) + 1),
+    suppliers: suppliers.map((s) => ({ id: s.id, name: s.tradeName || s.legalName, legalName: s.legalName, cnpj: s.cnpj, contact: s.contact, phone: s.phone, email: s.email })),
+    variants: variants.map((v) => ({ id: v.id, sku: v.sku, name: v.product.name, imageUrl: v.product.images[0]?.url ?? null, links: v.product.suppliers.map((l) => ({ supplierId: l.supplierId, leadDays: l.leadTime ? LEAD_DAYS[l.leadTime] ?? null : null, leadLabel: l.leadTime, code: l.supplierCode })) })),
   };
 }

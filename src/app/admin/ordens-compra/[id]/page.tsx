@@ -37,6 +37,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
         <div className="flex flex-wrap items-center justify-end gap-2">
           {open && <ReceiptButton id={po.id} code={po.code} orderedAt={spDay(po.orderedAt)} items={po.detailItems.map((i) => ({ id: i.id, description: i.description, unit: i.unit, quantity: i.quantity, received: i.received, pending: i.pending }))} />}
           {open && <DateButton id={po.id} code={po.code} orderedAt={spDay(po.orderedAt)} current={po.promisedAt ? spDay(po.promisedAt) : ""} />}
+          <Link href={`/admin/ordens-compra/${po.id}/documento`} className="inline-flex h-9 items-center rounded bg-ink px-4 text-sm text-canvas" data-po-doc-link>Ver documento / PDF</Link>
           {open && <Link href={`/admin/ordens-compra/${po.id}/editar`} className="inline-flex h-9 items-center rounded border border-line px-4 text-sm hover:bg-ink/5">Editar</Link>}
           {open && anyReceived && <StatusButton id={po.id} code={po.code} action="encerrar" />}
           {open && !anyReceived && <StatusButton id={po.id} code={po.code} action="cancelar" />}
@@ -59,18 +60,19 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
           <section className="card overflow-x-auto">
             <h2 className="px-5 pt-5 font-sans text-base font-medium">Itens</h2>
             <table className="mt-3 w-full text-left text-sm">
-              <thead className="border-b border-line text-[11px] uppercase tracking-label text-muted"><tr>{["Item", "Pedido", "Recebido", "Saldo", "Valor unit.", "Total"].map((h) => <th key={h} className="whitespace-nowrap px-4 py-2 font-normal">{h}</th>)}</tr></thead>
+              <thead className="border-b border-line text-[11px] uppercase tracking-label text-muted"><tr>{["Item", "Pedido", "Recebido", "Saldo", "Valor unit.", "IPI", "Total"].map((h) => <th key={h} className="whitespace-nowrap px-4 py-2 font-normal">{h}</th>)}</tr></thead>
               <tbody className="divide-y divide-line">{po.detailItems.map((i) => (
                 <tr key={i.id} data-po-line={i.description}>
-                  <td className="px-4 py-2">{i.productId ? <Link className="hover:underline" href={`/admin/produtos/${i.productId}`}>{i.description}</Link> : i.description}{!i.variantId && <span className="ml-1 text-xs text-muted">(item livre)</span>}{i.notes && <p className="text-xs text-muted">{i.notes}</p>}</td>
+                  <td className="px-4 py-2"><div className="flex items-start gap-3">{i.imageUrl && <img src={i.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded border border-line bg-white object-contain" />}<div>{i.productId ? <Link className="hover:underline" href={`/admin/produtos/${i.productId}`}>{i.description}</Link> : i.description}{!i.variantId && <span className="ml-1 text-xs text-muted">(item livre)</span>}{i.notes && <p className="whitespace-pre-line text-xs text-muted">{i.notes}</p>}</div></div></td>
                   <td className="whitespace-nowrap px-4 py-2">{fmtQty(i.quantity)} {i.unit}</td>
                   <td className={`whitespace-nowrap px-4 py-2 ${i.pending <= 0 ? "text-success" : i.received > 0 ? "text-warning" : ""}`}>{fmtQty(i.received)} {i.unit}</td>
                   <td className="whitespace-nowrap px-4 py-2 font-medium">{i.pending > 0 ? `${fmtQty(i.pending)} ${i.unit}` : "—"}</td>
                   <td className="whitespace-nowrap px-4 py-2">{i.unitCostCents == null ? "—" : formatBRL(i.unitCostCents)}</td>
-                  <td className="whitespace-nowrap px-4 py-2">{i.unitCostCents == null ? "—" : formatBRL(Math.round(i.unitCostCents * i.quantity))}</td>
+                  <td className="whitespace-nowrap px-4 py-2">{i.ipiPct ? `${i.ipiPct.toLocaleString("pt-BR")}% · ${formatBRL(i.ipiCents ?? 0)}` : "—"}</td>
+                  <td className="whitespace-nowrap px-4 py-2">{i.totalCents == null ? "—" : formatBRL(i.totalCents)}</td>
                 </tr>))}</tbody>
             </table>
-            {priced.length > 0 && <p className="px-5 py-3 text-right text-sm">Total{priced.length < po.detailItems.length ? " dos itens com valor" : ""}: <strong className="font-medium">{formatBRL(po.totalCents ?? 0)}</strong></p>}
+            {priced.length > 0 && <p className="px-5 py-3 text-right text-sm">Mercadorias {formatBRL(po.goodsCents ?? 0)} · IPI {formatBRL(po.ipiCents ?? 0)} · Total{priced.length < po.detailItems.length ? " dos itens com valor" : ""}: <strong className="font-medium">{formatBRL(po.totalCents ?? 0)}</strong></p>}
           </section>
 
           <section className="card p-5">

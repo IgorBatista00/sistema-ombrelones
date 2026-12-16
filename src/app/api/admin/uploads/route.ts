@@ -7,7 +7,7 @@ import { formUploads, uploadName } from "@/modules/integrations/storage/uploads"
 
 /** POST /api/admin/uploads — envio múltiplo de fotos (multipart, campo "files"). Admin com PRODUCTS ou ORDERS (fotos de orçamento). */
 export const POST = route(async (req) => {
-  const { user } = await requireAdminAny(["PRODUCTS", "ORDERS"]);
+  const { user } = await requireAdminAny(["PRODUCTS", "ORDERS", "STOCK"]);
   await rateLimit(`upload:${user.id}`, 120, 600);
   const form = await req.formData().catch(() => { throw new AppError("BAD_FORM", "Envio inválido."); });
   const files = formUploads(form);
