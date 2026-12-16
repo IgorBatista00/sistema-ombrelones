@@ -46,7 +46,7 @@ export default async function SalePage({ params }: { params: Promise<{ id: strin
         </div>
         {s.quoteId && <Link href={`/orcamento/${s.quoteId}`} className="inline-flex h-10 items-center rounded border border-ink/70 px-4 text-sm hover:bg-ink hover:text-canvas">Ver orçamento</Link>}
       </div>
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="kpis mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {[["Total", formatBRL(s.totalCents)], ["Recebido", formatBRL(sum.received)], ["Saldo", formatBRL(sum.open)], ["Pagamento", s.paymentTerms]].map(([l, v]) => (
           <div key={l} className="card p-4"><p className="label">{l}</p><p className="mt-1 truncate text-lg font-medium" title={v}>{v}</p></div>
         ))}

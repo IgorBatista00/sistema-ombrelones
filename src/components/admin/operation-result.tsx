@@ -54,7 +54,7 @@ export function OperationResult({ r, keep }: { r: R; keep: Record<string, string
         </form>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="kpis grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Faturamento (sem frete)" value={formatBRL(t.revenue)} hint={`${t.sales} venda(s)${t.freight ? ` · frete repassado ${formatBRL(t.freight)}` : ""}`} />
         <Stat label="Custo da mercadoria" value={formatBRL(t.cost)} hint={`${pct(t.cost, t.revenue)} da receita`} />
         <Stat label="Custos do markup" value={formatBRL(t.deductions)} hint={`${pct(t.deductions, t.revenue)} · cartão, comissões, imposto…`} />

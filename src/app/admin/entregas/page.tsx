@@ -30,12 +30,12 @@ export default async function Deliveries({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHead title="Entregas" subtitle="Todo pedido fechado no funil entra aqui. Acompanhe o que vai ser entregue e o que já foi entregue." />
-      <div className="mb-4 grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="kpis mb-4 grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {[["A agendar", s.aAgendar], ["Agendadas", s.agendadas], ["Em rota", s.emRota], ["Atrasadas", s.late], ["Entregues no mês", s.deliveredThisMonth], ["Entregues no prazo", s.onTimePct == null ? "—" : `${s.onTimePct.toLocaleString("pt-BR")}%`]].map(([l, v]) => (
           <div key={l} className="card p-4"><p className="label">{l}</p><p className={`mt-1 text-xl font-medium ${l === "Atrasadas" && Number(v) > 0 ? "text-danger" : ""}`}>{v}</p></div>
         ))}
       </div>
-      <nav className="mb-4 flex flex-wrap gap-2" aria-label="Situação">
+      <nav className="chips-scroll mb-4 flex flex-wrap gap-2" aria-label="Situação">
         {chips.map(([k, l, n]) => <Link key={k} href={qs({ situacao: k })} aria-current={sit === k ? "page" : undefined} className={`rounded-full border px-3 py-1.5 text-sm ${sit === k ? "border-ink bg-ink text-canvas" : "border-line hover:border-ink"} ${k === "atrasadas" && n ? "text-danger" : ""}`}>{l}{n != null ? ` · ${n}` : ""}</Link>)}
       </nav>
       <form className="card mb-5 flex flex-wrap items-end gap-3 p-4" role="search">

@@ -37,7 +37,7 @@ export default async function StockHistory({ params }: { params: Promise<{ varia
   return (
     <>
       <PageHead title={`Estoque · ${v.sku}`} subtitle={v.product.name} action={<span className="flex items-center gap-4 text-sm"><Link href="/admin/estoque" className="link">Voltar</Link>{v.availability !== "MADE_TO_ORDER" && <MoveButton row={{ variantId, sku: v.sku, name: v.product.name, onHand, reserved }} display={display} button />}</span>} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="kpis grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Físico" value={onHand} /><Stat label="Reservado" value={reserved} hint={openRes.length ? `${openRes.length} pedido(s) não pagos` : undefined} />
         <Stat label="Disponível" value={free} hint={`Mínimo: ${v.stock?.minQty ?? 0}`} /><Stat label="Cliente vê" value={<span className="text-base">{stockText(free, display)}</span>} />
       </div>

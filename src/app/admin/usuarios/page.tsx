@@ -25,7 +25,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       </nav>
       {aba === "niveis" ? <LevelMatrixEditor initial={matrix} counts={counts} /> : (
         <>
-          <div className="mb-4 grid gap-3 sm:grid-cols-4">{LEVELS.map((l) => <div key={l.key} className="card p-4"><p className="label">{l.label}</p><p className="mt-1 text-xl font-medium">{counts[l.key]}</p><p className="text-xs text-muted">{l.hint}</p></div>)}</div>
+          <div className="kpis mb-4 grid gap-3 sm:grid-cols-4">{LEVELS.map((l) => <div key={l.key} className="card p-4"><p className="label">{l.label}</p><p className="mt-1 text-xl font-medium">{counts[l.key]}</p><p className="text-xs text-muted">{l.hint}</p></div>)}</div>
           <div className="card overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-line text-[11px] uppercase tracking-label text-muted"><tr>{["Usuário", "Nível de acesso", "Situação", "Último acesso", ""].map((h) => <th key={h} className="whitespace-nowrap px-4 py-3 font-normal">{h}</th>)}</tr></thead>

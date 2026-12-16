@@ -26,7 +26,7 @@ export default async function PurchaseOrderDocument({ params }: { params: Promis
         <Link href={`/admin/ordens-compra/${po.id}`} className="link text-sm">← Voltar para {po.code}</Link>
         <PrintButton />
       </div>
-      <article className="mx-auto max-w-[210mm] bg-white p-8 text-[13px] leading-relaxed text-ink shadow-sm print:max-w-none print:p-0 print:shadow-none" data-po-document>
+      <article className="mx-auto max-w-[210mm] bg-white p-4 sm:p-8 text-[13px] leading-relaxed text-ink shadow-sm print:max-w-none print:p-0 print:shadow-none" data-po-document>
         <header className="flex items-start justify-between gap-6 border-b-2 border-ink pb-4">
           <div>
             <Logo className="h-9" alt={s.brandName} />
@@ -63,7 +63,7 @@ export default async function PurchaseOrderDocument({ params }: { params: Promis
           </div>
         </section>
 
-        <table className="mt-6 w-full border-collapse text-left">
+        <table className="mt-6 w-full border-collapse text-left" data-keep-table>
           <thead>
             <tr className="border-b border-ink text-[11px] uppercase tracking-wider text-muted">
               <th className="py-2 pr-2 font-normal">#</th><th className="py-2 pr-2 font-normal">Item</th>

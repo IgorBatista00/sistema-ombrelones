@@ -100,3 +100,67 @@
 .qs-results button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:6px 8px;border-bottom:1px solid #eee;font-size:11.5px}.qs-results button:hover{background:#f6f8f3}
 @media print{.qsheet{border:0}}
 .qs-err{color:#a24a3a;font-style:normal;font-weight:600;font-size:11px}
+
+/* ------------------------------------------------------------------ painel no celular (até 767px) */
+@media (max-width: 767px) {
+  /* itens de grid não alargam a página por causa de conteúdo largo (tabela, texto sem quebra) */
+  .admin-main .grid > * { min-width: 0; }
+  /* tabela larga rola dentro do próprio quadro, sem empurrar a página */
+  .admin-main :where(div, section, form, li, article):has(> table) { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+  .admin-main table th, .admin-main table td { padding-left: .75rem; padding-right: .75rem; }
+  /* abas (Visão, Seções…) e filtros rápidos: uma linha que rola para o lado, sem quebrar palavras */
+  .admin-main nav.border-b, .admin-main .chips-scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .admin-main nav.border-b::-webkit-scrollbar, .admin-main .chips-scroll::-webkit-scrollbar { display: none; }
+  .admin-main nav.border-b > *, .admin-main .chips-scroll > * { white-space: nowrap; flex-shrink: 0; }
+  /* intervalo de datas: os dois campos dividem a largura */
+  .admin-main fieldset > div:has(> input[type="date"]) , .admin-main div:has(> input[type="date"] + span + input[type="date"]) { display: flex; width: 100%; }
+  .admin-main input[type="date"] { min-width: 0; }
+  .admin-main div:has(> input[type="date"] + span + input[type="date"]) > input[type="date"] { flex: 1 1 0; width: auto !important; }
+  .admin-main fieldset { min-width: 0; width: 100%; }
+  /* campos com no mínimo 16px: o iPhone não dá zoom ao tocar */
+  .admin-main input:not([type="checkbox"]):not([type="radio"]), .admin-main select, .admin-main textarea { font-size: 16px; }
+  /* indicadores mais compactos */
+  .admin-main .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .admin-main .kpis > * { padding: .75rem .875rem; }
+  .admin-main .kpis .label { font-size: 10px; letter-spacing: .06em; }
+  .admin-main .kpis > * > p:nth-child(2) { margin-top: .25rem; font-size: 1.25rem; line-height: 1.6rem; }
+  /* títulos de página menores */
+  .admin-main h1 { font-size: 1.375rem; line-height: 1.75rem; }
+}
+
+/* tabelas do painel viram cartões no celular (rótulos vêm de TableLabels) */
+@media (max-width: 767px) {
+  .admin-main table:not([data-keep-table]) { display: block; width: 100%; min-width: 0; }
+  .admin-main table:not([data-keep-table]) thead { display: none; }
+  .admin-main table:not([data-keep-table]) :is(tbody, tfoot) { display: block; }
+  .admin-main table:not([data-keep-table]) tr { display: block; padding: .625rem 0; border-bottom: 1px solid rgb(var(--line)); }
+  .admin-main table:not([data-keep-table]) tr:last-child { border-bottom: 0; }
+  .admin-main table:not([data-keep-table]) td {
+    display: flex; justify-content: space-between; align-items: baseline; gap: .75rem;
+    padding: .25rem .875rem !important; white-space: normal !important; text-align: right; min-width: 0; overflow-wrap: anywhere; border: 0;
+  }
+  .admin-main table:not([data-keep-table]) td::before {
+    content: attr(data-label); flex-shrink: 0; max-width: 45%; text-align: left;
+    font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: rgb(var(--muted));
+  }
+  .admin-main table:not([data-keep-table]) td:is([data-label=""], :not([data-label])) { justify-content: flex-start; text-align: left; }
+  .admin-main table:not([data-keep-table]) td:is([data-label=""], :not([data-label]))::before { content: none; }
+  .admin-main table:not([data-keep-table]) td:first-child { font-weight: 500; }
+  .admin-main table:not([data-keep-table]) td > :is(input, select, textarea) { max-width: 60%; }
+  .admin-main table:not([data-keep-table]) td:empty { display: none; }
+  /* documento/planilha mantida como tabela: largura própria, rola para o lado */
+  .admin-main table[data-keep-table] { min-width: 640px; }
+  .qsheet { min-width: 760px; }
+  .admin-main :where(div, section):has(> .qsheet) { overflow-x: auto; }
+}
+@media (max-width: 767px) {
+  .admin-main table:not([data-keep-table]) td[data-stack="1"] { flex-direction: column; align-items: stretch; text-align: left; gap: .25rem; }
+  .admin-main table:not([data-keep-table]) td[data-stack="1"]::before { max-width: none; }
+  .admin-main table:not([data-keep-table]) tr[data-row="summary"] { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; padding: .375rem 0; }
+  .admin-main table:not([data-keep-table]) tr[data-row="summary"] td { display: block; text-align: left; }
+  .admin-main table:not([data-keep-table]) tr[data-row="summary"] td:last-child { margin-left: auto; text-align: right; }
+}
+/* iPhone: campo com menos de 16px faz a tela dar zoom ao tocar — vale para o site todo */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea { font-size: 16px; }
+}

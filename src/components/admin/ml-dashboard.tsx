@@ -48,7 +48,7 @@ export function MlDashboardView({ d, qs }: { d: MlDashboard; qs: (p: Record<stri
 
   return (
     <div className="space-y-5" data-ml-dashboard>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="kpis grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Tile label="Faturamento" value={formatBRL(k.revenue)}><Delta now={k.revenue} before={d.prev.revenue} /></Tile>
         <Tile label="Lucro" value={formatBRL(k.profit)} tone={k.profit < 0 ? "danger" : undefined}>margem {pct(margin)} · <Delta now={k.profit} before={d.prev.profit} /></Tile>
         <Tile label="Vendas" value={k.orders.toLocaleString("pt-BR")}>{k.units} unidade(s) · <Delta now={k.orders} before={d.prev.orders} /></Tile>

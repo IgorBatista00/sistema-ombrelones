@@ -33,9 +33,9 @@ export default async function OrderAdmin({ params }: { params: Promise<{ id: str
         <div className="space-y-6">
           <Table head={["SKU", "Produto", "Qtd.", "Unitário", "Total"]}>
             {order.items.map((i) => <tr key={i.id}><Td>{i.sku}</Td><Td>{i.productName}{i.availability === "MADE_TO_ORDER" && <span className="ml-2 text-xs text-warning">sob encomenda</span>}</Td><Td>{i.quantity}</Td><Td>{formatBRL(i.unitPriceCents)}</Td><Td>{formatBRL(i.totalCents)}</Td></tr>)}
-            <tr><Td className="text-muted">Subtotal</Td><Td>{""}</Td><Td>{""}</Td><Td>{""}</Td><Td>{formatBRL(order.subtotalCents)}</Td></tr>
-            <tr><Td className="text-muted">Frete</Td><Td>{order.shippingQuote?.carrierName ?? "—"}</Td><Td>{""}</Td><Td>{""}</Td><Td>{order.shippingCents != null ? formatBRL(order.shippingCents) : "A cotar"}</Td></tr>
-            <tr><Td className="font-medium">Total</Td><Td>{""}</Td><Td>{""}</Td><Td>{""}</Td><Td className="font-medium">{order.totalCents != null ? formatBRL(order.totalCents) : "—"}</Td></tr>
+            <tr data-summary><Td className="text-muted">Subtotal</Td><Td>{""}</Td><Td>{""}</Td><Td>{""}</Td><Td>{formatBRL(order.subtotalCents)}</Td></tr>
+            <tr data-summary><Td className="text-muted">Frete</Td><Td>{order.shippingQuote?.carrierName ?? "—"}</Td><Td>{""}</Td><Td>{""}</Td><Td>{order.shippingCents != null ? formatBRL(order.shippingCents) : "A cotar"}</Td></tr>
+            <tr data-summary><Td className="font-medium">Total</Td><Td>{""}</Td><Td>{""}</Td><Td>{""}</Td><Td className="font-medium">{order.totalCents != null ? formatBRL(order.totalCents) : "—"}</Td></tr>
           </Table>
 
           <div className="card p-5">

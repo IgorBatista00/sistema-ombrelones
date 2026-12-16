@@ -42,7 +42,7 @@ export function QuoteKanban({ initial, closedFilter }: { initial: FunnelCard[]; 
 
   return (
     <div>
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="kpis mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Em aberto" value={formatBRL(sum.total.salvos)} hint={`${sum.count.salvos} orçamento(s) salvos`} />
         <Kpi label="Fechados" value={formatBRL(sum.total.fechados)} hint={sum.avgTicket ? `${sum.count.fechados} · ticket médio ${formatBRL(sum.avgTicket)}` : `${sum.count.fechados} orçamento(s)`} />
         <Kpi label="Perdidos" value={formatBRL(sum.total.perdidos)} hint={`${sum.count.perdidos} orçamento(s)`} />

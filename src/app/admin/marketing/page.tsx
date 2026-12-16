@@ -98,7 +98,7 @@ async function SiteView({ period }: { period: MkPeriod }) {
         {dmy(m.from)}{period !== "hoje" && ` a ${dmy(new Date(m.to.getTime() - 1))}`} · comparado com {dmy(m.prevFrom)}{period !== "hoje" && ` a ${dmy(new Date(m.prevTo.getTime() - 1))}`}
         {m.since ? ` · contador ativo desde ${dmy(m.since)}` : " · o contador começa a registrar a partir da primeira visita"}
       </p>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+      <div className="kpis grid grid-cols-2 gap-3 lg:grid-cols-6">
         <Kpi label="Visitantes" value={fmt(k.visitors.value)} d={k.visitors.delta} hint="Pessoas diferentes por dia" />
         <Kpi label="Páginas vistas" value={fmt(k.views.value)} d={k.views.delta} />
         <Kpi label="Páginas por visitante" value={k.perVisitor.value.toLocaleString("pt-BR")} />
@@ -207,7 +207,7 @@ async function InstagramView({ period, msg, det }: { period: MkPeriod; msg?: str
         <DisconnectForm username={null} />
       </section>
       <p className="mb-4 text-xs text-muted">{dmy(d.from)}{period !== "hoje" && ` a ${dmy(new Date(d.to.getTime() - 1))}`} · números do próprio Instagram (podem levar até 48 h para fechar). O Instagram guarda as estatísticas da conta só dos últimos 90 dias.</p>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+      <div className="kpis grid grid-cols-2 gap-3 lg:grid-cols-6">
         <Kpi label="Visualizações" value={fmt(k.views.value)} d={k.views.delta} hint="Vezes que o conteúdo foi visto" />
         <Kpi label="Contas alcançadas" value={fmt(k.reach.value)} d={k.reach.delta} hint="Pessoas diferentes que viram" />
         <Kpi label="Contas com interação" value={fmt(k.engaged.value)} d={k.engaged.delta} />

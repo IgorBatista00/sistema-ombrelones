@@ -28,7 +28,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <>
       <PageHead title="Dashboard" subtitle={`Últimos ${days} dias · faturamento considera apenas pedidos com pagamento confirmado`}
         action={<div className="flex gap-1 text-sm">{Object.entries(RANGES).map(([k, l]) => <Link key={k} href={`/admin?dias=${k}${sp.rde ? `&rde=${sp.rde}` : ""}${sp.rate ? `&rate=${sp.rate}` : ""}`} className={`rounded px-3 py-1.5 ${String(days) === k ? "bg-ink text-canvas" : "hover:bg-ink/5"}`}>{l}</Link>)}</div>} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="kpis grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Faturamento (pago)" value={formatBRL(m.revenueCents)} />
         <Stat label="Ticket médio" value={formatBRL(m.avgTicketCents)} hint="Sobre pedidos pagos" />
         <Stat label="Pedidos" value={m.orders.created} hint={`${m.orders.paid} pagos · ${m.orders.canceled} cancelados · ${m.orders.invoiced} faturados`} />
@@ -46,7 +46,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <h2 id="dash-fin" className="label">Financeiro · contas a receber</h2>
             <Link href="/admin/financeiro?aba=receber" className="link text-xs">Abrir contas a receber</Link>
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="kpis grid gap-4 sm:grid-cols-3">
             <Link href="/admin/financeiro?aba=receber&situacao=abertas" data-dash="aberto"><Stat label="A receber (em aberto)" value={formatBRL(fin.open.cents)}
               hint={`${fin.open.count} parcela(s) · ${formatBRL(fin.next7.cents)} vencem nos próximos 7 dias${fin.undefinedDue.count ? ` · ${formatBRL(fin.undefinedDue.cents)} sem vencimento definido` : ""}`} /></Link>
             <Link href="/admin/financeiro?aba=receber&situacao=atrasado" data-dash="atraso" className={fin.overdue.cents > 0 ? "[&_.card]:border-danger/40 [&_.card]:bg-danger/[0.04] [&_.card_p:nth-child(2)]:text-danger" : ""}>

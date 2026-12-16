@@ -34,7 +34,7 @@ export default async function Quotes({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <PageHead title="Orçamentos" subtitle="Propostas comerciais com dados e fotos do cadastro de produtos" action={<Link href="/admin/orcamentos/novo" className="inline-flex h-10 items-center rounded bg-accent px-5 text-sm text-accent-ink">Novo orçamento</Link>} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="kpis grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Em aberto" value={formatBRL(sum(["EMITIDO", "ENVIADO"]))} hint={`${cnt(["EMITIDO", "ENVIADO"])} aguardando o cliente`} />
         <Stat label="Aprovados" value={formatBRL(sum(["APROVADO"]))} hint={`${cnt(["APROVADO"])} orçamento(s)`} />
         <Stat label="Taxa de aprovação" value={decided ? `${Math.round((cnt(["APROVADO"]) / decided) * 100)}%` : "—"} hint="Aprovados ÷ (aprovados + recusados)" />

@@ -34,7 +34,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           <Link href="/admin/estoque/compras" className="inline-flex h-10 items-center rounded border border-ink/80 px-4 text-sm hover:bg-ink hover:text-canvas">Compras</Link>
           <Link href="/admin/estoque/compras/nova" className="inline-flex h-10 items-center rounded bg-accent px-5 text-sm text-accent-ink hover:bg-accent/90">Registrar compra</Link>
         </div>} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="kpis grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Unidades em estoque" value={units.toLocaleString("pt-BR")} hint={`${ctrl.length} SKUs controlados`} />
         <Stat label="Valor do estoque (custo médio)" value={formatBRL(value)} hint="Saldo físico × custo médio ponderado" />
         <Stat label="Reservado em pedidos" value={reserved} hint="Aguardando pagamento ou cotação" />

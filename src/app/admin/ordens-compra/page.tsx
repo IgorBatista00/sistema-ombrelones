@@ -36,7 +36,7 @@ export default async function PurchaseOrders({ searchParams }: { searchParams: P
   return (
     <>
       <PageHead title="Ordens de compra" subtitle="Pedidos feitos aos fornecedores: prazos, entregas e atrasos." action={<Link href="/admin/ordens-compra/nova" className="inline-flex h-10 items-center rounded bg-accent px-5 text-sm text-accent-ink">Nova ordem de compra</Link>} />
-      <div className="mb-4 grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="kpis mb-4 grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {([["Em aberto", s.open, ""], ["Atrasadas", s.late, s.late ? "text-danger" : ""], ["Chegam em 7 dias", s.week, ""], ["Sem data prometida", s.noDate, s.noDate ? "text-warning" : ""], ["Entregues no prazo (90 dias)", s.onTimePct == null ? "—" : `${s.onTimePct}%`, ""]] as const).map(([l, v, c]) => (
           <div key={l} className="card p-4"><p className="label">{l}</p><p className={`mt-1 text-xl font-medium ${c}`}>{v}</p>{l.startsWith("Entregues") && s.onTimeBase > 0 && <p className="text-xs text-muted">{s.onTimeBase} OC(s) concluída(s)</p>}</div>
         ))}
@@ -75,7 +75,7 @@ export default async function PurchaseOrders({ searchParams }: { searchParams: P
         <>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             {vista === "lista" ? (
-              <nav className="flex flex-wrap gap-2" aria-label="Situação">
+              <nav className="chips-scroll flex flex-wrap gap-2" aria-label="Situação">
                 {chips.map(([k, l, n]) => <Link key={k} href={qs({ situacao: k })} aria-current={sit === k ? "page" : undefined} className={`rounded-full border px-3 py-1.5 text-sm ${sit === k ? "border-ink bg-ink text-canvas" : "border-line hover:border-ink"} ${k === "atrasadas" && n && sit !== k ? "text-danger" : ""}`}>{l}{n != null ? ` · ${n}` : ""}</Link>)}
               </nav>
             ) : <p className="text-sm text-muted">Cada OC aparece na coluna da sua situação. Ela muda de coluna sozinha conforme a data prometida e as entregas registradas.</p>}
@@ -126,7 +126,7 @@ export default async function PurchaseOrders({ searchParams }: { searchParams: P
 function Board({ board }: { board: Awaited<ReturnType<typeof purchaseOrdersView>>["board"] }) {
   const tone: Record<string, string> = { atrasadas: "border-t-[#a24a3a]", sem_data: "border-t-[#b7791f]", semana: "border-t-[#2f5d8a]", parciais: "border-t-[#b7791f]", concluidas: "border-t-[#4a6b4f]", aguardando: "border-t-ink/40", canceladas: "border-t-line" };
   return (
-    <div className="-mx-5 overflow-x-auto px-5 pb-4 md:-mx-10 md:px-10" data-po-board>
+    <div className="-mx-4 overflow-x-auto px-4 pb-4 md:-mx-10 md:px-10" data-po-board>
       <div className="flex min-w-max gap-3">
         {board.map((c) => (
           <section key={c.key} className={`flex w-72 shrink-0 flex-col rounded-lg border border-line border-t-4 bg-surface/60 ${tone[c.key]}`} data-po-column={c.key}>

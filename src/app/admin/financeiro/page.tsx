@@ -107,7 +107,7 @@ async function Sales({ f }: { f: FinanceFilters }) {
         <OrderCategoryFilter value={f.pedido} />
         <label className="block text-xs text-muted">Situação<Select name="situacao" defaultValue={f.situacao ?? ""} className="mt-1 h-10"><option value="">Todas</option>{Object.entries(SALE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></label>
       </Filters>
-      <div className="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="kpis mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Vendas fechadas" value={formatBRL(k.revenue)} hint={`${k.salesCount} venda(s)${k.avgTicket ? ` · ticket médio ${formatBRL(k.avgTicket)}` : ""}`} />
         <Kpi label="Margem bruta estimada" value={pct(k.grossMarginBps)} hint={k.cost == null ? "Sem custo cadastrado" : `CMV ${formatBRL(k.cost)} (custo médio)`} />
         <Kpi label={f.de || f.ate ? "Recebido no período" : "Recebido"} value={formatBRL(k.received + othersReceived)} hint={othersReceived ? `Vendas ${formatBRL(k.received)} · outras receitas ${formatBRL(othersReceived)}` : "Parcelas de vendas"} />
@@ -158,7 +158,7 @@ async function Receivables({ f }: { f: FinanceFilters }) {
           <option value="">Em aberto (todas)</option><option value="atrasado">Em atraso</option><option value="aberto">A vencer</option><option value="a_definir">Vencimento a definir</option><option value="recebido">Recebidas</option><option value="cancelado">Canceladas</option><option value="todas">Todas</option>
         </Select></label>
       </Filters>
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="kpis mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Em atraso" value={formatBRL(totals.atrasado)} tone={totals.atrasado ? "danger" : undefined} />
         <Kpi label="A vencer" value={formatBRL(totals.aberto)} />
         <Kpi label="Vencimento a definir" value={formatBRL(totals.a_definir)} hint="Ex.: parcelas “na entrega”" />
@@ -195,7 +195,7 @@ async function OtherIncomes({ f }: { f: FinanceFilters }) {
         <label className="block text-xs text-muted">Categoria<Select name="categoria" defaultValue={f.categoria ?? ""} className="mt-1 h-10"><option value="">Todas</option>{cats.map((c) => <option key={c}>{c}</option>)}</Select></label>
         <label className="block text-xs text-muted">Situação<Select name="situacao" defaultValue={f.situacao ?? ""} className="mt-1 h-10"><option value="">Todas</option><option value="RECEBIDA">Recebidas</option><option value="PREVISTA">Previstas</option></Select></label>
       </Filters>
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="kpis mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <Kpi label={f.de || f.ate ? "Recebido no período" : "Recebido"} value={formatBRL(sm.received)} hint={`${rows.filter((r) => r.status === "RECEBIDA").length} lançamento(s)`} />
         <Kpi label="Previsto (a receber)" value={formatBRL(sm.planned)} hint={sm.overduePlanned ? `${formatBRL(sm.overduePlanned)} com data passada — confirme o recebimento` : undefined} tone={sm.overduePlanned ? "danger" : undefined} />
         <div className="card p-4"><p className="label">Recebido por categoria</p>
@@ -248,7 +248,7 @@ async function Billing({ sp }: { sp: Record<string, string | undefined> }) {
   return (
     <>
       <p className="mb-4 max-w-4xl text-sm text-muted">Vendas fechadas nos orçamentos: informe a NF, registre os boletos das parcelas e dê baixa quando receber. Clique em cada etapa para ver a lista do que falta. (Mercado Livre e site faturam pelo próprio canal.)</p>
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="kpis mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {step("faturar", "1", "A faturar", String(k.faturar.count), `${formatBRL(k.faturar.cents)}${k.faturar.urgent ? ` · ${k.faturar.urgent} já entregue/em rota` : ""}`, k.faturar.urgent ? "danger" : undefined)}
         {step("boletos", "2", "Boletos a emitir", String(k.boletos.count), `${formatBRL(k.boletos.cents)}${k.boletos.dueSoon ? ` · ${k.boletos.dueSoon} vencem em até 7 dias` : ""}`)}
         {step("emitidos", "3", "Boletos emitidos", String(k.emitidos.count), `${formatBRL(k.emitidos.cents)} aguardando pagamento${k.emitidos.overdue ? ` · ${k.emitidos.overdue} vencido(s)` : ""}`)}
@@ -330,7 +330,7 @@ async function Expenses({ f }: { f: FinanceFilters }) {
         <label className="block text-xs text-muted">Categoria<Select name="categoria" defaultValue={f.categoria ?? ""} className="mt-1 h-10"><option value="">Todas</option>{cats.map((c) => <option key={c}>{c}</option>)}</Select></label>
         <label className="block text-xs text-muted">Situação<Select name="situacao" defaultValue={situacao ?? ""} className="mt-1 h-10"><option value="">Todas</option><option value="abertas">A pagar</option><option value="vencidas">Vencidas</option><option value="pagas">Pagas</option></Select></label>
       </Filters>
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="kpis mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="A pagar" value={formatBRL(s.open)} hint={`${s.openCount} conta(s) em aberto`} />
         <Kpi label="Vencidas" value={formatBRL(s.overdue)} hint={`${s.overdueCount} conta(s)`} tone={s.overdue ? "danger" : undefined} />
         <Kpi label="Próximos 7 dias" value={formatBRL(s.next7)} />
@@ -413,7 +413,7 @@ async function MercadoLivre({ f }: { f: FinanceFilters }) {
         <label className="block text-xs text-muted">Liberação<Select name="liberacao" defaultValue={f.liberacao ?? ""} className="mt-1 h-10"><option value="">Todas</option>{Object.entries(RELEASE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></label>
       </Filters>
       {catName && <p className="mb-2 text-xs text-muted">Filtrando por <b>{catName}</b>: os indicadores e a lista abaixo mostram os pagamentos dos pedidos que têm anúncio dessa categoria (valor do pedido inteiro). O valor exato da categoria está no quadro “Vendas por categoria de anúncio”.</p>}
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="kpis mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Kpi label="Vendas (bruto)" value={formatBRL(s.gross)} hint={`${s.count} pagamento(s) aprovado(s)`} />
         <Kpi label="Tarifas Mercado Livre" value={formatBRL(s.fees)} />
         <Kpi label={s.netEstimated ? "Líquido (parte estimada)" : "Líquido"} value={formatBRL(s.net)} hint={s.netEstimated ? "Sem líquido do Mercado Pago: bruto − tarifa" : undefined} />

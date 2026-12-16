@@ -26,7 +26,7 @@ export default async function Funnel({ searchParams }: { searchParams: Promise<R
     <>
       <PageHead title="Funil de orçamentos" subtitle="Todo orçamento salvo entra aqui. Arraste os cartões entre as colunas para fechar, perder ou reabrir."
         action={<Link href="/admin/orcamentos/novo" className="inline-flex h-10 items-center rounded bg-accent px-5 text-sm text-accent-ink">Novo orçamento</Link>} />
-      <nav className="mb-3 flex flex-wrap items-center gap-2" aria-label="Período rápido" data-funnel-period>
+      <nav className="chips-scroll mb-3 flex flex-wrap items-center gap-2" aria-label="Período rápido" data-funnel-period>
         {(["semana", "mes", "total"] as FunnelPeriod[]).map((p) => (
           <Link key={p} href={quick(p)} aria-current={period === p ? "page" : undefined}
             className={`rounded-full border px-4 py-1.5 text-sm ${period === p ? "border-ink bg-ink text-canvas" : "border-line bg-white hover:border-ink/50"}`}>{PERIOD_LABEL[p]}</Link>

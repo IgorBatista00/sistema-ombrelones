@@ -185,7 +185,7 @@ export function QuoteSheet({ data, onChange, edit, company, products = [], clien
 
       {/* Produtos */}
       <div className="qs-bar">Produtos</div>
-      <table className="qs-table">
+      <table className="qs-table" data-keep-table>
         <thead><tr><th style={{ width: "25%" }}>Foto</th><th>Descrição</th><th className="qs-num">Qtd</th><th className="qs-num">Valor Unit.</th><th className="qs-num">Desconto Unit.</th><th className="qs-num">Valor Total</th></tr></thead>
         <tbody>
           {data.items.map((it, i) => {

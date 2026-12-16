@@ -29,7 +29,7 @@ export default async function PriceTablePage({ searchParams }: { searchParams: P
         <label className="flex h-10 items-center gap-2 text-sm"><input type="checkbox" name="arquivados" value="1" defaultChecked={!!f.arquivados} />Incluir arquivados</label>
         <div className="flex gap-2"><Button type="submit" className="h-10">Filtrar</Button>{(f.q || f.categoria || f.situacao || f.arquivados || f.ordem) && <Link href="/admin/tabela" className="inline-flex h-10 items-center rounded px-3 text-sm hover:bg-ink/5">Limpar</Link>}</div>
       </form>
-      <nav className="mb-4 flex flex-wrap gap-2" aria-label="Situação">
+      <nav className="chips-scroll mb-4 flex flex-wrap gap-2" aria-label="Situação">
         {chip("", "Todos", f.situacao ? undefined : counts.total)}{chip("desatualizado", "Preço do site diferente", f.situacao ? undefined : counts.desatualizado)}{chip("sem_markup", "Sem markup", f.situacao ? undefined : counts.sem_markup)}{chip("sem_custo", "Sem custo", f.situacao ? undefined : counts.sem_custo)}{chip("abaixo_minimo", "Abaixo da margem mínima", f.situacao ? undefined : counts.abaixo_minimo)}{chip("abaixo_custo", "Abaixo do custo", f.situacao ? undefined : counts.abaixo_custo)}{chip("ok", "Em dia", f.situacao ? undefined : counts.ok)}
       </nav>
       <form action="/api/admin/tabela/pdf" method="get" className="card mb-4 flex flex-wrap items-center gap-3 p-3 text-sm" data-pdf-form>

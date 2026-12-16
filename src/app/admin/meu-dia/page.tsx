@@ -83,7 +83,7 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
       </div>
 
       {/* resumo */}
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="kpis mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {m.can.sales && <Kpi label={`Vendas ${day}`} value={formatBRL(m.sales.total)} hint={`${m.sales.count} venda(s) · ${m.soldItems.reduce((a, i) => a + i.quantity, 0)} item(ns)${m.sales.ml.length ? ` · ${formatBRL(m.sales.byChannel.ml)} no Mercado Livre` : ""}`} href="#vendas" />}
         {m.can.orders && <Kpi label={`Orçamentos feitos ${day}`} value={String(quoteTotal)} hint={quoteTotal ? `${formatBRL(m.quotes.total)} orçados` : "Nenhum orçamento"} href="#orcamentos" />}
         {m.can.logistics && <Kpi label="Entregas" value={String(toDeliverCount)} hint={`${dl.today.length} para ${day} · ${dl.late.length} atrasada(s) · ${dl.delivered.length} entregue(s)${dl.undated ? ` · ${dl.undated} sem data` : ""}`} href="#entregas" tone={dl.late.length ? "danger" : undefined} />}

@@ -38,12 +38,12 @@ function Icon({ name }: { name: MenuIcon }) {
 
 type Group = { label: string; items: MenuItem[] };
 
-export function AdminNav({ groups, horizontal }: { groups: Group[]; horizontal?: boolean }) {
+export function AdminNav({ groups, horizontal, large }: { groups: Group[]; horizontal?: boolean; large?: boolean }) {
   const path = usePathname();
   const active = (h: string) => (h === "/admin" ? path === h : path === h || path.startsWith(`${h}/`));
   const link = (i: MenuItem) => (
     <Link key={i.href} href={i.href} aria-current={active(i.href) ? "page" : undefined}
-      className={`flex items-center gap-2.5 whitespace-nowrap rounded px-3 py-2 text-sm transition-colors ${active(i.href) ? "bg-ink text-canvas" : "text-muted hover:bg-ink/5 hover:text-ink"}`}>
+      className={`flex items-center gap-2.5 whitespace-nowrap rounded px-3 ${large ? "py-3 text-base" : "py-2 text-sm"} transition-colors ${active(i.href) ? "bg-ink text-canvas" : "text-muted hover:bg-ink/5 hover:text-ink"}`}>
       <Icon name={i.icon} />{i.label}
     </Link>
   );
@@ -63,7 +63,7 @@ export function AdminNav({ groups, horizontal }: { groups: Group[]; horizontal?:
   }
 
   return (
-    <nav aria-label="Painel" className="flex flex-col gap-5 px-3 pb-6">
+    <nav aria-label="Painel" className={`flex flex-col gap-5 px-3 pb-6 ${large ? "sm:grid sm:grid-cols-2 sm:gap-x-6" : ""}`}>
       {groups.map((g, gi) => (
         <div key={g.label} role="group" aria-labelledby={`menu-g${gi}`}>
           <p id={`menu-g${gi}`} className="mb-1 px-3 text-[11px] font-medium uppercase tracking-wider text-muted/80">{g.label}</p>

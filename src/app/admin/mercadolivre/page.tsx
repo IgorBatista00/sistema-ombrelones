@@ -83,7 +83,7 @@ async function Sales({ f, period, can }: { f: Parameters<typeof mlSalesView>[0];
   return (
     <>
       {period}
-      <div className="mb-4 grid gap-3 sm:grid-cols-3 xl:grid-cols-7">{cards.map(([l, v, h]) => <div key={l} className="card p-4"><p className="label">{l}</p><p className="mt-1 text-lg font-medium">{v}</p>{h && <p className="text-xs text-muted">{h}</p>}</div>)}</div>
+      <div className="kpis mb-4 grid gap-3 sm:grid-cols-3 xl:grid-cols-7">{cards.map(([l, v, h]) => <div key={l} className="card p-4"><p className="label">{l}</p><p className="mt-1 text-lg font-medium">{v}</p>{h && <p className="text-xs text-muted">{h}</p>}</div>)}</div>
       {(s.unlinked > 0 || s.estimated > 0) && can.profit && (
         <p className="card mb-4 border-l-4 p-3 text-sm">
           {s.unlinked > 0 && <>{s.unlinked} venda(s) de anúncios ainda não cadastrados: sem custo nem baixa de estoque. <Link className="link" href="/admin/mercadolivre?aba=anuncios">Cadastrar anúncios</Link>. </>}
@@ -251,7 +251,7 @@ async function SaleCheck({ f, qs, variants }: { f: Parameters<typeof mlSaleCheck
         <Button type="submit" className="h-10">Filtrar</Button>
         {(f.de || f.ate || f.q) && <Link href={qs({ aba: "validacao", de: undefined, ate: undefined, q: undefined })} className="pb-2 text-xs underline">Limpar</Link>}
       </form>
-      <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-check-summary>
+      <div className="kpis mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-check-summary>
         <div className="card p-4"><p className="label">Vendas conferidas</p><p className={`mt-2 text-3xl ${pctOk >= 90 ? "text-success" : pctOk >= 60 ? "text-warning" : "text-danger"}`}>{pctOk}%</p><p className="mt-1 text-xs text-muted">{s.ok} de {s.active} vendas válidas sem crítico nem atenção · {s.cancelled} cancelada(s)</p></div>
         <div className="card p-4"><p className="label">Críticas</p><p className={`mt-2 text-3xl ${s.critico ? "text-danger" : ""}`}>{s.critico}</p><p className="mt-1 text-xs text-muted">{s.noCostUnits ? `${s.noCostUnits} un. sem custo · ${formatBRL(s.noCostRevenue)} faturados sem custo` : "nenhuma venda sem custo"}</p></div>
         <div className="card p-4"><p className="label">Atenção</p><p className={`mt-2 text-3xl ${s.aviso ? "text-warning" : ""}`}>{s.aviso}</p><p className="mt-1 text-xs text-muted">{s.cancelledValue ? `canceladas com ${formatBRL(s.cancelledValue)} lançados pelo ML` : "valores para conferir"}</p></div>

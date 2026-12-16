@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { getViewer } from "@/modules/auth/session";
 import { getSiteSettings } from "@/modules/companies/site-settings";
 import { AdminNav } from "@/components/admin/nav";
+import { AdminMobileNav } from "@/components/admin/mobile-nav";
+import { TableLabels } from "@/components/admin/table-labels";
 import { allowedMenuGroups } from "@/modules/admin/menu";
 import { levelLabel } from "@/modules/admin-users/levels";
 
@@ -27,8 +29,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <div className="mt-auto border-t border-line px-6 py-4 text-xs text-muted">{v.user.name} · {levelLabel(v.admin.level)}<br /><Link href="/trocar-senha" className="link">Minha senha</Link> · <Link href="/" className="link">Ver loja</Link></div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="border-b border-line bg-surface md:hidden print:hidden"><AdminNav groups={groups} horizontal /></div>
-        <main id="conteudo" className="flex-1 p-5 md:p-10 print:p-0">{children}</main>
+        <AdminMobileNav groups={groups} logo={<Logo className="!h-[18px]" alt={s.brandName} />}
+          footer={<>{v.user.name} · {levelLabel(v.admin.level)}<br /><Link href="/trocar-senha" className="link">Minha senha</Link> · <Link href="/" className="link">Ver loja</Link></>} />
+        <main id="conteudo" className="admin-main min-w-0 flex-1 px-4 py-5 md:p-10 print:p-0">{children}</main>
+        <TableLabels />
       </div>
     </div>
   );
