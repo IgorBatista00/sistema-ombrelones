@@ -10,6 +10,7 @@ import { formatCnpj } from "@/modules/companies/cnpj";
 import { MAX_PRODUCT_IMAGES } from "@/modules/products/limits";
 import { formatBRL } from "@/lib/money";
 import { Button } from "@/components/ui/button";
+import { parseVideos, videoLink, videoThumb } from "@/modules/catalog/video";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Badge, Notice } from "@/components/ui/misc";
 
@@ -25,13 +26,13 @@ export interface FormValues {
   description: string; internalNotes: string; color: string; measureUnit: "CM" | "M";
   height: string; length: string; depth: string; diameter: string;
   frameMaterial: string; openingType: string; coverFeatures: string; weightKg: string; warranty: string; careInstructions: string;
-  seoTitle: string; seoDescription: string; tags: string;
+  seoTitle: string; seoDescription: string; tags: string; videos: string;
   packages: Pkg[]; suppliers: Link_[]; costItems: CostLine[]; images: Img[];
 }
 export const EMPTY_FORM: FormValues = {
   id: null, code: "", name: "", slug: "", categoryId: "", isActive: true, isFeatured: false, description: "", internalNotes: "", color: "",
   measureUnit: "CM", height: "", length: "", depth: "", diameter: "", frameMaterial: "", openingType: "", coverFeatures: "", weightKg: "",
-  warranty: "", careInstructions: "", seoTitle: "", seoDescription: "", tags: "", packages: [], suppliers: [], costItems: [], images: [],
+  warranty: "", careInstructions: "", seoTitle: "", seoDescription: "", tags: "", videos: "", packages: [], suppliers: [], costItems: [], images: [],
 };
 
 const OPENINGS = [["", "—"], ["MANIVELA", "Manivela"], ["MANUAL", "Manual"], ["ALAVANCA", "Alavanca"], ["AUTOMATICA", "Automática"], ["OUTRO", "Outro"]];
@@ -203,6 +204,14 @@ export function ProductForm(props: {
             {v.images.length > MAX_PRODUCT_IMAGES && <div className="mt-3"><Notice tone="danger">Este produto tem {v.images.length} fotos. O máximo agora é {MAX_PRODUCT_IMAGES}: remova {v.images.length - MAX_PRODUCT_IMAGES} para conseguir salvar.</Notice></div>}
             {imgNotice && <div className="mt-3"><Notice tone="warning">{imgNotice}</Notice></div>}
             <p className="mt-3 text-xs text-muted">{v.images.length >= MAX_PRODUCT_IMAGES ? "Limite de fotos atingido. " : ""}JPG, PNG, WebP ou AVIF até 8 MB cada. Fotos removidas são apagadas do armazenamento ao salvar.</p>
+            <div className="mt-6 border-t border-line pt-5" data-product-videos>
+              <Field label="Vídeos do YouTube" htmlFor="videos" hint="Cole o link de cada vídeo, um por linha (youtube.com/watch, youtu.be ou Shorts). Até 6. O vídeo entra na galeria de fotos com um botão de play e só carrega quando o cliente clica — não deixa a página lenta. Pode ser vídeo “não listado” do canal.">
+                <Textarea id="videos" rows={3} value={v.videos} onChange={(e) => set("videos", e.target.value)} placeholder={"https://youtu.be/…\nhttps://www.youtube.com/watch?v=…"} />
+              </Field>
+              {(() => { const r = parseVideos(v.videos); return r.invalid.length > 0
+                ? <p className="mt-1 text-xs text-danger">Não reconheci como vídeo do YouTube: {r.invalid.join(" · ")}</p>
+                : r.ids.length > 0 ? <div className="mt-2 flex flex-wrap gap-2">{r.ids.map((id) => <a key={id} href={videoLink(id)} target="_blank" rel="noopener" className="relative block w-28 overflow-hidden rounded border border-line" title="Abrir no YouTube">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={videoThumb(id)} alt="" className="aspect-video w-full object-cover" /><span className="absolute inset-0 grid place-items-center text-lg text-white drop-shadow">▶</span></a>)}</div> : null; })()}
+            </div>
           </Section>
 
           {/* 02 · Dados do produto */}

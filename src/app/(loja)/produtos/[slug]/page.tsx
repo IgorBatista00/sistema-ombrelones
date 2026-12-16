@@ -77,7 +77,7 @@ export default async function ProductPage({ params }: Props) {
       </nav>
 
       <div className="grid gap-10 lg:grid-cols-[1.25fr_1fr] lg:gap-16">
-        <Gallery images={product.images} name={product.name} />
+        <Gallery images={product.images} name={product.name} videos={product.videoIds} />
         <div className="lg:sticky lg:top-28 lg:self-start">
           <p className="label">{product.category.name}</p>
           <h1 className="mt-3 text-3xl leading-tight md:text-4xl">{product.name}</h1>

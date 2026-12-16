@@ -261,6 +261,7 @@ model Product {
   careInstructions String?
   seoTitle         String?
   seoDescription   String?
+  videoIds         String[] @default([]) // vídeos do YouTube (só o código de 11 caracteres), na ordem da galeria
   tags             String? // palavras-chave da busca da loja (separadas por vírgula); não aparecem para o cliente
   erpRef           String?
   createdAt        DateTime     @default(now())

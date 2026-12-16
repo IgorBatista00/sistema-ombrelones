@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
     // Fotos enviadas em produção ficam no Vercel Blob (store público); IMAGE_CDN_HOST para um CDN próprio, se houver.
     remotePatterns: [
       { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
+      // capas dos vídeos do YouTube (o vídeo só carrega quando o cliente clica)
+      { protocol: "https", hostname: "i.ytimg.com", pathname: "/vi/**" },
       ...(process.env.IMAGE_CDN_HOST ? [{ protocol: "https" as const, hostname: process.env.IMAGE_CDN_HOST }] : []),
     ],
   },
