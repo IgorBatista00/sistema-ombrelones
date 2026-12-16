@@ -14,7 +14,9 @@ export function TableLabels() {
     if (!root) return;
     const run = () => {
       root.querySelectorAll<HTMLTableElement>("table:not([data-keep-table])").forEach((t) => {
-        const heads = [...t.querySelectorAll("thead tr:last-child th")].map((th) => (th.textContent ?? "").trim());
+        // junta os pedaços do título com espaço ("Adm" + "1 usuário" → "Adm · 1 usuário")
+        const heads = [...t.querySelectorAll("thead tr:last-child th")].map((th) =>
+          [...th.childNodes].map((n) => (n.textContent ?? "").trim()).filter(Boolean).join(" · "));
         if (!heads.length) return;
         t.querySelectorAll<HTMLTableRowElement>("tbody tr, tfoot tr").forEach((tr) => {
           // linhas de total (Subtotal, Frete, Total…) viram uma linha simples "nome … valor"
@@ -26,7 +28,8 @@ export function TableLabels() {
             const label = summary || cell.colSpan > 1 ? "" : heads[i] ?? "";
             if (cell.dataset.label !== label) cell.dataset.label = label;
             // conteúdo composto (foto + textos, campos agrupados): rótulo em cima, conteúdo embaixo
-            const stack = !summary && [...cell.children].some((c) => /^(DIV|P|UL|OL|IMG|FIGURE|TABLE|LABEL)$/.test(c.tagName) && (c.tagName !== "DIV" || (c.textContent ?? "").trim().length > 24 || c.querySelector("img, input, select, textarea, ul") != null));
+            const kids = [...cell.children];
+            const stack = !summary && (kids.filter((c) => (c.textContent ?? "").trim() || c.querySelector("img, input, select")).length >= 2 || kids.some((c) => /^(DIV|P|UL|OL|IMG|FIGURE|TABLE|LABEL)$/.test(c.tagName) && (c.tagName !== "DIV" || (c.textContent ?? "").trim().length > 24 || c.querySelector("img, input, select, textarea, ul") != null)));
             if ((cell.dataset.stack === "1") !== stack) cell.dataset.stack = stack ? "1" : "";
             i += cell.colSpan || 1;
           }
