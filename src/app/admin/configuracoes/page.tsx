@@ -15,7 +15,7 @@ export default async function Settings() {
   const { admin } = await requireAdminPage("SETTINGS");
   const rows = await db.setting.findMany();
   const get = (k: string) => (rows.find((r) => r.key === k)?.value ?? {}) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-  const brand = get("brand"), company = get("company"), contact = get("contact"), commercial = get("commercial");
+  const brand = get("brand"), company = get("company"), contact = get("contact"), commercial = get("commercial"), promo = get("promo");
   const integrations = [
     ["Consulta de CNPJ", !!process.env.CNPJ_PROVIDER && !!process.env.CNPJ_API_URL],
     ["Frete automático", isAutomaticShippingConfigured()],
@@ -61,6 +61,21 @@ export default async function Settings() {
           <F k="phone" label="Telefone" v={contact.phone} />
           <F k="whatsapp" label="WhatsApp (somente dígitos, com DDI)" v={contact.whatsapp} />
           <F k="businessHours" label="Horário de atendimento" v={contact.businessHours} />
+          <F k="instagram" label="Instagram (@usuário ou link do perfil)" v={contact.instagram} />
+          <p className="text-xs text-muted">WhatsApp e Instagram aparecem como botões flutuantes em todas as páginas da loja e no menu “Atendimento” do topo.</p>
+        </ActionForm>
+
+        <ActionForm action={saveSettingAction} className="card space-y-4 p-6">
+          <input type="hidden" name="key" value="promo" />
+          <h2 className="label">Promoção em destaque (topo do site)</h2>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={promo.active !== "off"} /> Mostrar a faixa do topo e o destaque no menu</label>
+          <F k="barText" label="Texto da faixa do topo" v={promo.barText} />
+          <F k="barLink" label="Link da faixa (ex.: /produtos ou /categorias/ombrelones-centrais)" v={promo.barLink} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <F k="navLabel" label="Botão em destaque no menu (até 30 letras)" v={promo.navLabel} />
+            <F k="navLink" label="Link do botão" v={promo.navLink} />
+          </div>
+          <p className="text-xs text-muted">Em branco, o site mostra o desconto por quantidade, que já funciona: 3 ou mais unidades do mesmo item saem pelo preço de volume. Use para campanhas reais, como “Black Friday”, apontando para a categoria ou página da oferta.</p>
         </ActionForm>
 
         <ActionForm action={saveSettingAction} className="card space-y-4 p-6">

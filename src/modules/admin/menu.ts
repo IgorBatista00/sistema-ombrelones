@@ -6,7 +6,7 @@ export type MenuGroup = (typeof MENU_GROUPS)[number];
 
 export type MenuIcon =
   | "sun" | "dashboard" | "bag" | "file" | "funnel" | "users" | "store" | "package" | "tag" | "percent"
-  | "chart" | "chat" | "boxes" | "clipboard" | "factory" | "calculator" | "truck" | "pin" | "wallet" | "userCog" | "gear";
+  | "chart" | "chat" | "image" | "boxes" | "clipboard" | "factory" | "calculator" | "truck" | "pin" | "wallet" | "userCog" | "gear";
 
 /** Itens do menu do painel: setor, ícone e a(s) permissão(ões) que liberam cada um. */
 export const MENU: { href: string; label: string; group: MenuGroup; icon: MenuIcon; perm: AdminPermission | AdminPermission[] }[] = [
@@ -24,6 +24,7 @@ export const MENU: { href: string; label: string; group: MenuGroup; icon: MenuIc
   { href: "/admin/markup", label: "Markup", group: "Produtos e preços", icon: "percent", perm: "PRODUCTS" },
 
   { href: "/admin/marketing", label: "Marketing", group: "Marketing", icon: "chart", perm: "DASHBOARD" },
+  { href: "/admin/banners", label: "Banners da loja", group: "Marketing", icon: "image", perm: "PRODUCTS" },
   { href: "/admin/whatsapp", label: "Catálogo WhatsApp", group: "Marketing", icon: "chat", perm: "PRODUCTS" },
 
   { href: "/admin/estoque", label: "Estoque", group: "Compras e estoque", icon: "boxes", perm: "STOCK" },

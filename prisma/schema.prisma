@@ -1581,3 +1581,18 @@ model ProductCompatible {
   @@id([productId, compatibleId])
   @@index([compatibleId])
 }
+
+/// Banners do carrossel da página inicial (cadastrados em Marketing › Banners da loja).
+model HomeBanner {
+  id             String   @id @default(cuid())
+  imageUrl       String // imagem para computador (recomendado 1920×640)
+  mobileImageUrl String? // imagem para celular (recomendado 900×1100); sem ela, usa a do computador
+  alt            String // descrição da imagem (acessibilidade e Google)
+  href           String? // para onde o banner leva ao clicar
+  position       Int      @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([isActive, position])
+}

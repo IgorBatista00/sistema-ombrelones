@@ -179,7 +179,7 @@ export async function saveVariantAction(_: ActionState, fd: FormData): Promise<A
 
 // ---------------------------------------------------------------- Configurações
 
-const SETTING_KEYS = ["brand", "company", "contact", "commercial", "shipping"] as const;
+const SETTING_KEYS = ["brand", "company", "contact", "commercial", "shipping", "promo"] as const;
 
 export async function saveSettingAction(_: ActionState, fd: FormData): Promise<ActionState> {
   try {
@@ -200,6 +200,11 @@ export async function saveSettingAction(_: ActionState, fd: FormData): Promise<A
           boletoDueDays: Number(fd.get("boletoDueDays")),
         };
         if (Object.values(value as Record<string, unknown>).some((x) => typeof x === "number" && !(x > 0))) throw new AppError("VALIDATION", "Valores numéricos devem ser positivos.");
+      } else if (key === "promo") {
+        // destaque comercial do site: barra do topo + item em destaque no menu (liga/desliga)
+        const txt = (k: string, max: number) => String(fd.get(k) ?? "").trim().slice(0, max);
+        const link = (k: string) => { const v = txt(k, 300); if (v && !v.startsWith("/") && !/^https:\/\//.test(v)) throw new AppError("VALIDATION", "Os links devem começar com / (página do site) ou https://."); return v; };
+        value = { active: fd.get("active") === "on" ? "on" : "off", barText: txt("barText", 140), barLink: link("barLink"), navLabel: txt("navLabel", 30), navLink: link("navLink") };
       } else {
         value = Object.fromEntries([...fd.entries()].filter(([k]) => !["key"].includes(k) && !k.startsWith("$")).map(([k, v]) => [k, String(v).trim()]).filter(([, v]) => v !== ""));
       }

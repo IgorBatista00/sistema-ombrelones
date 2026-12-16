@@ -35,7 +35,8 @@ export function Footer({ s, categories = [] }: { s: SiteSettings; categories?: {
           <ul className="space-y-2 text-sm">
             <li>{s.email ? <a className="underline decoration-canvas/30 underline-offset-4 hover:text-brand" href={`mailto:${s.email}`}>{s.email}</a> : <>E-mail {pending}</>}</li>
             <li>{s.phone ?? <>Telefone {pending}</>}</li>
-            <li>{s.whatsapp ? <a className="underline decoration-canvas/30 underline-offset-4 hover:text-brand" href={`https://wa.me/${s.whatsapp}`} target="_blank" rel="noopener">WhatsApp</a> : <>WhatsApp {pending}</>}</li>
+            <li>{s.whatsapp ? <a className="underline decoration-canvas/30 underline-offset-4 hover:text-brand" href={`https://wa.me/${s.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener">WhatsApp</a> : <>WhatsApp {pending}</>}</li>
+            {s.instagram && <li><a className="underline decoration-canvas/30 underline-offset-4 hover:text-brand" href={s.instagram} target="_blank" rel="noopener">Instagram</a></li>}
             {s.businessHours && <li className="text-canvas/70">{s.businessHours}</li>}
           </ul>
         </div>

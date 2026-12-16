@@ -10,6 +10,10 @@ import { ArrowIcon } from "@/components/ui/icons";
 import { BrandSymbol } from "@/components/brand/logo";
 import type { Metadata } from "next";
 import { isPlaceholder, ldJson, siteUrl } from "@/lib/seo";
+import { activeBanners } from "@/modules/marketing/banners";
+import { getVolumePrices } from "@/modules/pricing";
+import { HeroCarousel, type Slide } from "@/components/shop/hero-carousel";
+import { ChatIcon, LockIcon, BagIcon } from "@/components/ui/icons";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
@@ -33,14 +37,33 @@ const BENEFITS = [
 
 export default async function HomePage() {
   const viewer = await getViewer();
-  const [categories, featured, settings] = await Promise.all([listCategories(), listFeatured(viewer.canSeePrices), getSiteSettings()]);
+  const [categories, featured, settings, banners] = await Promise.all([listCategories(), listFeatured(viewer.canSeePrices), getSiteSettings(), activeBanners()]);
   const locked = !viewer.canSeePrices;
+
+  // Carrossel: banners do painel; sem banners, os produtos em destaque que têm foto (dados reais)
+  const withPhoto = featured.filter((p) => p.image).slice(0, 5);
+  const volume = withPhoto.length ? await getVolumePrices(withPhoto.map((p) => p.variantId)) : new Map<string, number>();
+  const catSlug = new Map(categories.map((c) => [c.name, c.slug]));
+  const slides: Slide[] = banners.length
+    ? banners.map((b) => ({ kind: "banner", id: b.id, imageUrl: b.imageUrl, mobileImageUrl: b.mobileImageUrl, alt: b.alt, href: b.href }))
+    : withPhoto.map((p) => ({
+        kind: "product", id: p.id, slug: p.slug, name: p.name, category: p.category.name, categorySlug: catSlug.get(p.category.name) ?? "",
+        imageUrl: p.image!.url, imageAlt: p.image!.alt, priceCents: p.priceCents,
+        volumeNote: p.priceCents != null && (volume.get(p.variantId) ?? p.priceCents) < p.priceCents,
+      }));
+  const perks = [
+    { icon: <BagIcon width={26} height={26} />, title: "Desconto por quantidade", text: "A partir de 3 unidades do mesmo item, automático no carrinho" },
+    { icon: <ChatIcon width={26} height={26} />, title: "Atendimento especializado", text: settings.businessHours ? `WhatsApp e telefone · ${settings.businessHours}` : "Ajudamos a escolher o modelo e o tamanho" },
+    { icon: <LockIcon width={26} height={26} />, title: "Compre pelo site", text: "Cadastro com CNPJ e pedido online, sem pedido mínimo" },
+    { icon: <ArrowIcon width={26} height={26} />, title: "Somos importadores", text: "Ombrelones, guarda-sóis, bases e acessórios" },
+  ];
 
   const org = orgLd(settings);
   return (
     <>
       {org && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(org) }} />}
-      {/* Banner principal */}
+      {slides.length > 0 ? <><h1 className="sr-only">{settings.brandName}: ombrelones, guarda-sóis, bases e acessórios</h1><HeroCarousel slides={slides} /></> : (
+      <>
       {/* Banner principal — identidade Ombrelar: azul-marinho, símbolo de raios de sol em laranja */}
       <section className="relative overflow-hidden bg-ink text-canvas">
         <BrandSymbol className="pointer-events-none absolute -bottom-10 right-[-4%] hidden h-auto w-[56%] max-w-[860px] md:block" />
@@ -60,6 +83,21 @@ export default async function HomePage() {
           <BrandSymbol className="mx-auto mt-14 h-auto w-[88%] max-w-[420px] translate-y-2 md:hidden" />
         </div>
         <div className="h-1.5 bg-brand" aria-hidden />
+      </section>
+
+      </>
+      )}
+
+      {/* Vantagens (só o que é real) */}
+      <section className="border-b border-line/70 bg-surface" aria-label="Vantagens" data-home-perks>
+        <div className="container grid grid-cols-2 gap-x-4 gap-y-5 py-6 lg:grid-cols-4">
+          {perks.map((p) => (
+            <div key={p.title} className="flex items-start gap-3">
+              <span className="mt-0.5 shrink-0 text-brand">{p.icon}</span>
+              <span><span className="block text-sm font-semibold">{p.title}</span><span className="block text-xs text-muted sm:text-[13px]">{p.text}</span></span>
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* Categorias */}

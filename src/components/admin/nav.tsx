@@ -17,6 +17,7 @@ const PATHS: Record<MenuIcon, string> = {
   percent: "M19 5 5 19M7 9a2 2 0 1 0 0-4a2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4a2 2 0 0 0 0 4z",
   chart: "M4 20h16M7 16v-5M12 16V7M17 16v-8",
   chat: "M4 19l1.4-4A8 8 0 1 1 9 18.6L4 19zM9 11h.01M12 11h.01M15 11h.01",
+  image: "M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9a1.5 1.5 0 1 0 0-.01",
   boxes: "M3 13h8v8H3zM13 13h8v8h-8zM8 3h8v8H8z",
   clipboard: "M9 4h6v3H9zM7 5H5v16h14V5h-2M9 12h6M9 16h4",
   factory: "M3 21V11l5 3V11l5 3V8l5 3V4h3v17H3zM7 17h2M12 17h2M17 17h1",
