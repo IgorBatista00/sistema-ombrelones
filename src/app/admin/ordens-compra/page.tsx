@@ -25,7 +25,8 @@ function Prazo({ r }: { r: PoRow }) {
 export default async function PurchaseOrders({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireAdminPage("STOCK");
   const f = poFilterSchema.parse(await searchParams);
-  const { rows, summary: s, suppliers, performance, situacao: sit } = await purchaseOrdersView(f);
+  const { rows, board, summary: s, suppliers, performance, situacao: sit } = await purchaseOrdersView(f);
+  const vista = f.vista ?? "lista";
   const aba = f.aba ?? "ordens";
   const qs = (patch: Record<string, string | undefined>) => { const p = new URLSearchParams(); for (const [k, v] of Object.entries({ ...f, ...patch })) if (v) p.set(k, v); return `/admin/ordens-compra?${p}`; };
   const chips: [string, string, number | null][] = [
@@ -72,16 +73,27 @@ export default async function PurchaseOrders({ searchParams }: { searchParams: P
         </>
       ) : (
         <>
-          <nav className="mb-4 flex flex-wrap gap-2" aria-label="Situação">
-            {chips.map(([k, l, n]) => <Link key={k} href={qs({ situacao: k })} aria-current={sit === k ? "page" : undefined} className={`rounded-full border px-3 py-1.5 text-sm ${sit === k ? "border-ink bg-ink text-canvas" : "border-line hover:border-ink"} ${k === "atrasadas" && n && sit !== k ? "text-danger" : ""}`}>{l}{n != null ? ` · ${n}` : ""}</Link>)}
-          </nav>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            {vista === "lista" ? (
+              <nav className="flex flex-wrap gap-2" aria-label="Situação">
+                {chips.map(([k, l, n]) => <Link key={k} href={qs({ situacao: k })} aria-current={sit === k ? "page" : undefined} className={`rounded-full border px-3 py-1.5 text-sm ${sit === k ? "border-ink bg-ink text-canvas" : "border-line hover:border-ink"} ${k === "atrasadas" && n && sit !== k ? "text-danger" : ""}`}>{l}{n != null ? ` · ${n}` : ""}</Link>)}
+              </nav>
+            ) : <p className="text-sm text-muted">Cada OC aparece na coluna da sua situação. Ela muda de coluna sozinha conforme a data prometida e as entregas registradas.</p>}
+            <div className="inline-flex rounded-full border border-line p-0.5 text-sm" role="group" aria-label="Forma de exibição" data-po-view>
+              {([["lista", "Lista"], ["kanban", "Kanban"]] as const).map(([k, l]) => (
+                <Link key={k} href={qs({ vista: k === "lista" ? undefined : k })} aria-current={vista === k ? "page" : undefined} className={`rounded-full px-4 py-1.5 ${vista === k ? "bg-ink text-canvas" : "text-muted hover:text-ink"}`}>{l}</Link>
+              ))}
+            </div>
+          </div>
           <form className="card mb-5 flex flex-wrap items-end gap-3 p-4" role="search">
             <input type="hidden" name="situacao" value={sit} />
-            <label className="block min-w-[220px] max-w-md flex-1 text-xs text-muted">Buscar<Input name="q" defaultValue={f.q} placeholder="Nº da OC, item, responsável ou nº no fornecedor" className="mt-1 h-10" /></label>
+            {vista === "kanban" && <input type="hidden" name="vista" value="kanban" />}
+            <label className="block min-w-[220px] max-w-md flex-1 text-xs text-muted">Buscar<Input name="q" defaultValue={f.q} placeholder="Código da OC (ex.: 12 ou OC-0012), fornecedor ou item" className="mt-1 h-10" /></label>
             <label className="block text-xs text-muted">Fornecedor<Select name="fornecedor" defaultValue={f.fornecedor ?? ""} className="mt-1 h-10"><option value="">Todos</option>{suppliers.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select></label>
-            <fieldset className="text-xs text-muted"><legend>Data do pedido</legend><div className="mt-1 flex items-center gap-1.5"><Input type="date" name="de" defaultValue={f.de} className="h-10 w-[150px]" aria-label="De" /><span>até</span><Input type="date" name="ate" defaultValue={f.ate} className="h-10 w-[150px]" aria-label="Até" /></div></fieldset>
+            <fieldset className="text-xs text-muted"><legend>Data da compra</legend><div className="mt-1 flex items-center gap-1.5"><Input type="date" name="de" defaultValue={f.de} className="h-10 w-[150px]" aria-label="Compra de" /><span>até</span><Input type="date" name="ate" defaultValue={f.ate} className="h-10 w-[150px]" aria-label="Compra até" /></div></fieldset>
             <div className="flex gap-2"><Button type="submit" className="h-10">Filtrar</Button>{(f.q || f.de || f.ate || f.fornecedor) && <Link href={qs({ q: undefined, de: undefined, ate: undefined, fornecedor: undefined })} className="inline-flex h-10 items-center rounded px-3 text-sm hover:bg-ink/5">Limpar</Link>}</div>
           </form>
+          {vista === "kanban" ? <Board board={board} /> : <>
           {rows.length === 0 && <p className="card p-8 text-center text-sm text-muted">{s.open + s.done === 0 && sit === "abertas" ? "Nenhuma ordem de compra ainda. Clique em “Nova ordem de compra” para registrar o primeiro pedido a um fornecedor." : "Nenhuma ordem de compra nesta situação."}</p>}
           <ul className="space-y-3">
             {rows.map((r) => (
@@ -103,8 +115,47 @@ export default async function PurchaseOrders({ searchParams }: { searchParams: P
               </li>
             ))}
           </ul>
+          </>}
         </>
       )}
     </>
+  );
+}
+
+/** Kanban: uma coluna por situação; os cartões abrem a OC. */
+function Board({ board }: { board: Awaited<ReturnType<typeof purchaseOrdersView>>["board"] }) {
+  const tone: Record<string, string> = { atrasadas: "border-t-[#a24a3a]", sem_data: "border-t-[#b7791f]", semana: "border-t-[#2f5d8a]", parciais: "border-t-[#b7791f]", concluidas: "border-t-[#4a6b4f]", aguardando: "border-t-ink/40", canceladas: "border-t-line" };
+  return (
+    <div className="-mx-5 overflow-x-auto px-5 pb-4 md:-mx-10 md:px-10" data-po-board>
+      <div className="flex min-w-max gap-3">
+        {board.map((c) => (
+          <section key={c.key} className={`flex w-72 shrink-0 flex-col rounded-lg border border-line border-t-4 bg-surface/60 ${tone[c.key]}`} data-po-column={c.key}>
+            <header className="px-3 pb-2 pt-3">
+              <div className="flex items-baseline justify-between gap-2"><h3 className="text-sm font-medium">{c.label}</h3><span className="text-xs text-muted">{c.count}</span></div>
+              {c.hint && <p className="text-[11px] text-muted">{c.hint}</p>}
+            </header>
+            <div className="flex flex-1 flex-col gap-2 px-2 pb-2">
+              {c.rows.length === 0 && <p className="px-2 py-4 text-center text-xs text-muted">Nenhuma</p>}
+              {c.rows.map((r) => (
+                <Link key={r.id} href={`/admin/ordens-compra/${r.id}`} className="block rounded border border-line bg-white p-3 text-xs shadow-sm transition hover:border-ink" data-po-card={r.code}>
+                  <div className="flex items-baseline justify-between gap-2"><span className="text-sm font-semibold">{r.code}</span>{r.totalCents != null && <span className="font-medium">{formatBRL(r.totalCents)}</span>}</div>
+                  <p className="mt-0.5 truncate text-sm">{r.supplierName}</p>
+                  <p className="mt-1 text-muted">Compra em {d(r.orderedAt)}{r.items.length ? ` · ${r.items.length} ${r.items.length === 1 ? "item" : "itens"}` : ""}</p>
+                  <p className="mt-1">
+                    {r.state === "CANCELADA" ? <span className="text-muted">Cancelada</span>
+                      : !r.open ? <span className={r.onTime === false ? "text-danger" : "text-success"}>{r.onTime == null ? r.stateLabel : r.onTime ? "Entregue no prazo" : `Entregue com ${days(r.lateDays)} de atraso`}</span>
+                      : !r.due ? <span className="text-warning">Sem data prometida</span>
+                      : r.late ? <strong className="font-medium text-danger">Atrasada há {days(r.lateDays)}</strong>
+                      : <span className={r.daysLeft === 0 ? "font-medium text-warning" : "text-muted"}>{r.daysLeft === 0 ? "Chega hoje" : `Entrega ${d(r.due)} · faltam ${days(r.daysLeft ?? 0)}`}</span>}
+                  </p>
+                  {r.open && r.receivedPct > 0 && <div className="mt-2 h-1 overflow-hidden rounded bg-ink/10"><div className="h-full bg-[#4a6b4f]" style={{ width: `${r.receivedPct}%` }} /></div>}
+                </Link>
+              ))}
+              {c.count > c.rows.length && <Link href={`/admin/ordens-compra?situacao=${c.key}`} className="px-2 py-1 text-center text-xs link">Ver todas ({c.count}) na lista</Link>}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
   );
 }

@@ -248,6 +248,7 @@ export const poFilterSchema = z.object({
   de: z.string().optional().refine((v) => !v || isIsoDay(v)).catch(undefined),
   ate: z.string().optional().refine((v) => !v || isIsoDay(v)).catch(undefined),
   aba: z.enum(["ordens", "fornecedores"]).optional().catch(undefined),
+  vista: z.enum(["lista", "kanban"]).optional().catch(undefined),
 });
 export type PoFilter = z.infer<typeof poFilterSchema>;
 
@@ -268,7 +269,7 @@ function derive(po: ListRow, now = new Date()) {
   const totalCents = tot.totalCents;
   return {
     id: po.id, code: poCode(po.number), number: po.number, status: po.status, state, stateLabel: PO_STATE[state].label, stateTone: PO_STATE[state].tone,
-    supplierId: po.supplierId, supplierName: po.supplier.tradeName || po.supplier.legalName,
+    supplierId: po.supplierId, supplierName: po.supplier.tradeName || po.supplier.legalName, supplierLegalName: po.supplier.legalName,
     orderedAt: po.orderedAt, promisedAt: po.promisedAt, originalPromisedAt: po.originalPromisedAt, due: due.date, dueEstimated: due.estimated,
     rescheduled: !!(po.promisedAt && po.originalPromisedAt && spDay(po.promisedAt) !== spDay(po.originalPromisedAt)),
     buyer: po.buyer, supplierRef: po.supplierRef, lastReceiptAt, closedAt: po.closedAt, canceledAt: po.canceledAt,
@@ -279,6 +280,17 @@ function derive(po: ListRow, now = new Date()) {
   };
 }
 export type PoRow = ReturnType<typeof derive>;
+
+export type BoardColumn = "sem_data" | "aguardando" | "semana" | "atrasadas" | "parciais" | "concluidas" | "canceladas";
+export const BOARD_COLUMNS: { key: BoardColumn; label: string; hint: string }[] = [
+  { key: "sem_data", label: "Sem data prometida", hint: "Combine a data com o fornecedor" },
+  { key: "aguardando", label: "Aguardando entrega", hint: "No prazo, chegam depois de 7 dias" },
+  { key: "semana", label: "Chegam em 7 dias", hint: "Prepare o recebimento" },
+  { key: "atrasadas", label: "Atrasadas", hint: "Passou da data prometida" },
+  { key: "parciais", label: "Entrega parcial", hint: "Chegou parte dos itens" },
+  { key: "concluidas", label: "Concluídas", hint: "Entregues ou encerradas" },
+  { key: "canceladas", label: "Canceladas", hint: "" },
+];
 
 export async function purchaseOrdersView(f: PoFilter, now = new Date()) {
   const all = await db.purchaseOrder.findMany({ include: listInclude, orderBy: { number: "desc" }, take: 2000 });
@@ -300,7 +312,19 @@ export async function purchaseOrdersView(f: PoFilter, now = new Date()) {
   const sit = f.situacao ?? "abertas";
   const q = (f.q ?? "").trim().toLowerCase();
   const n = Number(q.replace(/\D/g, ""));
-  const list = rows.filter((r) => {
+  // busca (código, fornecedor, item, responsável, nº no fornecedor), fornecedor e data valem para lista e kanban
+  const matches = (r: PoRow) => {
+    if (f.fornecedor && r.supplierId !== f.fornecedor) return false;
+    if (f.de && spDay(r.orderedAt) < f.de) return false;
+    if (f.ate && spDay(r.orderedAt) > f.ate) return false;
+    if (q) {
+      const hay = [r.code, r.supplierName, r.supplierLegalName, r.buyer, r.supplierRef, ...r.items.map((i) => i.description)].filter(Boolean).join(" ").toLowerCase();
+      if (!hay.includes(q) && !(/^(oc)?[-\s]?\d+$/i.test(q) && r.number === n)) return false;
+    }
+    return true;
+  };
+  const filtered = rows.filter(matches);
+  const list = filtered.filter((r) => {
     if (sit === "abertas" && !r.open) return false;
     if (sit === "atrasadas" && !(r.open && r.late)) return false;
     if (sit === "semana" && !in7(r)) return false;
@@ -308,14 +332,23 @@ export async function purchaseOrdersView(f: PoFilter, now = new Date()) {
     if (sit === "parciais" && !(r.open && r.state === "PARCIAL")) return false;
     if (sit === "concluidas" && !(r.state === "ENTREGUE" || r.state === "ENCERRADA_SALDO")) return false;
     if (sit === "canceladas" && r.state !== "CANCELADA") return false;
-    if (f.fornecedor && r.supplierId !== f.fornecedor) return false;
-    if (f.de && spDay(r.orderedAt) < f.de) return false;
-    if (f.ate && spDay(r.orderedAt) > f.ate) return false;
-    if (q) {
-      const hay = [r.code, r.supplierName, r.buyer, r.supplierRef, ...r.items.map((i) => i.description)].filter(Boolean).join(" ").toLowerCase();
-      if (!hay.includes(q) && !(/^(oc)?[-\s]?\d+$/i.test(q) && r.number === n)) return false;
-    }
     return true;
+  });
+  // kanban: cada OC em uma coluna só (atrasada > parcial > sem data > chega em 7 dias > aguardando)
+  const column = (r: PoRow): BoardColumn => {
+    if (r.state === "CANCELADA") return "canceladas";
+    if (!r.open) return "concluidas";
+    if (r.late) return "atrasadas";
+    if (r.state === "PARCIAL") return "parciais";
+    if (!r.due) return "sem_data";
+    if (in7(r)) return "semana";
+    return "aguardando";
+  };
+  const byDue = (a: PoRow, b: PoRow) => Number(b.late) - Number(a.late) || b.lateDays - a.lateDays || (a.due?.getTime() ?? Infinity) - (b.due?.getTime() ?? Infinity) || a.number - b.number;
+  const board = BOARD_COLUMNS.map((c) => {
+    const all = filtered.filter((r) => column(r) === c.key);
+    const sorted = c.key === "concluidas" || c.key === "canceladas" ? all.sort((a, b) => b.number - a.number) : all.sort(byDue);
+    return { ...c, count: all.length, rows: sorted.slice(0, c.key === "concluidas" || c.key === "canceladas" ? 15 : 200) };
   });
   // abertas: atrasadas primeiro (mais atrasada no topo), depois pela data-alvo; demais: mais recentes primeiro
   if (["abertas", "atrasadas", "semana", "sem_data", "parciais"].includes(sit)) {
@@ -323,7 +356,7 @@ export async function purchaseOrdersView(f: PoFilter, now = new Date()) {
   }
   const suppliers = [...new Map(rows.map((r) => [r.supplierId, r.supplierName])).entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
   const performance = supplierPerformance(rows.filter((r) => !f.de || spDay(r.orderedAt) >= f.de).filter((r) => !f.ate || spDay(r.orderedAt) <= f.ate).map((r) => ({ supplierId: r.supplierId, supplierName: r.supplierName, orderedAt: r.orderedAt, due: r.due, lastReceiptAt: r.lastReceiptAt, state: r.state, open: r.open, late: r.late })));
-  return { rows: list, summary, suppliers, performance, situacao: sit };
+  return { rows: list, board, summary, suppliers, performance, situacao: sit };
 }
 
 /** Para o "Meu dia": OCs atrasadas, as que devem chegar no dia e as entregas recebidas no dia. */
