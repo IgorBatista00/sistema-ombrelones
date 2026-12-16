@@ -119,6 +119,23 @@ async function SiteView({ period }: { period: MkPeriod }) {
         <BarList title="Produtos mais vistos" total={m.products.reduce((a, p) => a + p.views, 0)} empty="Nenhum produto visto neste período."
           rows={m.products.map((p) => ({ label: p.name, value: p.views, sub: p.code ?? undefined, href: p.slug ? `/produtos/${p.slug}` : undefined }))} />
       </div>
+
+      <h2 className="mb-1 mt-10 text-lg" id="localizacao">De onde são</h2>
+      <p className="mb-4 text-sm text-muted">
+        Visitantes: localização aproximada pela conexão de internet (pode mostrar a cidade do provedor, não a exata), sem gravar IP
+        {m.geoSince ? <> — registrada desde {new Date(m.geoSince).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</> : <> — começa a contar a partir das próximas visitas</>}.
+        Clientes: endereço do CNPJ de todas as empresas cadastradas.
+      </p>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <BarList title="Visitantes por estado" total={m.visitorStates.reduce((a, x) => a + x.visitors, 0)} empty="Ainda sem localização registrada neste período."
+          rows={m.visitorStates.map((x) => ({ label: x.name, value: x.visitors }))} />
+        <BarList title="Visitantes por cidade" total={m.visitorStates.reduce((a, x) => a + x.visitors, 0)} empty="Ainda sem localização registrada neste período."
+          rows={m.visitorCities.map((x) => ({ label: x.name, value: x.visitors }))} />
+        <BarList title="Clientes cadastrados por estado" total={m.customerStates.reduce((a, x) => a + x.total, 0)} empty="Nenhum cliente cadastrado ainda."
+          rows={m.customerStates.map((x) => ({ label: x.name, value: x.total, sub: x.novos ? `${fmt(x.novos)} novo${x.novos === 1 ? "" : "s"} no período` : undefined }))} />
+        <BarList title="Clientes cadastrados por cidade" total={m.customerStates.reduce((a, x) => a + x.total, 0)} empty="Nenhum cliente cadastrado ainda."
+          rows={m.customerCities.map((x) => ({ label: x.name, value: x.total }))} />
+      </div>
       <p className="mt-4 text-xs text-muted">
         Dica: para saber quantas visitas vieram de uma campanha, use links com <code>?utm_source=nome</code> (ex.: <code>…/produtos?utm_source=instagram</code>). Elas aparecem com esse nome em “De onde vêm os visitantes”.
       </p>

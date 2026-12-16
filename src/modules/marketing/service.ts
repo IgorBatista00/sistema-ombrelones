@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { delta, mkRange, type MkPeriod } from "./rules";
+import { delta, mkRange, placeLabel, UF_NAME, type MkPeriod } from "./rules";
 
 type Row = Record<string, unknown>;
 const n = (v: unknown) => Number(v ?? 0);
@@ -29,6 +29,7 @@ export async function marketingDashboard(period: MkPeriod, now = new Date()) {
     db.$queryRaw<Row[]>`SELECT device, count(DISTINCT visitor) AS visitors FROM "PageView" WHERE "createdAt" >= ${from} AND "createdAt" < ${to} GROUP BY 1 ORDER BY 2 DESC`,
     db.pageView.findFirst({ orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
   ]);
+  const geo = await geoBlocks(from, to);
 
   const prodIds = prods.map((p) => String(p.id));
   const slugs = pages.map((p) => /^\/(categorias|produtos)\/([^/]+)$/.exec(String(p.path))).filter(Boolean).map((m) => m![2]);
@@ -65,5 +66,39 @@ export async function marketingDashboard(period: MkPeriod, now = new Date()) {
     pages: pages.map((p) => ({ path: String(p.path), label: label(String(p.path)), views: n(p.views), visitors: n(p.visitors) })),
     products: prods.map((p) => { const x = products.find((y) => y.id === String(p.id)); return { id: String(p.id), name: x?.name ?? "(produto removido)", code: x?.code ?? null, slug: x?.slug ?? null, views: n(p.views), visitors: n(p.visitors) }; }),
     devices: devices.map((d) => ({ name: String(d.device), visitors: n(d.visitors) })),
+    ...geo,
+  };
+}
+
+/**
+ * De onde são: visitantes (localização aproximada pela internet, só a partir de quando passou a ser registrada)
+ * e clientes cadastrados (endereço do CNPJ).
+ */
+async function geoBlocks(from: Date, to: Date) {
+  const [vStates, vCities, geoFirst, cStates, cCities] = await Promise.all([
+    db.$queryRaw<Row[]>`SELECT country, region, count(DISTINCT visitor) AS visitors FROM "PageView"
+      WHERE "createdAt" >= ${from} AND "createdAt" < ${to} AND country IS NOT NULL GROUP BY 1, 2 ORDER BY 3 DESC`,
+    db.$queryRaw<Row[]>`SELECT city, region, count(DISTINCT visitor) AS visitors FROM "PageView"
+      WHERE "createdAt" >= ${from} AND "createdAt" < ${to} AND country = 'BR' AND city IS NOT NULL GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 10`,
+    db.pageView.findFirst({ where: { country: { not: null } }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
+    // um endereço por empresa: o cadastral (do CNPJ) ou, sem ele, o principal
+    db.$queryRaw<Row[]>`SELECT state, count(*) AS total, count(*) FILTER (WHERE created >= ${from} AND created < ${to}) AS novos FROM (
+        SELECT DISTINCT ON (c.id) upper(a.state) AS state, c."createdAt" AS created FROM "Company" c JOIN "Address" a ON a."companyId" = c.id
+        WHERE c.status <> 'BLOCKED' ORDER BY c.id, (a.label = 'Endereço cadastral') DESC NULLS LAST, a."isDefault" DESC, a."createdAt" ASC
+      ) x GROUP BY 1 ORDER BY 2 DESC`,
+    db.$queryRaw<Row[]>`SELECT city, state, count(*) AS total FROM (
+        SELECT DISTINCT ON (c.id) a.city, upper(a.state) AS state FROM "Company" c JOIN "Address" a ON a."companyId" = c.id
+        WHERE c.status <> 'BLOCKED' ORDER BY c.id, (a.label = 'Endereço cadastral') DESC NULLS LAST, a."isDefault" DESC, a."createdAt" ASC
+      ) x GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 10`,
+  ]);
+  // agrupa por rótulo (ex.: vários países estrangeiros com o mesmo nome não se repetem)
+  const byPlace = new Map<string, number>();
+  for (const r of vStates) { const k = placeLabel(r.country as string | null, r.region as string | null); byPlace.set(k, (byPlace.get(k) ?? 0) + n(r.visitors)); }
+  return {
+    geoSince: geoFirst?.createdAt ?? null,
+    visitorStates: [...byPlace].map(([name, visitors]) => ({ name, visitors })).sort((a, b) => b.visitors - a.visitors),
+    visitorCities: vCities.map((r) => ({ name: `${String(r.city)}${r.region ? ` – ${String(r.region)}` : ""}`, visitors: n(r.visitors) })),
+    customerStates: cStates.map((r) => ({ uf: String(r.state ?? ""), name: UF_NAME[String(r.state)] ?? (String(r.state || "") || "Não informado"), total: n(r.total), novos: n(r.novos) })),
+    customerCities: cCities.map((r) => ({ name: `${String(r.city)} – ${String(r.state)}`, total: n(r.total) })),
   };
 }

@@ -79,3 +79,33 @@ export function mkRange(p: MkPeriod, now = new Date()) {
 
 /** Variação % entre o período e o anterior (null quando não dá para comparar). */
 export const delta = (cur: number, prev: number) => (prev > 0 ? Math.round(((cur - prev) / prev) * 1000) / 10 : null);
+
+export const UF_NAME: Record<string, string> = {
+  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo",
+  GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná",
+  PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima",
+  SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
+};
+
+const clip = (v: string | null | undefined, max: number) => {
+  if (!v) return null;
+  let t = v;
+  try { t = decodeURIComponent(v); } catch { /* fica como veio */ }
+  t = t.trim();
+  return t ? t.slice(0, max) : null;
+};
+
+/** Localização aproximada da visita a partir dos cabeçalhos da hospedagem (Vercel). Nunca usa nem guarda o IP. */
+export function geoOf(h: { get(name: string): string | null }) {
+  const country = clip(h.get("x-vercel-ip-country"), 2)?.toUpperCase() ?? null;
+  const region = clip(h.get("x-vercel-ip-country-region"), 3)?.toUpperCase() ?? null;
+  const city = clip(h.get("x-vercel-ip-city"), 80);
+  return { country, region, city };
+}
+
+/** Nome para exibir: estado por extenso no Brasil; fora do Brasil, o país. */
+export function placeLabel(country: string | null, region: string | null): string {
+  if (!country) return "Não identificado";
+  if (country !== "BR") return country === "US" ? "Exterior (EUA)" : `Exterior (${country})`;
+  return (region && UF_NAME[region]) || "Brasil (estado não identificado)";
+}

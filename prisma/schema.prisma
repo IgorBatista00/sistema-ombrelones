@@ -1556,6 +1556,10 @@ model PageView {
   source    String // google | instagram | facebook | whatsapp | direto | outros sites | interno | utm_source
   refHost   String?
   device    String // celular | computador | tablet
+  // localização aproximada pelo endereço de internet (informada pela hospedagem); o IP não é gravado
+  country   String? // código do país (BR, US…)
+  region    String? // UF (SP, MG…) ou região do país
+  city      String?
 
   @@index([createdAt])
   @@index([productId, createdAt])

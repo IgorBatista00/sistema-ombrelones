@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { getViewer } from "@/modules/auth/session";
-import { cleanPath, deviceOf, isBot, productSlugOf, sourceOf, spDay } from "@/modules/marketing/rules";
+import { cleanPath, deviceOf, geoOf, isBot, productSlugOf, sourceOf, spDay } from "@/modules/marketing/rules";
 
 export const runtime = "nodejs";
 const none = () => new Response(null, { status: 204 });
 
-/** POST /api/t — registra uma página vista na loja (contador próprio, sem cookies, sem IP gravado). */
+/** POST /api/t — registra uma página vista na loja (contador próprio, sem cookies, sem IP gravado; só estado/cidade aproximados). */
 export async function POST(req: Request) {
   try {
     const ua = req.headers.get("user-agent") ?? "";
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     const { source, refHost } = entry ? sourceOf(typeof body?.r === "string" ? body.r : null, typeof body?.u === "string" ? body.u : null, host) : { source: "interno", refHost: null };
     const slug = productSlugOf(path);
     const productId = slug ? (await db.product.findFirst({ where: { slug }, select: { id: true } }))?.id ?? null : null;
-    await db.pageView.create({ data: { path, productId, visitor, entry: entry && source !== "interno", source, refHost, device: deviceOf(ua) } });
+    await db.pageView.create({ data: { path, productId, visitor, entry: entry && source !== "interno", source, refHost, device: deviceOf(ua), ...geoOf(req.headers) } });
   } catch {
     // contador nunca pode atrapalhar a navegação
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanPath, deviceOf, isBot, mkRange, productSlugOf, sourceOf, spDay } from "@/modules/marketing/rules";
+import { cleanPath, deviceOf, geoOf, isBot, mkRange, placeLabel, productSlugOf, sourceOf, spDay } from "@/modules/marketing/rules";
 
 const H = "sistema-ombrelones.vercel.app";
 describe("contador de acessos", () => {
@@ -48,5 +48,19 @@ describe("contador de acessos", () => {
     const m = mkRange("mes", new Date("2026-12-14T15:00:00Z"));
     expect(m.from.toISOString()).toBe("2026-12-01T03:00:00.000Z");
     expect(m.prevTo.toISOString()).toBe("2026-11-15T03:00:00.000Z"); // mesmos 14 dias do mês anterior
+  });
+});
+
+describe("localização das visitas", () => {
+  const h = (m: Record<string, string>) => ({ get: (k: string) => m[k] ?? null });
+  it("lê estado e cidade dos cabeçalhos da hospedagem, decodificando acentos", () => {
+    expect(geoOf(h({ "x-vercel-ip-country": "BR", "x-vercel-ip-country-region": "MG", "x-vercel-ip-city": "Divin%C3%B3polis" }))).toEqual({ country: "BR", region: "MG", city: "Divinópolis" });
+    expect(geoOf(h({}))).toEqual({ country: null, region: null, city: null });
+  });
+  it("mostra o estado por extenso e agrupa o exterior", () => {
+    expect(placeLabel("BR", "SP")).toBe("São Paulo");
+    expect(placeLabel("BR", null)).toBe("Brasil (estado não identificado)");
+    expect(placeLabel("US", "CA")).toBe("Exterior (EUA)");
+    expect(placeLabel(null, null)).toBe("Não identificado");
   });
 });
