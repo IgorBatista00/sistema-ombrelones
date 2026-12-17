@@ -62,7 +62,6 @@ export function QuoteEditor({ initial, products, clients, company, categories = 
 
   return (
     <div className="pb-10">
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div><p className="label">{q.code ? `Orçamento ${q.code}` : "Novo orçamento"}</p><h1 className="mt-1 font-sans text-2xl font-medium">{q.client.name || "Cliente não informado"}</h1></div>
         <div className="flex flex-wrap gap-2">

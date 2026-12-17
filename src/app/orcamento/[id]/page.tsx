@@ -28,8 +28,7 @@ export default async function QuoteDocument({ params }: { params: Promise<{ id: 
   ].filter((l) => l !== null).join("\n");
 
   return (
-    <div className="qs-page min-h-dvh bg-[#e9e6e0] py-6">
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" />
+    <div className="qs-page min-h-dvh bg-[#f3f5f9] py-6">
       <style>{`@page { size: A4; margin: 10mm; } @media print { html, body, .qs-page { background: #fff !important; } .qs-page { min-height: 0 !important; padding: 0 !important; } .no-print { display: none !important; } .qs-doc { box-shadow: none !important; padding: 0 !important; max-width: none !important; } }`}</style>
       <QuoteDocToolbar id={q.id!} code={q.code!} status={q.status} statusLabel={STATUS_LABEL[q.status]} whatsapp={whatsapp} />
       <article className="qs-doc mx-auto max-w-[900px] bg-white p-3 shadow-xl sm:p-8">

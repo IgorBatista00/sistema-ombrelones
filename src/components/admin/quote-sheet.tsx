@@ -27,7 +27,7 @@ function InstallmentValue({ cents, fixed, label, onCommit }: { cents: number; fi
   };
   return (
     <span className="flex items-center gap-1.5">
-      {fixed ? <button type="button" className="qs-chip !m-0 !px-1.5 !py-0 text-[10px]" title="Voltar ao valor automático" onClick={() => onCommit(null)} aria-label={`Desfixar parcela ${label}`}>fixado ×</button> : <span className="text-[10px] text-[#8a8f87]">auto</span>}
+      {fixed ? <button type="button" className="qs-chip !m-0 !px-1.5 !py-0 text-[10px]" title="Voltar ao valor automático" onClick={() => onCommit(null)} aria-label={`Desfixar parcela ${label}`}>fixado ×</button> : <span className="text-[10px] text-[#536c99]">auto</span>}
       R$<input className={`qs-in !w-24 !p-0.5 text-right ${fixed ? "font-semibold" : ""}`} inputMode="decimal" value={show} onFocus={(e) => { setDraft(show); e.target.select(); }} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
         onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setDraft(null); }} aria-label={`Valor da parcela ${label}`} />
     </span>
@@ -133,10 +133,11 @@ export function QuoteSheet({ data, onChange, edit, company, products = [], clien
     <div className="qsheet">
       {/* Cabeçalho */}
       <div className="qs-head">
-        <div className="qs-logo">{company.logoUrl ? <img src={company.logoUrl} alt={company.brandName} className="h-full w-full object-contain" /> : company.brandName.toUpperCase().slice(0, 16)}</div>
         <div className="qs-company">
-          <b>{company.brandName}</b>
-          <span>{company.cnpj ? formatCnpj(company.cnpj) : "[CNPJ da empresa]"}</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={company.logoUrl || "/marca/logo-ombrelar.svg"} alt={company.brandName} className="qs-brandlogo" />
+          <b>{company.legalName ?? company.brandName}</b>
+          <span>{company.cnpj ? `CNPJ ${formatCnpj(company.cnpj)}` : "[CNPJ da empresa]"}</span>
           {(company.address ?? "[Endereço]").split(/\s*[\n·]\s*/).map((l, i) => <span key={i}>{l}</span>)}
         </div>
         <div className="qs-meta">
@@ -209,7 +210,7 @@ export function QuoteSheet({ data, onChange, edit, company, products = [], clien
                       {searchIdx === i && found.length > 0 && (
                         <div className="qs-results">{found.map((p) => (
                           <button key={p.variantId} type="button" onClick={() => choose(i, p)}>
-                            {p.images[0] ? <img src={p.images[0]} alt="" className="h-9 w-9 rounded object-cover" /> : <span className="h-9 w-9 rounded bg-[#ece8e1]" />}
+                            {p.images[0] ? <img src={p.images[0]} alt="" className="h-9 w-9 rounded object-cover" /> : <span className="h-9 w-9 rounded bg-[#f3f5f9]" />}
                             <span className="flex-1">{p.code} · {p.name}<br /><span className="text-[10px] text-muted">{p.stockText}</span></span>
                             <span>{p.priceCents == null ? "sem preço" : formatBRL(p.priceCents)}</span>
                           </button>))}</div>
