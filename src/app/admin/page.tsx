@@ -8,32 +8,38 @@ import { formatBRL } from "@/lib/money";
 import { PageHead, Stat, Table, Td } from "@/components/admin/ui";
 import { operationResult, resultFilterSchema } from "@/modules/finance/operation-result";
 import { OperationResult } from "@/components/admin/operation-result";
-import { channelSales, dashboardPeriod } from "@/modules/admin/channel-sales";
+import { channelSales, dashboardPeriod, PERIODS } from "@/modules/admin/channel-sales";
+import { range } from "@/modules/mercadolivre/service";
 
 const CH_COLOR = { direto: "#112750", site: "#FF6B2B", ml: "#6E8BC0" } as const;
 const pct = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
-const RANGES = { "7": "7 dias", "30": "30 dias", "90": "90 dias" } as const;
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ dias?: string; rde?: string; rate?: string }> }) {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ dias?: string; de?: string; ate?: string; rde?: string; rate?: string }> }) {
   const v = await getViewer();
   if (v.admin && !v.admin.permissions.includes("DASHBOARD")) redirect(homeFor(v.admin.permissions)); // quem não tem Dashboard cai na primeira área liberada
   const { admin } = await requireAdminPage("DASHBOARD");
   const canFinance = admin.permissions.includes("FINANCE"); // valores financeiros só para quem tem acesso ao Financeiro
   const sp = await searchParams;
-  const dias = sp.dias ?? "30";
-  const days = dias in RANGES ? Number(dias) : 30;
-  const to = new Date();
-  const from = new Date(to.getTime() - days * 86_400_000);
-  const p = dashboardPeriod(days, to);
+  const p = dashboardPeriod(sp);
+  const { gte: from, lt: to } = range(p.de, p.ate);
+  const keepRes = `${sp.rde ? `&rde=${sp.rde}` : ""}${sp.rate ? `&rate=${sp.rate}` : ""}`;
   const [m, cs, fin, res] = await Promise.all([getDashboardMetrics(from, to), channelSales(p.de, p.ate), canFinance ? financeDashboard(from, to) : null, canFinance ? operationResult(resultFilterSchema.parse(sp)) : null]);
   const dBr = (iso: string) => iso.split("-").reverse().join("/");
   const d = (x: Date | null) => (x ? x.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—");
 
   return (
     <>
-      <PageHead title="Dashboard" subtitle={`Últimos ${days} dias (${dBr(p.de)} a ${dBr(p.ate)}) · vendas diretas, site e Mercado Livre`}
-        action={<div className="flex gap-1 text-sm">{Object.entries(RANGES).map(([k, l]) => <Link key={k} href={`/admin?dias=${k}${sp.rde ? `&rde=${sp.rde}` : ""}${sp.rate ? `&rate=${sp.rate}` : ""}`} className={`rounded px-3 py-1.5 ${String(days) === k ? "bg-ink text-canvas" : "hover:bg-ink/5"}`}>{l}</Link>)}</div>} />
+      <PageHead title="Dashboard" subtitle={`${p.label} (${dBr(p.de)} a ${dBr(p.ate)}) · vendas diretas, site e Mercado Livre`} />
+      <form action="/admin" className="-mt-4 mb-6 flex flex-wrap items-end gap-2 text-sm" data-dash-period>
+        {sp.rde && <input type="hidden" name="rde" value={sp.rde} />}{sp.rate && <input type="hidden" name="rate" value={sp.rate} />}
+        <div className="chips-scroll flex gap-1">
+          {PERIODS.map(([k, l]) => <Link key={k} href={`/admin?dias=${k}${keepRes}`} aria-current={p.key === k ? "page" : undefined} className={`whitespace-nowrap rounded px-3 py-1.5 ${p.key === k ? "bg-ink text-canvas" : "hover:bg-ink/5"}`}>{l}</Link>)}
+        </div>
+        <label className="text-xs text-muted">De<input type="date" name="de" defaultValue={p.de} className="ml-1 h-9 rounded border border-line px-2 text-ink" /></label>
+        <label className="text-xs text-muted">Até<input type="date" name="ate" defaultValue={p.ate} className="ml-1 h-9 rounded border border-line px-2 text-ink" /></label>
+        <button className={`h-9 rounded border px-3 ${p.key === "custom" ? "border-ink bg-ink text-canvas" : "border-ink/70"}`}>Aplicar</button>
+      </form>
       <div className="kpis grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-dash-kpis>
         <Stat label="Faturamento (todos os canais)" value={formatBRL(cs.totalCents)} hint={cs.channels.map((c) => `${c.label} ${pct(c.shareBps)}`).join(" · ")} />
         <Stat label="Ticket médio" value={formatBRL(cs.avgTicketCents)} hint={`Sobre ${cs.count} venda(s) no período`} />
@@ -67,7 +73,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Link href="/admin/logistica"><Stat label="Cotações de frete pendentes" value={m.quoteRequests} /></Link>
         <Link href="/admin/pedidos?logistico=NOT_RELEASED&financeiro=PAID"><Stat label="Aguardando expedição" value={m.awaitingShipment} /></Link>
       </div>
-      {res && <OperationResult r={res} keep={{ dias: sp.dias }} />}
+      {res && <OperationResult r={res} keep={{ dias: sp.dias, de: sp.de, ate: sp.ate }} />}
       {fin && (
         <section aria-labelledby="dash-fin" className="mt-10">
           <div className="mb-3 flex items-baseline justify-between gap-4">
@@ -79,7 +85,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               hint={`${fin.open.count} parcela(s) · ${formatBRL(fin.next7.cents)} vencem nos próximos 7 dias${fin.undefinedDue.count ? ` · ${formatBRL(fin.undefinedDue.cents)} sem vencimento definido` : ""}`} /></Link>
             <Link href="/admin/financeiro?aba=receber&situacao=atrasado" data-dash="atraso" className={fin.overdue.cents > 0 ? "[&_.card]:border-danger/40 [&_.card]:bg-danger/[0.04] [&_.card_p:nth-child(2)]:text-danger" : ""}>
               <Stat label="Em atraso" value={formatBRL(fin.overdue.cents)} hint={fin.overdue.count ? `${fin.overdue.count} parcela(s) vencida(s) e não recebida(s)` : "Nenhuma parcela vencida"} /></Link>
-            <Link href="/admin/financeiro?aba=receber&situacao=recebido" data-dash="recebido"><Stat label={`Recebido (últimos ${days} dias)`} value={formatBRL(fin.received.cents)}
+            <Link href="/admin/financeiro?aba=receber&situacao=recebido" data-dash="recebido"><Stat label={`Recebido (${p.label.toLowerCase()})`} value={formatBRL(fin.received.cents)}
               hint={`${formatBRL(fin.received.parcels)} de vendas (${fin.received.parcelsCount} parcela(s))${fin.received.othersCount ? ` + ${formatBRL(fin.received.others)} de outras receitas` : ""}`} /></Link>
           </div>
           {fin.upcoming.length > 0 && (

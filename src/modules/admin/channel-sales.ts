@@ -16,8 +16,28 @@ export const CHANNELS: { key: ChannelKey; label: string; hint: string }[] = [
   { key: "ml", label: "Mercado Livre", hint: "valor dos produtos, sem tarifas" },
 ];
 
-export function dashboardPeriod(days: number, now = new Date()) {
-  return { de: spDay(new Date(now.getTime() - (days - 1) * 86_400_000)), ate: spDay(now) };
+export const PERIODS = [["mes", "Mês atual"], ["mesant", "Mês anterior"], ["7", "7 dias"], ["30", "30 dias"], ["90", "90 dias"]] as const;
+export type PeriodKey = (typeof PERIODS)[number][0];
+const isIso = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T12:00:00Z`));
+
+/** Período do topo do Dashboard: de/até digitados, mês atual/anterior ou últimos N dias (dias de São Paulo). */
+export function dashboardPeriod(sp: { dias?: string; de?: string; ate?: string }, now = new Date()) {
+  const today = spDay(now);
+  if (isIso(sp.de) && isIso(sp.ate)) {
+    let [de, ate] = [sp.de!, sp.ate!]; if (de > ate) [de, ate] = [ate, de];
+    return { key: "custom" as const, de, ate, label: "Período escolhido" };
+  }
+  const key: PeriodKey = PERIODS.find(([k]) => k === sp.dias)?.[0] ?? "30";
+  if (key === "mes") return { key, de: `${today.slice(0, 8)}01`, ate: today, label: "Mês atual" };
+  if (key === "mesant") {
+    const [y, m] = today.split("-").map(Number);
+    const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
+    const last = new Date(Date.UTC(py, pm, 0)).getUTCDate();
+    const mm = String(pm).padStart(2, "0");
+    return { key, de: `${py}-${mm}-01`, ate: `${py}-${mm}-${String(last).padStart(2, "0")}`, label: "Mês anterior" };
+  }
+  const days = Number(key);
+  return { key, de: spDay(new Date(now.getTime() - (days - 1) * 86_400_000)), ate: today, label: `Últimos ${days} dias` };
 }
 
 type Top = { key: string; code: string; name: string; quantity: number; totalCents: number; channels: Set<ChannelKey> };
