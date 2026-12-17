@@ -6,7 +6,7 @@ import type { ProductDetail } from "@/modules/catalog/queries";
 import { formatBRL } from "@/lib/money";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Price } from "@/components/catalog/price";
-import { VOLUME_MIN_QTY, effectiveUnitPrice, volumeOffPct } from "@/modules/pricing/volume";
+import { VOLUME_MIN_QTY, effectiveUnitPrice, unitsToVolume, volumeOffPct } from "@/modules/pricing/volume";
 import { api } from "@/lib/api-client";
 import { PaymentInfo } from "./payment-info";
 import type { PaymentDisplayConfig } from "@/modules/pricing/payment-display";
@@ -30,7 +30,7 @@ export function BuyBox({ variants, locked, loggedIn, canBuy, path, needsCompany 
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   // aviso do desconto por quantidade depois de adicionar menos que o mínimo
-  const [offer, setOffer] = useState<{ inCart: number; target: number; base: number; vol: number } | null>(null);
+  const [offer, setOffer] = useState<{ inCart: number; cartUnits: number; missing: number; target: number; base: number; vol: number } | null>(null);
   const offerBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!offer) return;
@@ -87,14 +87,17 @@ export function BuyBox({ variants, locked, loggedIn, canBuy, path, needsCompany 
 
   const add = () => start(async () => {
     setMsg(null);
-    const r = await api<{ lines: { variantId: string; quantity: number; volumeApplied: boolean; volumePriceCents: number | null; basePriceCents: number | null }[] }>("/api/cart", { method: "POST", body: { variantId: v.id, quantity: qty } });
+    const r = await api<{ cartUnits?: number; lines: { variantId: string; quantity: number; volumeApplied: boolean; volumePriceCents: number | null; basePriceCents: number | null }[] }>("/api/cart", { method: "POST", body: { variantId: v.id, quantity: qty } });
     if (!r.ok) { setMsg({ ok: false, text: r.error.message }); return; }
     const line = r.data.lines.find((l) => l.variantId === v.id);
     setMsg({ ok: true, text: line?.volumeApplied ? "Adicionado com desconto por quantidade." : "Adicionado ao carrinho." });
     router.refresh();
-    if (line && !line.volumeApplied && line.volumePriceCents != null && line.basePriceCents != null) {
-      const target = Math.ceil(VOLUME_MIN_QTY / step) * step; // respeita a venda em múltiplos
-      if (target <= maxQty) setOffer({ inCart: line.quantity, target, base: line.basePriceCents, vol: line.volumePriceCents });
+    // desconto vale para o carrinho todo (3+ itens, qualquer produto): mostra quantos faltam
+    const units = r.data.cartUnits ?? r.data.lines.reduce((a, l) => a + l.quantity, 0);
+    const missing = unitsToVolume(units);
+    if (line && !line.volumeApplied && missing > 0 && line.volumePriceCents != null && line.basePriceCents != null) {
+      const target = line.quantity + Math.ceil(missing / step) * step; // respeita a venda em múltiplos
+      if (target <= maxQty) setOffer({ inCart: line.quantity, cartUnits: units, missing, target, base: line.basePriceCents, vol: line.volumePriceCents });
     }
   });
 
@@ -109,7 +112,7 @@ export function BuyBox({ variants, locked, loggedIn, canBuy, path, needsCompany 
     if (!offer) return;
     const r = await api("/api/cart", { method: "PATCH", body: { variantId: v.id, quantity: offer.target } });
     setOffer(null);
-    if (r.ok) { setMsg({ ok: true, text: `Pronto: ${offer.target} unidades com desconto por quantidade.` }); router.refresh(); }
+    if (r.ok) { setMsg({ ok: true, text: `Pronto: ${offer.target} unidades deste item. O desconto por quantidade já vale para o carrinho.` }); router.refresh(); }
     else setMsg({ ok: false, text: r.error.message });
   });
 
@@ -120,7 +123,7 @@ export function BuyBox({ variants, locked, loggedIn, canBuy, path, needsCompany 
       {v.priceCents != null && !locked && <PaymentInfo priceCents={v.priceCents} cfg={payment} onlinePayment={onlinePayment} />}
       {v.priceCents != null && v.volumePriceCents != null && (
         <p className="mt-2 inline-flex flex-wrap items-baseline gap-x-2 rounded bg-brand-soft px-3 py-1.5 text-sm text-ink" data-volume-offer>
-          <span>A partir de <b>{VOLUME_MIN_QTY} unidades</b>:</span>
+          <span>Com <b>{VOLUME_MIN_QTY} ou mais itens</b> no carrinho (podem ser produtos diferentes):</span>
           <span><b>{formatBRL(v.volumePriceCents)}</b> cada</span>
           <span className="text-xs text-muted">({volumeOffPct(v.priceCents, v.volumePriceCents)}% de desconto)</span>
         </p>
@@ -177,18 +180,18 @@ export function BuyBox({ variants, locked, loggedIn, canBuy, path, needsCompany 
         <div className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/50 p-4 sm:items-center" onClick={() => setOffer(null)} data-volume-popup>
           <div ref={offerBox} role="dialog" aria-modal="true" aria-labelledby="vol-title" className="w-full max-w-md rounded-lg bg-surface p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <p className="label">Desconto por quantidade</p>
-            <h2 id="vol-title" className="mt-2 text-xl font-medium">Leve {offer.target} e pague {formatBRL(offer.vol)} cada</h2>
+            <h2 id="vol-title" className="mt-2 text-xl font-medium">Faltam {offer.missing} {offer.missing === 1 ? "item" : "itens"} para o desconto</h2>
             <p className="mt-2 text-sm text-muted">
-              Você tem {offer.inCart} {offer.inCart === 1 ? "unidade" : "unidades"} no carrinho a {formatBRL(offer.base)} cada. A partir de {offer.target} unidades o preço cai para <b className="text-ink">{formatBRL(offer.vol)}</b> por unidade ({volumeOffPct(offer.base, offer.vol)}% de desconto).
+              Com <b className="text-ink">{VOLUME_MIN_QTY} ou mais itens no carrinho</b> (podem ser produtos diferentes: ombrelone, base, capa…), cada item sai pelo preço com desconto. Você tem {offer.cartUnits} {offer.cartUnits === 1 ? "item" : "itens"} no carrinho.
             </p>
             <p className="mt-3 rounded bg-brand-soft px-3 py-2 text-sm">
-              {offer.target} un. × {formatBRL(offer.vol)} = <b>{formatBRL(offer.target * offer.vol)}</b>
-              <span className="ml-1 text-xs text-muted">(sem o desconto seriam {formatBRL(offer.target * offer.base)})</span>
+              Este produto: <s className="text-muted">{formatBRL(offer.base)}</s> → <b>{formatBRL(offer.vol)}</b> cada ({volumeOffPct(offer.base, offer.vol)}% de desconto)
             </p>
             <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
-              <Button data-offer-take variant="brand" className="w-full sm:flex-1" onClick={takeOffer} disabled={pending}>Quero {offer.target} unidades</Button>
-              <Button variant="secondary" className="w-full sm:flex-1" onClick={() => setOffer(null)}>Continuar com {offer.inCart}</Button>
+              <Button data-offer-take variant="brand" className="w-full sm:flex-1" onClick={takeOffer} disabled={pending}>Levar {offer.target} deste</Button>
+              <Button variant="secondary" className="w-full sm:flex-1" onClick={() => { setOffer(null); router.push("/produtos"); }}>Escolher outros produtos</Button>
             </div>
+            <button type="button" className="mt-3 w-full text-center text-xs text-muted hover:text-ink" onClick={() => setOffer(null)}>Agora não</button>
           </div>
         </div>
       )}

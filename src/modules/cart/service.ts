@@ -37,14 +37,16 @@ export async function getPricedCart(ctx: Ctx) {
   // conjuntos: estoque e embalagens vêm dos itens que o compõem
   const [prices, volume, kits, kitPk] = await Promise.all([getUnitPrices(ids), getVolumePrices(ids), applyKitStock(items.map((i) => i.variant)), kitPackagesOf(ids)]);
 
+  // desconto por quantidade vale para o carrinho todo: soma as unidades de todos os produtos que podem ser vendidos
+  const cartUnits = items.filter((i) => i.variant.isActive && i.variant.product.isActive && !i.variant.product.deletedAt).reduce((a, i) => a + i.quantity, 0);
   const lines = items.map((i) => {
     const v = i.variant;
     const availability = computeAvailability(v.availability, v.stock, v.leadTimeDays);
     const sellable = v.isActive && v.product.isActive && !v.product.deletedAt && availability.state !== "unavailable";
     const basePriceCents = prices.get(v.id) ?? null;
     const volumePriceCents = volume.get(v.id) ?? null;
-    // desconto por quantidade: 3+ unidades do mesmo item → preço de volume (margem mínima)
-    const { unitCents: unitPriceCents, volume: volumeApplied } = effectiveUnitPrice(basePriceCents, volumePriceCents, i.quantity);
+    // desconto por quantidade: 3+ itens no carrinho (qualquer produto) → cada item pelo preço de volume (margem mínima)
+    const { unitCents: unitPriceCents, volume: volumeApplied } = effectiveUnitPrice(basePriceCents, volumePriceCents, cartUnits);
     const issues: string[] = [];
     if (!sellable) issues.push("Produto indisponível");
     if (unitPriceCents == null) issues.push("Sem preço vigente");
@@ -75,7 +77,7 @@ export async function getPricedCart(ctx: Ctx) {
     };
   });
 
-  return { cartId: cart.id, lines, subtotalCents: cartSubtotal(lines), canCheckout: lines.length > 0 && lines.every((l) => l.issues.length === 0) };
+  return { cartId: cart.id, lines, cartUnits, subtotalCents: cartSubtotal(lines), canCheckout: lines.length > 0 && lines.every((l) => l.issues.length === 0) };
 }
 
 export type PricedCart = Awaited<ReturnType<typeof getPricedCart>>;

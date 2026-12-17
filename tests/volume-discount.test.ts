@@ -29,3 +29,11 @@ describe("desconto por quantidade", () => {
     expect(rowPricing({ costCents: 3100, markup: null, profile: lojista, sitePriceCents: 4960 }).state).toBe("ok"); // sem informação de volume: não muda
   });
 });
+
+describe("desconto por quantidade no carrinho todo", () => {
+  it("3+ itens no carrinho, de qualquer produto, liberam o preço de volume", async () => {
+    const { effectiveUnitPrice: eff, unitsToVolume } = await import("@/modules/pricing/volume");
+    expect(eff(4960, 4276, 3)).toEqual({ unitCents: 4276, volume: true }); // 1 deste + 2 de outros produtos
+    expect(unitsToVolume(1)).toBe(2); expect(unitsToVolume(3)).toBe(0); expect(unitsToVolume(5)).toBe(0);
+  });
+});

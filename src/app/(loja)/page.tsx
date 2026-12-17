@@ -52,7 +52,7 @@ export default async function HomePage() {
         volumeNote: p.priceCents != null && (volume.get(p.variantId) ?? p.priceCents) < p.priceCents,
       }));
   const perks = [
-    { icon: <BagIcon width={26} height={26} />, title: "Desconto por quantidade", text: "A partir de 3 unidades do mesmo item, automático no carrinho" },
+    { icon: <BagIcon width={26} height={26} />, title: "Desconto por quantidade", text: "A partir de 3 itens no carrinho, de qualquer produto, automático" },
     { icon: <ChatIcon width={26} height={26} />, title: "Atendimento especializado", text: settings.businessHours ? `WhatsApp e telefone · ${settings.businessHours}` : "Ajudamos a escolher o modelo e o tamanho" },
     { icon: <LockIcon width={26} height={26} />, title: "Compre pelo site", text: "Cadastro com CNPJ e pedido online, sem pedido mínimo" },
     { icon: <ArrowIcon width={26} height={26} />, title: "Somos importadores", text: "Ombrelones, guarda-sóis, bases e acessórios" },

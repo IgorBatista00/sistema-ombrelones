@@ -75,7 +75,7 @@ export default async function Settings() {
             <F k="navLabel" label="Botão em destaque no menu (até 30 letras)" v={promo.navLabel} />
             <F k="navLink" label="Link do botão" v={promo.navLink} />
           </div>
-          <p className="text-xs text-muted">Em branco, o site mostra o desconto por quantidade, que já funciona: 3 ou mais unidades do mesmo item saem pelo preço de volume. Use para campanhas reais, como “Black Friday”, apontando para a categoria ou página da oferta.</p>
+          <p className="text-xs text-muted">Em branco, o site mostra o desconto por quantidade, que já funciona: com 3 ou mais itens no carrinho (de qualquer produto), cada item sai pelo preço de volume. Use para campanhas reais, como “Black Friday”, apontando para a categoria ou página da oferta.</p>
         </ActionForm>
 
         <ActionForm action={saveSettingAction} className="card space-y-4 p-6">

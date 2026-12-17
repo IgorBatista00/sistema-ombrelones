@@ -31,8 +31,8 @@ export function instagramUrl(v: string | null | undefined): string | null {
   return /^[a-z0-9._]{1,30}$/i.test(user) ? `https://www.instagram.com/${user}/` : null;
 }
 
-/** Destaque padrão: o desconto por quantidade, que é real (3+ unidades do mesmo item = preço de volume). */
-const DEFAULT_PROMO = { barText: "Desconto automático a partir de 3 unidades do mesmo item", barLink: "/produtos", navLabel: "Desconto por quantidade", navLink: "/produtos" };
+/** Destaque padrão: o desconto por quantidade, que é real (3+ itens no carrinho, de qualquer produto = preço de volume). */
+const DEFAULT_PROMO = { barText: "Desconto automático a partir de 3 itens no carrinho", barLink: "/produtos", navLabel: "Desconto por quantidade", navLink: "/produtos" };
 
 export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
   const rows = await db.setting.findMany({ where: { key: { in: ["company", "contact", "brand", "promo"] } } }).catch(() => []);
@@ -49,7 +49,8 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
     businessHours: v.contact?.businessHours ?? null,
     instagram: instagramUrl(v.contact?.instagram),
     promo: v.promo?.active === "off" ? null : {
-      barText: v.promo?.barText || DEFAULT_PROMO.barText, barLink: v.promo?.barLink || DEFAULT_PROMO.barLink,
+      // texto antigo da regra ("do mesmo item") é trocado pelo da regra atual
+      barText: (v.promo?.barText && !/mesmo item/i.test(v.promo.barText) ? v.promo.barText : "") || DEFAULT_PROMO.barText, barLink: v.promo?.barLink || DEFAULT_PROMO.barLink,
       navLabel: v.promo?.navLabel || DEFAULT_PROMO.navLabel, navLink: v.promo?.navLink || DEFAULT_PROMO.navLink,
     },
   };

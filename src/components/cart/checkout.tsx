@@ -62,6 +62,13 @@ export function Checkout({ initialCart, addresses: initialAddresses, autoShippin
         <section aria-labelledby="itens">
           <h2 id="itens" className="label mb-4">1 · Itens</h2>
           <ul className="divide-y divide-line border-y border-line">
+            {cart.lines.length > 0 && cart.lines.some((l) => l.volumePriceCents != null) && (
+              <li className="list-none py-4" data-volume-cart>
+                {cart.cartUnits >= VOLUME_MIN_QTY
+                  ? <p className="rounded bg-success/10 px-3 py-2 text-sm text-success">Desconto por quantidade aplicado: {cart.cartUnits} itens no carrinho.</p>
+                  : <p className="rounded bg-brand-soft px-3 py-2 text-sm">Faltam <b>{VOLUME_MIN_QTY - cart.cartUnits} {VOLUME_MIN_QTY - cart.cartUnits === 1 ? "item" : "itens"}</b> para o desconto por quantidade. Vale para qualquer produto: com {VOLUME_MIN_QTY} ou mais itens no carrinho, cada um sai mais barato.</p>}
+              </li>
+            )}
             {cart.lines.map((l) => (
               <li key={l.id} className="grid grid-cols-[72px_1fr] gap-4 py-5 md:grid-cols-[96px_1fr_auto]">
                 <Link href={`/produtos/${l.productSlug}`} className="relative aspect-square overflow-hidden rounded">
@@ -71,8 +78,8 @@ export function Checkout({ initialCart, addresses: initialAddresses, autoShippin
                   <Link href={`/produtos/${l.productSlug}`} className="text-[15px] hover:underline">{l.productName}</Link>
                   <p className="mt-1 text-xs text-muted">SKU {l.sku}{l.variantName && ` · ${l.variantName}`}</p>
                   <p className="mt-1 text-xs text-muted">{l.unitPriceCents != null ? <>{l.volumeApplied && l.basePriceCents != null && <s className="mr-1">{formatBRL(l.basePriceCents)}</s>}{formatBRL(l.unitPriceCents)} / un.</> : "Sem preço"}{l.madeToOrder && ` · Sob encomenda${l.leadTimeDays ? ` (${l.leadTimeDays} dias)` : ""}`}</p>
-                  {l.volumeApplied && <p className="mt-1 text-xs text-success" data-volume-applied>Desconto por quantidade aplicado ({VOLUME_MIN_QTY}+ unidades)</p>}
-                  {!l.volumeApplied && l.volumePriceCents != null && l.quantity < VOLUME_MIN_QTY && <p className="mt-1 text-xs text-muted" data-volume-hint>Leve {VOLUME_MIN_QTY - l.quantity} a mais e pague {formatBRL(l.volumePriceCents)} cada</p>}
+                  {l.volumeApplied && <p className="mt-1 text-xs text-success" data-volume-applied>Desconto por quantidade aplicado ({VOLUME_MIN_QTY}+ itens no carrinho)</p>}
+                  {!l.volumeApplied && l.volumePriceCents != null && cart.cartUnits < VOLUME_MIN_QTY && <p className="mt-1 text-xs text-muted" data-volume-hint>Com {VOLUME_MIN_QTY}+ itens no carrinho: {formatBRL(l.volumePriceCents)} cada</p>}
                   {l.issues.length > 0 && <p className="mt-1 text-xs text-danger">{l.issues.join(" · ")}</p>}
                   <div className="mt-3 flex items-center gap-4 md:hidden"><Qty l={l} onChange={updateQty} disabled={pending} /></div>
                 </div>

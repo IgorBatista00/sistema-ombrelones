@@ -79,7 +79,7 @@ function Product({ s, eager, active }: { s: ProductSlide; eager: boolean; active
           <p className="mb-3 flex items-center gap-3 text-xs font-semibold uppercase tracking-label text-brand"><span className="h-0.5 w-8 bg-brand" aria-hidden />{s.category}</p>
           <h2 className="text-[1.9rem] font-semibold leading-tight md:text-5xl">{s.name}</h2>
           {s.priceCents != null && <p className="mt-4 text-lg text-canvas/80">por <strong className="text-3xl font-semibold text-canvas md:text-4xl">{formatBRL(s.priceCents)}</strong></p>}
-          {s.volumeNote && <p className="mt-2 inline-flex rounded-full bg-brand px-3 py-1 text-xs font-semibold text-brand-ink">Mais barato a partir de 3 unidades</p>}
+          {s.volumeNote && <p className="mt-2 inline-flex rounded-full bg-brand px-3 py-1 text-xs font-semibold text-brand-ink">Mais barato com 3+ itens no carrinho</p>}
           <div className="mt-6 flex flex-wrap gap-3">
             <Link href={`/produtos/${s.slug}`} tabIndex={active ? 0 : -1} className="inline-flex h-12 items-center gap-2 rounded bg-brand px-6 text-sm font-semibold text-brand-ink hover:opacity-90">Ver produto <ArrowIcon width={18} /></Link>
             <Link href={`/categorias/${s.categorySlug}`} tabIndex={active ? 0 : -1} className="inline-flex h-12 items-center rounded border border-canvas/40 px-6 text-sm hover:bg-canvas/10">Ver {s.category.toLowerCase()}</Link>
