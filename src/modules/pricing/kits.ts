@@ -11,7 +11,7 @@ const kitSchema = z.object({
   name: z.string().trim().max(120),
   code: z.string().trim().max(40).optional().default(""),
   description: z.string().trim().max(600).optional().default(""),
-  items: z.array(z.object({ variantId: z.string().min(1).max(40), qty: z.number().int().min(1).max(99) })).max(MAX_KIT_ITEMS, `Cada conjunto pode ter até ${MAX_KIT_ITEMS} itens.`),
+  items: z.array(z.object({ variantId: z.string().min(1).max(40), qty: z.number().int().min(1).max(99), ipiPct: z.number().min(0).max(100).nullable().optional() })).max(MAX_KIT_ITEMS, `Cada conjunto pode ter até ${MAX_KIT_ITEMS} itens.`),
   priceCents: z.number().int().positive().max(1_000_000_000).nullable().optional().default(null),
 });
 export type Kit = z.infer<typeof kitSchema>;

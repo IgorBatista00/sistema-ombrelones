@@ -35,3 +35,21 @@ export function withIpi(priceCents: number | null, ipiPct: number) {
   const ipiCents = Math.round(priceCents * n0(ipiPct) / 100);
   return { ipiCents, totalCents: priceCents + ipiCents };
 }
+
+/**
+ * IPI do conjunto item a item: o preço do conjunto é dividido entre os itens na proporção do valor de cada um
+ * (preço avulso × qtd; sem preço, o custo) e cada parte paga o IPI do seu produto.
+ */
+export function kitIpi(priceCents: number | null, parts: { weightCents: number | null; ipiPct: number }[]) {
+  const w = parts.reduce((a, p) => a + Math.max(0, p.weightCents ?? 0), 0);
+  let used = 0;
+  const allocs = parts.map((p, i) => {
+    if (priceCents == null) return null;
+    const share = w > 0 ? Math.max(0, p.weightCents ?? 0) / w : 1 / parts.length;
+    const v = i === parts.length - 1 ? priceCents - used : Math.round(priceCents * share);
+    used += v; return v;
+  });
+  const ipi = allocs.map((a, i) => (a == null ? null : Math.round((a * n0(parts[i].ipiPct)) / 100)));
+  const ipiCents = ipi.reduce<number>((a, v) => a + (v ?? 0), 0);
+  return { allocs, ipi, ipiCents, totalCents: priceCents == null ? null : priceCents + ipiCents, effPct: priceCents ? (ipiCents / priceCents) * 100 : 0 };
+}

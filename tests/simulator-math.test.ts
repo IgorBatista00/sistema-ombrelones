@@ -31,3 +31,13 @@ describe("IPI por produto (por fora)", () => {
     expect(kitIpiPct([{ weightCents: null, ipiPct: 4 }, { weightCents: null, ipiPct: 6 }])).toBe(5);
   });
 });
+
+describe("IPI do conjunto item a item", () => {
+  it("divide o preço pelo valor dos itens e aplica o IPI de cada um", async () => {
+    const { kitIpi } = await import("@/modules/pricing/simulator-math");
+    // conjunto R$ 1.000: ombrelone vale 3/4 (IPI 6,5%), base 1/4 (IPI 0%)
+    const r = kitIpi(100000, [{ weightCents: 90000, ipiPct: 6.5 }, { weightCents: 30000, ipiPct: 0 }]);
+    expect(r.allocs).toEqual([75000, 25000]); expect(r.ipi).toEqual([4875, 0]);
+    expect(r.ipiCents).toBe(4875); expect(r.totalCents).toBe(104875);
+  });
+});

@@ -1,11 +1,11 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useMemo, useState } from "react";
-import { margin, priceForMargin, feesPct, kitIpiPct, withIpi, type Fees } from "@/modules/pricing/simulator-math";
+import { margin, priceForMargin, feesPct, kitIpi, withIpi, type Fees } from "@/modules/pricing/simulator-math";
 import type { SimRow } from "@/modules/pricing/simulator";
 import { saveKitsAction, setIpiAction } from "@/modules/admin/lojista-actions";
 
-type KitItem = { variantId: string; qty: number };
+type KitItem = { variantId: string; qty: number; ipiPct?: number | null };
 export type KitData = { id: string; name: string; code: string; description: string; items: KitItem[]; priceCents: number | null };
 const MAX_KIT_ITEMS = 3;
 const newId = () => `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -122,8 +122,10 @@ export function LojistaSimulator({ rows, categories, kits: savedKits, ipi: saved
     const costs = parts.map((x) => (x.r ? costOf(x.r) : null));
     const cost = parts.length && costs.every((c) => c != null) ? parts.reduce((a, x, n) => a + costs[n]! * x.i.qty, 0) : null;
     const sumPrices = parts.length && parts.every((x) => x.r && priceOf(x.r) != null) ? parts.reduce((a, x) => a + priceOf(x.r!)! * x.i.qty, 0) : null;
-    const kIpi = kitIpiPct(parts.filter((x) => x.r).map((x, n) => ({ weightCents: (priceOf(x.r!) ?? costs[n]) != null ? (priceOf(x.r!) ?? costs[n]!) * x.i.qty : null, ipiPct: ipiOf(x.r!) })));
-    return { k, parts, costs, cost, sumPrices, ipiPct: kIpi, tot: withIpi(k.priceCents, kIpi), m: margin(k.priceCents, cost, fees), suggested: priceForMargin(cost, fees, target) };
+    // IPI item a item: o do item no conjunto (se informado), senão o do produto
+    const itemIpi = parts.map((x) => x.i.ipiPct ?? (x.r ? ipiOf(x.r) : 0));
+    const ki = kitIpi(k.priceCents, parts.map((x, n) => ({ weightCents: x.r && (priceOf(x.r) ?? costs[n]) != null ? (priceOf(x.r) ?? costs[n]!) * x.i.qty : null, ipiPct: itemIpi[n] })));
+    return { k, parts, costs, cost, sumPrices, itemIpi, ki, ipiPct: ki.effPct, tot: ki.totalCents == null ? null : { ipiCents: ki.ipiCents, totalCents: ki.totalCents }, m: margin(k.priceCents, cost, fees), suggested: priceForMargin(cost, fees, target) };
   });
   const valid = calc.filter((c) => c.m);
   const sumPrice = valid.reduce((a, c) => a + c.price!, 0), sumProfit = valid.reduce((a, c) => a + c.m!.profitCents, 0);
@@ -269,7 +271,7 @@ export function LojistaSimulator({ rows, categories, kits: savedKits, ipi: saved
       <section className="mt-10" aria-labelledby="sim-conjuntos" data-sim-kits>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div><h2 id="sim-conjuntos" className="font-sans text-xl font-medium">Conjuntos</h2>
-            <p className="text-sm text-muted">Monte conjuntos para vender com até {MAX_KIT_ITEMS} itens. O custo é a soma dos custos dos itens; imposto e taxas em % saem do preço do conjunto, e o IPI dos itens (média ponderada) é somado ao total do cliente.</p></div>
+            <p className="text-sm text-muted">Monte conjuntos para vender com até {MAX_KIT_ITEMS} itens. O custo é a soma dos custos dos itens; imposto e taxas em % saem do preço do conjunto, e o IPI de cada item (informe no campo % ao lado do item; em branco usa o IPI do produto) é somado ao total do cliente.</p></div>
           <div className="flex flex-wrap items-center gap-2">
             {kitsMsg && <span className={`text-sm ${kitsMsg.ok ? "text-success" : "text-danger"}`} role="status">{kitsMsg.text}</span>}
             {kitsDirty && !kitsMsg && <span className="text-sm text-warning">Alterações não salvas</span>}
@@ -279,12 +281,12 @@ export function LojistaSimulator({ rows, categories, kits: savedKits, ipi: saved
         </div>
         {kits.length === 0 && <p className="card p-8 text-center text-sm text-muted">Nenhum conjunto. Clique em “+ Novo conjunto” para montar, por exemplo, ombrelone + base + capa.</p>}
         <ul className="space-y-3">
-          {kitCalc.map(({ k, parts, costs, cost, sumPrices, ipiPct, tot, m, suggested }, ki) => {
+          {kitCalc.map(({ k, parts, costs, cost, sumPrices, itemIpi, ki: kipi, ipiPct, tot, m, suggested }, ki) => {
             const tone = !m ? "" : m.profitCents < 0 ? "text-danger" : m.marginPct < target ? "text-warning" : "text-success";
             const upd = (patch: Partial<KitData>) => editKits((ks) => ks.map((x) => (x.id === k.id ? { ...x, ...patch } : x)));
             const updItem = (n: number, patch: Partial<KitItem>) => upd({ items: k.items.map((it, j) => (j === n ? { ...it, ...patch } : it)) });
             return (
-              <li key={k.id} className="card grid gap-4 p-4 xl:grid-cols-[1.1fr_1.6fr_1fr]" data-kit={ki}>
+              <li key={k.id} className="card grid gap-4 p-4 xl:grid-cols-[0.9fr_2.2fr_1fr]" data-kit={ki}>
                 <div className="space-y-2">
                   <label className="block text-xs text-muted">Nome do conjunto *<input className={`${inp} mt-1`} value={k.name} onChange={(e) => upd({ name: e.target.value })} placeholder="Ex.: Kit Ombrelone Elos 3,50 + Base" data-kit-name /></label>
                   <div className="flex gap-2">
@@ -297,15 +299,23 @@ export function LojistaSimulator({ rows, categories, kits: savedKits, ipi: saved
                   <p className="label mb-2">Itens do conjunto ({k.items.length}/{MAX_KIT_ITEMS})</p>
                   <ul className="space-y-2">
                     {parts.map(({ i, r }, n) => (
-                      <li key={n} className="flex flex-wrap items-center gap-2 sm:flex-nowrap" data-kit-item={n}>
+                      <li key={n} data-kit-item={n}><div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                         <span className="block h-10 w-10 shrink-0 overflow-hidden rounded border border-line bg-white">{r?.image && <img src={r.image} alt="" className="h-full w-full object-contain" />}</span>
                         <select className={`${inp} min-w-0 basis-[calc(100%-48px)] sm:flex-1 sm:basis-auto`} value={i.variantId} onChange={(e) => updItem(n, { variantId: e.target.value })} aria-label={`Item ${n + 1} do conjunto`}>
                           <option value="">Escolha o produto…</option>
                           {rows.map((o) => <option key={o.id} value={o.id}>{[o.code, o.name, o.variant].filter(Boolean).join(" · ")}</option>)}
                         </select>
-                        <input className={`${inp} !w-16 text-center`} inputMode="numeric" value={i.qty} aria-label={`Quantidade do item ${n + 1}`} onChange={(e) => updItem(n, { qty: Math.min(99, Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1)) })} />
+                        <input className={`${inp} !w-14 px-1 text-center`} inputMode="numeric" value={i.qty} aria-label={`Quantidade do item ${n + 1}`} onChange={(e) => updItem(n, { qty: Math.min(99, Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1)) })} />
+                        <label className="relative inline-flex w-[72px] shrink-0 items-center" title="IPI deste item no conjunto. Em branco: o IPI do produto na tabela acima.">
+                          <input className={`${inp} pr-6 text-right ${i.ipiPct != null ? "border-warning" : ""}`} inputMode="decimal" aria-label={`IPI do item ${n + 1}`} data-kit-ipi={n}
+                            placeholder={r ? String(ipiOf(r)).replace(".", ",") : "0"} defaultValue={i.ipiPct == null ? "" : String(i.ipiPct).replace(".", ",")} key={`${k.id}-${n}-${i.variantId}`}
+                            onBlur={(e) => { const t = e.target.value.replace(",", ".").replace(/[^\d.]/g, ""); const v = t === "" ? null : Math.min(100, Number(t)); if ((v ?? null) !== (i.ipiPct ?? null)) updItem(n, { ipiPct: v }); }}
+                            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+                          <span className="pointer-events-none absolute right-2 text-xs text-muted">%</span>
+                        </label>
                         <span className="ml-auto w-24 shrink-0 text-right text-xs tabular-nums sm:ml-0">{r ? (costs[n] != null ? <>{brl(costs[n]! * i.qty)}<span className="block text-[10px] text-muted">custo</span></> : <span className="text-danger">sem custo</span>) : ""}</span>
-                        <button type="button" className="h-10 px-1 text-danger" aria-label={`Remover item ${n + 1}`} onClick={() => upd({ items: k.items.filter((_, j) => j !== n) })}>×</button>
+                        <button type="button" className="h-10 px-1 text-danger" aria-label={`Remover item ${n + 1}`} onClick={() => upd({ items: k.items.filter((_, j) => j !== n) })}>×</button></div>
+                        {r && kipi.allocs[n] != null && <p className="mt-1 pl-12 text-[11px] text-muted" data-kit-ipi-line={n}>Valor no conjunto {brl(kipi.allocs[n])} · IPI {itemIpi[n].toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%{i.ipiPct != null ? " (deste conjunto)" : " (do produto)"} = {brl(kipi.ipi[n])}</p>}
                       </li>
                     ))}
                   </ul>
@@ -316,7 +326,7 @@ export function LojistaSimulator({ rows, categories, kits: savedKits, ipi: saved
                   {sumPrices != null && <div className="flex justify-between text-xs"><span className="text-muted">Soma dos preços avulsos</span><span className="tabular-nums">{brl(sumPrices)}</span></div>}
                   <div className="flex items-center justify-between gap-2"><span className="text-muted">Preço do conjunto</span><MoneyInput cents={k.priceCents} label={`Preço do conjunto ${k.name}`} placeholder="preço" onCommit={(c) => upd({ priceCents: c })} /></div>
                   <div className="flex justify-between text-xs"><span className="text-muted">Imposto + taxas ({pct(totalFees)})</span><span className="tabular-nums">{m ? `− ${brl(m.taxCents + m.otherCents)}` : "—"}</span></div>
-                  <div className="flex justify-between text-xs" title="Média do IPI dos itens, ponderada pelo valor de cada um"><span className="text-muted">+ IPI dos itens ({pct(ipiPct)} médio)</span><span className="tabular-nums">{tot ? brl(tot.ipiCents) : "—"}</span></div>
+                  <div className="flex justify-between text-xs" title="Soma do IPI de cada item, calculado sobre o valor do item no conjunto"><span className="text-muted">+ IPI dos itens ({ipiPct.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}% do conjunto)</span><span className="tabular-nums">{tot ? brl(tot.ipiCents) : "—"}</span></div>
                   <div className="flex justify-between font-medium" data-kit-total><span>Total p/ cliente (com IPI)</span><span className="tabular-nums">{tot ? brl(tot.totalCents) : "—"}</span></div>
                   <div className={`flex justify-between font-medium ${tone}`}><span>Lucro · margem</span><span className="tabular-nums" data-kit-margin>{m ? `${brl(m.profitCents)} · ${pct(m.marginPct)}` : "—"}</span></div>
                   {sumPrices != null && k.priceCents != null && k.priceCents < sumPrices && <p className="text-right text-xs text-muted">Desconto de {pct(((sumPrices - k.priceCents) / sumPrices) * 100)} sobre os itens avulsos</p>}
