@@ -3,6 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { margin, priceForMargin, feesPct, type Fees } from "@/modules/pricing/simulator-math";
 import type { SimRow } from "@/modules/pricing/simulator";
+import { saveKitsAction } from "@/modules/admin/lojista-actions";
+
+type KitItem = { variantId: string; qty: number };
+export type KitData = { id: string; name: string; code: string; description: string; items: KitItem[]; priceCents: number | null };
+const MAX_KIT_ITEMS = 3;
+const newId = () => `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 const KEY = "ombrelar:lojista-tabela";
 const brl = (c: number | null | undefined) => (c == null ? "—" : (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
@@ -45,13 +51,21 @@ function CostCell({ r, cost, tag, simulated, onCommit }: { r: SimRow; cost: numb
   );
 }
 
-export function LojistaSimulator({ rows, categories }: { rows: SimRow[]; categories: string[] }) {
+export function LojistaSimulator({ rows, categories, kits: savedKits }: { rows: SimRow[]; categories: string[]; kits: KitData[] }) {
   const [s, setS] = useState<State>(INITIAL);
   const [loaded, setLoaded] = useState(false);
   const [q, setQ] = useState(""); const [cat, setCat] = useState(""); const [onlyCost, setOnlyCost] = useState(false);
   const [bulkPct, setBulkPct] = useState("");
+  const [kits, setKits] = useState<KitData[]>(savedKits);
+  const [kitsDirty, setKitsDirty] = useState(false);
+  const [kitsMsg, setKitsMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [kitsBusy, setKitsBusy] = useState(false);
+  const byId = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
+  const editKits = (fn: (k: KitData[]) => KitData[]) => { setKits(fn); setKitsDirty(true); setKitsMsg(null); };
+  const saveKits = async () => { setKitsBusy(true); const r = await saveKitsAction(kits); setKitsBusy(false); if (!r.ok) return setKitsMsg({ ok: false, text: r.error }); setKitsDirty(false); setKitsMsg({ ok: true, text: "Conjuntos salvos." }); };
   const [pdfTitle, setPdfTitle] = useState("Tabela de preços");
   const [pdf, setPdf] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
+  const [withKits, setWithKits] = useState(true);
 
   // simulação fica salva só neste navegador
   useEffect(() => { try { const raw = localStorage.getItem(KEY); if (raw) setS({ ...INITIAL, ...JSON.parse(raw) }); } catch { /* sem armazenamento */ } setLoaded(true); }, []);
@@ -71,6 +85,13 @@ export function LojistaSimulator({ rows, categories }: { rows: SimRow[]; categor
   }, [rows, q, cat, onlyCost, s.costs, s.costSource]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const calc = list.map((r) => ({ r, cost: costOf(r), price: priceOf(r), m: margin(priceOf(r), costOf(r), fees), suggested: priceForMargin(costOf(r), fees, target) }));
+  const kitCalc = kits.map((k) => {
+    const parts = k.items.map((i) => ({ i, r: byId.get(i.variantId) ?? null }));
+    const costs = parts.map((x) => (x.r ? costOf(x.r) : null));
+    const cost = parts.length && costs.every((c) => c != null) ? parts.reduce((a, x, n) => a + costs[n]! * x.i.qty, 0) : null;
+    const sumPrices = parts.length && parts.every((x) => x.r && priceOf(x.r) != null) ? parts.reduce((a, x) => a + priceOf(x.r!)! * x.i.qty, 0) : null;
+    return { k, parts, costs, cost, sumPrices, m: margin(k.priceCents, cost, fees), suggested: priceForMargin(cost, fees, target) };
+  });
   const valid = calc.filter((c) => c.m);
   const sumPrice = valid.reduce((a, c) => a + c.price!, 0), sumProfit = valid.reduce((a, c) => a + c.m!.profitCents, 0);
   const losses = valid.filter((c) => c.m!.profitCents < 0).length, below = valid.filter((c) => c.m!.marginPct >= 0 && c.m!.marginPct < target).length;
@@ -78,8 +99,16 @@ export function LojistaSimulator({ rows, categories }: { rows: SimRow[]; categor
   const set = (patch: Partial<State>) => setS((x) => ({ ...x, ...patch }));
   const setPrice = (id: string, c: number | null) => setS((x) => { const p = { ...x.prices }; if (c == null) delete p[id]; else p[id] = c; return { ...x, prices: p }; });
   const setCost = (id: string, c: number | null) => setS((x) => { const p = { ...x.costs }; if (c == null) delete p[id]; else p[id] = c; return { ...x, costs: p }; });
-  const applyTarget = () => setS((x) => { const p = { ...x.prices }; for (const c of calc) if (c.suggested != null) p[c.r.id] = c.suggested; return { ...x, prices: p }; });
-  const applyBulk = () => { const k = 1 + parsePct(bulkPct) / 100; setS((x) => { const p = { ...x.prices }; for (const c of calc) if (c.price != null) p[c.r.id] = Math.round(c.price * k); return { ...x, prices: p }; }); setBulkPct(""); };
+  const applyTarget = () => {
+    setS((x) => { const p = { ...x.prices }; for (const c of calc) if (c.suggested != null) p[c.r.id] = c.suggested; return { ...x, prices: p }; });
+    if (kitCalc.some((c) => c.suggested != null)) editKits((ks) => ks.map((k) => { const c = kitCalc.find((x) => x.k.id === k.id); return c?.suggested != null ? { ...k, priceCents: c.suggested } : k; }));
+  };
+  const applyBulk = () => {
+    const f = 1 + parsePct(bulkPct) / 100;
+    setS((x) => { const p = { ...x.prices }; for (const c of calc) if (c.price != null) p[c.r.id] = Math.round(c.price * f); return { ...x, prices: p }; });
+    if (kits.some((k) => k.priceCents != null)) editKits((ks) => ks.map((k) => (k.priceCents != null ? { ...k, priceCents: Math.round(k.priceCents * f) } : k)));
+    setBulkPct("");
+  };
   const resetPrices = () => setS((x) => { const p = { ...x.prices }, co = { ...x.costs }; for (const c of calc) { delete p[c.r.id]; delete co[c.r.id]; } return { ...x, prices: p, costs: co }; });
 
   const csv = () => {
@@ -92,10 +121,11 @@ export function LojistaSimulator({ rows, categories }: { rows: SimRow[]; categor
 
   const gerarTabela = async () => {
     const items = calc.filter((c) => c.price != null && c.price > 0).map((c) => ({ id: c.r.id, priceCents: c.price! }));
-    if (!items.length) return setPdf({ busy: false, error: "Nenhum item com preço de venda nos filtros atuais." });
+    const kitsPdf = withKits ? kits.filter((k) => k.priceCents && k.items.length && k.name.trim().length >= 2).map((k) => ({ name: k.name, code: k.code, description: k.description, items: k.items, priceCents: k.priceCents! })) : [];
+    if (!items.length && !kitsPdf.length) return setPdf({ busy: false, error: "Nenhum item ou conjunto com preço de venda." });
     setPdf({ busy: true, error: null });
     try {
-      const res = await fetch("/api/admin/lojista-tabela/pdf", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: pdfTitle, items }) });
+      const res = await fetch("/api/admin/lojista-tabela/pdf", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: pdfTitle, items, kits: kitsPdf }) });
       if (!res.ok) { const j = await res.json().catch(() => ({})); return setPdf({ busy: false, error: j.error ?? "Não foi possível gerar o PDF." }); }
       const blob = await res.blob(), a = document.createElement("a");
       a.href = URL.createObjectURL(blob); a.download = res.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? "tabela.pdf"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -149,8 +179,9 @@ export function LojistaSimulator({ rows, categories }: { rows: SimRow[]; categor
       </div>
 
       <div className="card mb-4 flex flex-wrap items-end gap-3 border-l-4 border-l-brand p-4 text-sm" data-sim-pdf>
-        <div className="min-w-[220px] flex-1"><p className="font-medium">Gerar tabela em PDF</p><p className="text-xs text-muted">Com logo, cores e contatos da empresa: foto, nome, código, descrição e o valor de venda desta tela. Vale para os itens filtrados com preço.</p></div>
+        <div className="min-w-[220px] flex-1"><p className="font-medium">Gerar tabela em PDF</p><p className="text-xs text-muted">Com logo, cores e contatos da empresa: foto, nome, código, descrição e o valor de venda desta tela. Vale para os itens filtrados com preço; os conjuntos com preço saem numa seção própria.</p></div>
         <label className="block text-xs text-muted">Título<input className={`${inp} mt-1 !w-56`} value={pdfTitle} maxLength={80} onChange={(e) => setPdfTitle(e.target.value)} /></label>
+        <label className="flex h-10 items-center gap-2"><input type="checkbox" checked={withKits} onChange={(e) => setWithKits(e.target.checked)} />Incluir conjuntos</label>
         <button type="button" className="h-10 rounded bg-accent px-5 text-accent-ink" onClick={gerarTabela} disabled={pdf.busy} data-sim-gerar>{pdf.busy ? "Gerando…" : "Gerar tabela"}</button>
         {pdf.error && <p className="w-full text-xs text-danger" role="alert">{pdf.error}</p>}
       </div>
@@ -199,6 +230,66 @@ export function LojistaSimulator({ rows, categories }: { rows: SimRow[]; categor
         </table>
         {calc.length === 0 && <p className="p-8 text-center text-sm text-muted">Nenhum item com esses filtros.</p>}
       </div>
+
+      <section className="mt-10" aria-labelledby="sim-conjuntos" data-sim-kits>
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+          <div><h2 id="sim-conjuntos" className="font-sans text-xl font-medium">Conjuntos</h2>
+            <p className="text-sm text-muted">Monte conjuntos para vender com até {MAX_KIT_ITEMS} itens. O custo é a soma dos custos dos itens; imposto e taxas em % saem do preço do conjunto.</p></div>
+          <div className="flex flex-wrap items-center gap-2">
+            {kitsMsg && <span className={`text-sm ${kitsMsg.ok ? "text-success" : "text-danger"}`} role="status">{kitsMsg.text}</span>}
+            {kitsDirty && !kitsMsg && <span className="text-sm text-warning">Alterações não salvas</span>}
+            <button type="button" className="h-10 rounded border border-line px-4 text-sm hover:bg-ink/5" onClick={() => editKits((ks) => [...ks, { id: newId(), name: "", code: "", description: "", items: [{ variantId: "", qty: 1 }], priceCents: null }])} data-kit-new>+ Novo conjunto</button>
+            <button type="button" className="h-10 rounded bg-accent px-4 text-sm text-accent-ink disabled:opacity-50" disabled={!kitsDirty || kitsBusy} onClick={saveKits} data-kit-save>{kitsBusy ? "Salvando…" : "Salvar conjuntos"}</button>
+          </div>
+        </div>
+        {kits.length === 0 && <p className="card p-8 text-center text-sm text-muted">Nenhum conjunto. Clique em “+ Novo conjunto” para montar, por exemplo, ombrelone + base + capa.</p>}
+        <ul className="space-y-3">
+          {kitCalc.map(({ k, parts, costs, cost, sumPrices, m, suggested }, ki) => {
+            const tone = !m ? "" : m.profitCents < 0 ? "text-danger" : m.marginPct < target ? "text-warning" : "text-success";
+            const upd = (patch: Partial<KitData>) => editKits((ks) => ks.map((x) => (x.id === k.id ? { ...x, ...patch } : x)));
+            const updItem = (n: number, patch: Partial<KitItem>) => upd({ items: k.items.map((it, j) => (j === n ? { ...it, ...patch } : it)) });
+            return (
+              <li key={k.id} className="card grid gap-4 p-4 xl:grid-cols-[1.1fr_1.6fr_1fr]" data-kit={ki}>
+                <div className="space-y-2">
+                  <label className="block text-xs text-muted">Nome do conjunto *<input className={`${inp} mt-1`} value={k.name} onChange={(e) => upd({ name: e.target.value })} placeholder="Ex.: Kit Ombrelone Elos 3,50 + Base" data-kit-name /></label>
+                  <div className="flex gap-2">
+                    <label className="block w-32 text-xs text-muted">Código<input className={`${inp} mt-1`} value={k.code} onChange={(e) => upd({ code: e.target.value })} placeholder="KIT-001" /></label>
+                    <label className="block flex-1 text-xs text-muted">Descrição (vai no PDF)<input className={`${inp} mt-1`} value={k.description} onChange={(e) => upd({ description: e.target.value })} /></label>
+                  </div>
+                  <button type="button" className="text-xs text-danger hover:underline" onClick={() => editKits((ks) => ks.filter((x) => x.id !== k.id))}>Excluir conjunto</button>
+                </div>
+                <div>
+                  <p className="label mb-2">Itens do conjunto ({k.items.length}/{MAX_KIT_ITEMS})</p>
+                  <ul className="space-y-2">
+                    {parts.map(({ i, r }, n) => (
+                      <li key={n} className="flex flex-wrap items-center gap-2 sm:flex-nowrap" data-kit-item={n}>
+                        <span className="block h-10 w-10 shrink-0 overflow-hidden rounded border border-line bg-white">{r?.image && <img src={r.image} alt="" className="h-full w-full object-contain" />}</span>
+                        <select className={`${inp} min-w-0 basis-[calc(100%-48px)] sm:flex-1 sm:basis-auto`} value={i.variantId} onChange={(e) => updItem(n, { variantId: e.target.value })} aria-label={`Item ${n + 1} do conjunto`}>
+                          <option value="">Escolha o produto…</option>
+                          {rows.map((o) => <option key={o.id} value={o.id}>{[o.code, o.name, o.variant].filter(Boolean).join(" · ")}</option>)}
+                        </select>
+                        <input className={`${inp} !w-16 text-center`} inputMode="numeric" value={i.qty} aria-label={`Quantidade do item ${n + 1}`} onChange={(e) => updItem(n, { qty: Math.min(99, Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1)) })} />
+                        <span className="ml-auto w-24 shrink-0 text-right text-xs tabular-nums sm:ml-0">{r ? (costs[n] != null ? <>{brl(costs[n]! * i.qty)}<span className="block text-[10px] text-muted">custo</span></> : <span className="text-danger">sem custo</span>) : ""}</span>
+                        <button type="button" className="h-10 px-1 text-danger" aria-label={`Remover item ${n + 1}`} onClick={() => upd({ items: k.items.filter((_, j) => j !== n) })}>×</button>
+                      </li>
+                    ))}
+                  </ul>
+                  {k.items.length < MAX_KIT_ITEMS && <button type="button" className="link mt-2 text-sm" onClick={() => upd({ items: [...k.items, { variantId: "", qty: 1 }] })} data-kit-add-item>+ Adicionar item</button>}
+                </div>
+                <div className="space-y-1.5 text-sm">
+                  <div className="flex justify-between"><span className="text-muted">Custo do conjunto</span><b className="tabular-nums">{brl(cost)}</b></div>
+                  {sumPrices != null && <div className="flex justify-between text-xs"><span className="text-muted">Soma dos preços avulsos</span><span className="tabular-nums">{brl(sumPrices)}</span></div>}
+                  <div className="flex items-center justify-between gap-2"><span className="text-muted">Preço do conjunto</span><MoneyInput cents={k.priceCents} label={`Preço do conjunto ${k.name}`} placeholder="preço" onCommit={(c) => upd({ priceCents: c })} /></div>
+                  <div className="flex justify-between text-xs"><span className="text-muted">Imposto + taxas ({pct(totalFees)})</span><span className="tabular-nums">{m ? `− ${brl(m.taxCents + m.otherCents)}` : "—"}</span></div>
+                  <div className={`flex justify-between font-medium ${tone}`}><span>Lucro · margem</span><span className="tabular-nums" data-kit-margin>{m ? `${brl(m.profitCents)} · ${pct(m.marginPct)}` : "—"}</span></div>
+                  {sumPrices != null && k.priceCents != null && k.priceCents < sumPrices && <p className="text-right text-xs text-muted">Desconto de {pct(((sumPrices - k.priceCents) / sumPrices) * 100)} sobre os itens avulsos</p>}
+                  <div className="flex justify-between text-xs"><span className="text-muted">Preço p/ {pct(target)}</span>{suggested != null ? <button type="button" className="link tabular-nums" onClick={() => upd({ priceCents: suggested })}>{brl(suggested)}</button> : <span>—</span>}</div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
     </>
   );
 }

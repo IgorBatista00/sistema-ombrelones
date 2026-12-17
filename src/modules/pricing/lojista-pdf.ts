@@ -5,7 +5,9 @@ import { formatBRL } from "@/lib/money";
 
 /** Tabela "Lojista" em PDF com a identidade da marca: logo, azul-marinho, laranja, contatos e link do site. */
 export type LojistaPdfRow = { code: string; name: string; variant: string | null; description: string | null; image: string | null; priceCents: number };
+export type LojistaPdfKit = { name: string; code: string; description: string; parts: { name: string; qty: number; image: string | null }[]; priceCents: number };
 export type LojistaPdfOptions = {
+  kits?: LojistaPdfKit[];
   brand: string; title: string; generatedAt: Date; logoPng: Uint8Array | null;
   contacts: { phone: string | null; whatsapp: string | null; email: string | null; instagram: string | null; site: string; address: string | null };
   note?: string; fetchImage: (url: string) => Promise<Uint8Array | null>;
@@ -50,7 +52,8 @@ export async function buildLojistaPdf(rows: LojistaPdfRow[], o: LojistaPdfOption
 
   const logo = o.logoPng ? await doc.embedPng(o.logoPng).catch(() => null) : null;
   const images = new Map<string, PDFImage | null>();
-  await Promise.all([...new Set(rows.map((r) => r.image).filter(Boolean) as string[])].map(async (url) => {
+  const kits = o.kits ?? [];
+  await Promise.all([...new Set([...rows.map((r) => r.image), ...kits.flatMap((k) => k.parts.map((p) => p.image))].filter(Boolean) as string[])].map(async (url) => {
     try {
       const bytes = await o.fetchImage(url); if (!bytes) return images.set(url, null);
       const thumb = await sharp(bytes).rotate().resize(300, 300, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#ffffff" }).jpeg({ quality: 82 }).toBuffer();
@@ -63,7 +66,7 @@ export async function buildLojistaPdf(rows: LojistaPdfRow[], o: LojistaPdfOption
   const pages: PDFPage[] = [];
   let page!: PDFPage, y = 0;
 
-  const header = (first: boolean) => {
+  const header = (first: boolean, section = "Valor de venda") => {
     page = doc.addPage([W, H]); pages.push(page);
     const bandH = first ? 104 : 46;
     page.drawRectangle({ x: 0, y: H - bandH, width: W, height: bandH, color: NAVY });
@@ -93,7 +96,7 @@ export async function buildLojistaPdf(rows: LojistaPdfRow[], o: LojistaPdfOption
     // cabeçalho da tabela
     const h = 20; page.drawRectangle({ x: M, y: y - h, width: inner, height: h, color: TINT });
     const th = (t: string, x: number, w: number, right = false) => { const s = safe(t.toUpperCase(), bold), tw = bold.widthOfTextAtSize(s, 7.5); page.drawText(s, { x: right ? x + w - 8 - tw : x + 8, y: y - 13.5, size: 7.5, font: bold, color: NAVY }); };
-    th("Foto", M, PH); th("Produto", M + PH, cProd); th("Descrição", M + PH + cProd, cDesc); th("Valor de venda", M + PH + cProd + cDesc, cPrice, true);
+    th("Foto", M, PH); th(section === "Conjunto" ? "Conjunto" : "Produto", M + PH, cProd); th(section === "Conjunto" ? "Itens e descrição" : "Descrição", M + PH + cProd, cDesc); th(section === "Conjunto" ? "Valor do conjunto" : "Valor de venda", M + PH + cProd + cDesc, cPrice, true);
     y -= h;
   };
   header(true);
@@ -121,7 +124,50 @@ export async function buildLojistaPdf(rows: LojistaPdfRow[], o: LojistaPdfOption
     page.drawRectangle({ x: x + cPrice - 8 - pw, y: y - 23, width: pw, height: 1.5, color: ORANGE });
     y -= rowH;
   });
-  if (!rows.length) page.drawText("Nenhum produto com preço de venda para listar.", { x: M, y: y - 24, size: 10, font: bold, color: NAVY });
+  if (!rows.length && !kits.length) page.drawText("Nenhum produto com preço de venda para listar.", { x: M, y: y - 24, size: 10, font: bold, color: NAVY });
+
+  // ---- seção Conjuntos ----
+  const drawSectionTitle = () => {
+    page.drawRectangle({ x: M, y: y - 26, width: 4, height: 18, color: ORANGE });
+    page.drawText("Conjuntos", { x: M + 12, y: y - 21, size: 13, font: bold, color: NAVY });
+    y -= 32;
+    const h = 20; page.drawRectangle({ x: M, y: y - h, width: inner, height: h, color: TINT });
+    const th = (t: string, x: number, w: number, right = false) => { const s2 = safe(t.toUpperCase(), bold), tw = bold.widthOfTextAtSize(s2, 7.5); page.drawText(s2, { x: right ? x + w - 8 - tw : x + 8, y: y - 13.5, size: 7.5, font: bold, color: NAVY }); };
+    th("Fotos", M, PH); th("Conjunto", M + PH, cProd); th("Itens e descrição", M + PH + cProd, cDesc); th("Valor do conjunto", M + PH + cProd + cDesc, cPrice, true);
+    y -= h;
+  };
+  if (kits.length) {
+    if (rows.length) { if (y - 120 < M + 28) header(false, "Conjunto"); else { y -= 18; drawSectionTitle(); } } else drawSectionTitle();
+    kits.forEach((k, idx) => {
+      const nameL = wrap(k.name, bold, 9.5, cProd - 16, 3);
+      const itemL = k.parts.flatMap((p) => wrap(`${p.qty}x ${p.name}`, font, 8, cDesc - 16, 2));
+      const descL = k.description ? wrap(plain(k.description), font, 7.5, cDesc - 16, 3) : [];
+      const textH = Math.max(nameL.length * 12 + (k.code ? 16 : 4), itemL.length * 10.5 + descL.length * 9.5 + (descL.length ? 4 : 0)) + 14;
+      const rowH = Math.max(textH, PH + 2);
+      if (y - rowH < M + 28) header(false, "Conjunto");
+      if (idx % 2 === 1) page.drawRectangle({ x: M, y: y - rowH, width: inner, height: rowH, color: rgb(0.985, 0.988, 0.994) });
+      page.drawLine({ start: { x: M, y: y - rowH }, end: { x: M + inner, y: y - rowH }, thickness: 0.6, color: LINE });
+      // até 3 fotos: grade 2x2 dentro da célula
+      const cell = (PH - 14) / 2;
+      k.parts.slice(0, 3).forEach((p, i) => {
+        const cx = M + 5 + (i % 2) * (cell + 4), cy = y - 5 - cell - Math.floor(i / 2) * (cell + 4);
+        const img = p.image ? images.get(p.image) : null;
+        if (img) { const s2 = Math.min(cell / img.width, cell / img.height); const w = img.width * s2, h = img.height * s2; page.drawImage(img, { x: cx + (cell - w) / 2, y: cy + (cell - h) / 2, width: w, height: h }); }
+        else page.drawRectangle({ x: cx, y: cy, width: cell, height: cell, borderColor: LINE, borderWidth: 0.5, color: OFF });
+      });
+      let x = M + PH;
+      nameL.forEach((ln, i) => page.drawText(ln, { x: x + 8, y: y - 17 - i * 12, size: 9.5, font: bold, color: NAVY }));
+      if (k.code) page.drawText(safe(`Cód. ${k.code}`, font), { x: x + 8, y: y - 17 - nameL.length * 12 - 2, size: 8, font, color: MUTED });
+      x += cProd;
+      itemL.forEach((ln, i) => page.drawText(ln, { x: x + 8, y: y - 16 - i * 10.5, size: 8, font, color: rgb(0.2, 0.24, 0.32) }));
+      descL.forEach((ln, i) => page.drawText(ln, { x: x + 8, y: y - 16 - itemL.length * 10.5 - 4 - i * 9.5, size: 7.5, font, color: MUTED }));
+      x += cDesc;
+      const price = safe(formatBRL(k.priceCents), bold), pw = bold.widthOfTextAtSize(price, 11.5);
+      page.drawText(price, { x: x + cPrice - 8 - pw, y: y - 19, size: 11.5, font: bold, color: NAVY });
+      page.drawRectangle({ x: x + cPrice - 8 - pw, y: y - 23, width: pw, height: 1.5, color: ORANGE });
+      y -= rowH;
+    });
+  }
   if (o.note) { if (y - 30 < M + 28) header(false); wrap(o.note, font, 8, inner).forEach((ln, i) => page.drawText(ln, { x: M, y: y - 18 - i * 11, size: 8, font, color: MUTED })); }
 
   pages.forEach((p, i) => {

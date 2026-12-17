@@ -1,0 +1,43 @@
+import "server-only";
+import { z } from "zod";
+import type { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { AppError } from "@/lib/errors";
+
+/** Conjuntos da aba Lojista Tabela (até 3 itens cada). Ficam salvos no sistema para aparecer em qualquer computador. */
+export const MAX_KIT_ITEMS = 3;
+const kitSchema = z.object({
+  id: z.string().min(1).max(40),
+  name: z.string().trim().max(120),
+  code: z.string().trim().max(40).optional().default(""),
+  description: z.string().trim().max(600).optional().default(""),
+  items: z.array(z.object({ variantId: z.string().min(1).max(40), qty: z.number().int().min(1).max(99) })).max(MAX_KIT_ITEMS, `Cada conjunto pode ter até ${MAX_KIT_ITEMS} itens.`),
+  priceCents: z.number().int().positive().max(1_000_000_000).nullable().optional().default(null),
+});
+export type Kit = z.infer<typeof kitSchema>;
+const KEY = "lojistaKits";
+
+export async function getKits(): Promise<Kit[]> {
+  const s = await db.setting.findUnique({ where: { key: KEY } }).catch(() => null);
+  const p = z.array(kitSchema).safeParse(s?.value ?? []);
+  return p.success ? p.data : [];
+}
+
+export async function saveKits(actorId: string, raw: unknown) {
+  const p = z.array(kitSchema).max(200).safeParse(raw);
+  if (!p.success) throw new AppError("VALIDATION", p.error.issues[0]?.message ?? "Conjunto inválido.", 422);
+  p.data.forEach((k, i) => {
+    if (k.name.length < 2) throw new AppError("VALIDATION", `Dê um nome ao conjunto ${i + 1}.`, 422);
+    if (!k.items.length) throw new AppError("VALIDATION", `Escolha pelo menos um item no conjunto "${k.name}".`, 422);
+  });
+  const ids = [...new Set(p.data.flatMap((k) => k.items.map((i) => i.variantId)))];
+  const found = new Set((await db.productVariant.findMany({ where: { id: { in: ids } }, select: { id: true } })).map((v) => v.id));
+  const missing = p.data.find((k) => k.items.some((i) => !found.has(i.variantId)));
+  if (missing) throw new AppError("VALIDATION", `Um item do conjunto "${missing.name}" não existe mais no cadastro. Escolha outro.`, 422);
+  const value = p.data as unknown as Prisma.InputJsonValue;
+  await db.$transaction([
+    db.setting.upsert({ where: { key: KEY }, update: { value, updatedBy: actorId }, create: { key: KEY, value, updatedBy: actorId } }),
+    db.auditLog.create({ data: { actorId, action: "lojista.kits", entity: "Setting", entityId: KEY, after: { kits: p.data.length } } }),
+  ]);
+  return p.data;
+}
