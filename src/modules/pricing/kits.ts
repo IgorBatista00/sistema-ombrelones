@@ -41,3 +41,26 @@ export async function saveKits(actorId: string, raw: unknown) {
   ]);
   return p.data;
 }
+
+// ---------------------------------------------------------------------
+// IPI por produto (alíquota de cada produto; não é padrão para todos)
+// ---------------------------------------------------------------------
+const IPI_KEY = "lojistaIpi";
+export async function getIpiMap(): Promise<Record<string, number>> {
+  const s = await db.setting.findUnique({ where: { key: IPI_KEY } }).catch(() => null);
+  const v = (s?.value ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(v).filter(([, n]) => typeof n === "number" && n >= 0 && n <= 100)) as Record<string, number>;
+}
+export async function setProductIpi(actorId: string, productId: string, pct: number | null) {
+  if (pct != null && (!Number.isFinite(pct) || pct < 0 || pct > 100)) throw new AppError("VALIDATION", "IPI deve ficar entre 0% e 100%.", 422);
+  const product = await db.product.findUnique({ where: { id: productId }, select: { id: true } });
+  if (!product) throw new AppError("NOT_FOUND", "Produto não encontrado.", 404);
+  await db.$transaction(async (tx) => {
+    const cur = await tx.setting.findUnique({ where: { key: IPI_KEY } });
+    const map = { ...((cur?.value ?? {}) as Record<string, number>) };
+    if (pct == null) delete map[productId]; else map[productId] = Math.round(pct * 100) / 100;
+    const value = map as unknown as Prisma.InputJsonValue;
+    await tx.setting.upsert({ where: { key: IPI_KEY }, update: { value, updatedBy: actorId }, create: { key: IPI_KEY, value, updatedBy: actorId } });
+    await tx.auditLog.create({ data: { actorId, action: "lojista.ipi", entity: "Product", entityId: productId, after: { ipiPct: pct } } });
+  });
+}
