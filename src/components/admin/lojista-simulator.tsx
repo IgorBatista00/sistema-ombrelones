@@ -1,0 +1,168 @@
+"use client";
+/* eslint-disable @next/next/no-img-element */
+import { useEffect, useMemo, useState } from "react";
+import { margin, priceForMargin, feesPct, type Fees } from "@/modules/pricing/simulator-math";
+import type { SimRow } from "@/modules/pricing/simulator";
+
+const KEY = "ombrelar:lojista-tabela";
+const brl = (c: number | null | undefined) => (c == null ? "—" : (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
+const num = (c: number) => (c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const parseMoney = (s: string): number | null => {
+  const t = s.replace(/[^\d,.-]/g, "").trim(); if (!t) return null;
+  const v = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
+  return Number.isFinite(v) && v >= 0 ? Math.round(v * 100) : null;
+};
+const parsePct = (s: string) => { const v = Number(s.replace(",", ".").replace(/[^\d.-]/g, "")); return Number.isFinite(v) ? v : 0; };
+const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+
+type State = { taxPct: string; others: { name: string; pct: string }[]; target: string; costSource: "medio" | "cadastro"; prices: Record<string, number>; costs: Record<string, number> };
+const INITIAL: State = { taxPct: "", others: [{ name: "Cartão / maquininha", pct: "" }, { name: "Comissão", pct: "" }], target: "30", costSource: "medio", prices: {}, costs: {} };
+
+/** Campo de dinheiro: edita como texto e só grava ao sair do campo (Enter também). */
+function MoneyInput({ cents, onCommit, label, placeholder }: { cents: number | null; onCommit: (c: number | null) => void; label: string; placeholder?: string }) {
+  const [v, setV] = useState(cents == null ? "" : num(cents));
+  useEffect(() => setV(cents == null ? "" : num(cents)), [cents]);
+  return (
+    <span className="relative inline-flex w-full min-w-[110px] max-w-[150px] items-center">
+      <span className="pointer-events-none absolute left-2 text-xs text-muted">R$</span>
+      <input inputMode="decimal" aria-label={label} placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value)}
+        onBlur={() => onCommit(parseMoney(v))} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+        className="h-9 w-full rounded border border-line bg-surface pl-8 pr-2 text-right text-sm tabular-nums focus:border-ink focus:outline-none" />
+    </span>
+  );
+}
+
+export function LojistaSimulator({ rows, categories }: { rows: SimRow[]; categories: string[] }) {
+  const [s, setS] = useState<State>(INITIAL);
+  const [loaded, setLoaded] = useState(false);
+  const [q, setQ] = useState(""); const [cat, setCat] = useState(""); const [onlyCost, setOnlyCost] = useState(false);
+  const [bulkPct, setBulkPct] = useState("");
+
+  // simulação fica salva só neste navegador
+  useEffect(() => { try { const raw = localStorage.getItem(KEY); if (raw) setS({ ...INITIAL, ...JSON.parse(raw) }); } catch { /* sem armazenamento */ } setLoaded(true); }, []);
+  useEffect(() => { if (loaded) try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* sem armazenamento */ } }, [s, loaded]);
+
+  const fees: Fees = { taxPct: parsePct(s.taxPct), others: s.others.map((o) => ({ name: o.name, pct: parsePct(o.pct) })) };
+  const totalFees = feesPct(fees);
+  const target = parsePct(s.target);
+  const costOf = (r: SimRow) => s.costs[r.id] ?? (s.costSource === "medio" ? r.avgCostCents ?? r.costFinalCents : r.costFinalCents ?? r.avgCostCents);
+  const costTag = (r: SimRow) => (s.costs[r.id] != null ? "simulado" : s.costSource === "medio" ? (r.avgCostCents != null ? "custo médio" : r.costFinalCents != null ? "do cadastro (sem custo médio)" : null) : r.costFinalCents != null ? "do cadastro" : r.avgCostCents != null ? "custo médio (sem custo no cadastro)" : null);
+  const priceOf = (r: SimRow) => s.prices[r.id] ?? r.sitePriceCents;
+
+  const list = useMemo(() => {
+    const t = q.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+    return rows.filter((r) => (!cat || r.category === cat) && (!onlyCost || costOf(r) != null) &&
+      (!t || `${r.code} ${r.sku} ${r.name} ${r.variant ?? ""}`.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").includes(t)));
+  }, [rows, q, cat, onlyCost, s.costs, s.costSource]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const calc = list.map((r) => ({ r, cost: costOf(r), price: priceOf(r), m: margin(priceOf(r), costOf(r), fees), suggested: priceForMargin(costOf(r), fees, target) }));
+  const valid = calc.filter((c) => c.m);
+  const sumPrice = valid.reduce((a, c) => a + c.price!, 0), sumProfit = valid.reduce((a, c) => a + c.m!.profitCents, 0);
+  const losses = valid.filter((c) => c.m!.profitCents < 0).length, below = valid.filter((c) => c.m!.marginPct >= 0 && c.m!.marginPct < target).length;
+
+  const set = (patch: Partial<State>) => setS((x) => ({ ...x, ...patch }));
+  const setPrice = (id: string, c: number | null) => setS((x) => { const p = { ...x.prices }; if (c == null) delete p[id]; else p[id] = c; return { ...x, prices: p }; });
+  const setCost = (id: string, c: number | null) => setS((x) => { const p = { ...x.costs }; if (c == null) delete p[id]; else p[id] = c; return { ...x, costs: p }; });
+  const applyTarget = () => setS((x) => { const p = { ...x.prices }; for (const c of calc) if (c.suggested != null) p[c.r.id] = c.suggested; return { ...x, prices: p }; });
+  const applyBulk = () => { const k = 1 + parsePct(bulkPct) / 100; setS((x) => { const p = { ...x.prices }; for (const c of calc) if (c.price != null) p[c.r.id] = Math.round(c.price * k); return { ...x, prices: p }; }); setBulkPct(""); };
+  const resetPrices = () => setS((x) => { const p = { ...x.prices }, co = { ...x.costs }; for (const c of calc) { delete p[c.r.id]; delete co[c.r.id]; } return { ...x, prices: p, costs: co }; });
+
+  const csv = () => {
+    const head = ["Código", "SKU", "Produto", "Variação", "Categoria", "Custo", "Origem do custo", "Preço do site", "Preço simulado", "Imposto R$", "Outras taxas R$", "Lucro R$", "Margem %", `Preço p/ ${pct(target)}`];
+    const lines = calc.map(({ r, cost, price, m, suggested }) => [r.code, r.sku, r.name, r.variant ?? "", r.category, cost != null ? num(cost) : "", costTag(r) ?? "", r.sitePriceCents != null ? num(r.sitePriceCents) : "", price != null ? num(price) : "",
+      m ? num(m.taxCents) : "", m ? num(m.otherCents) : "", m ? num(m.profitCents) : "", m ? m.marginPct.toFixed(1).replace(".", ",") : "", suggested != null ? num(suggested) : ""]);
+    const body = [`Imposto ${pct(fees.taxPct)}; ${fees.others.filter((o) => o.pct).map((o) => `${o.name || "Taxa"} ${pct(o.pct)}`).join("; ")}`, head.join(";"), ...lines.map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";"))].join("\r\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + body], { type: "text/csv;charset=utf-8" })); a.download = "lojista-tabela-simulacao.csv"; a.click(); URL.revokeObjectURL(a.href);
+  };
+
+  const inp = "h-10 w-full rounded border border-line bg-surface px-3 text-sm focus:border-ink focus:outline-none";
+  return (
+    <>
+      <section className="card mb-4 p-5" data-sim-fees>
+        <div className="grid gap-5 lg:grid-cols-[1fr_1.6fr_1fr]">
+          <div>
+            <p className="label mb-2">Imposto</p>
+            <label className="block text-xs text-muted">Imposto sobre a venda (%)
+              <input className={`${inp} mt-1`} inputMode="decimal" value={s.taxPct} onChange={(e) => set({ taxPct: e.target.value })} placeholder="Ex.: 8,5" data-sim-tax /></label>
+            <label className="mt-3 block text-xs text-muted">Custo usado
+              <select className={`${inp} mt-1`} value={s.costSource} onChange={(e) => set({ costSource: e.target.value as State["costSource"] })} aria-label="Custo usado">
+                <option value="medio">Custo médio do Estoque</option><option value="cadastro">Custo final do cadastro do produto</option>
+              </select></label>
+          </div>
+          <div>
+            <p className="label mb-2">Outras taxas (%)</p>
+            <ul className="space-y-2">
+              {s.others.map((o, i) => (
+                <li key={i} className="flex gap-2">
+                  <input className={inp} value={o.name} placeholder="Nome da taxa" aria-label={`Nome da taxa ${i + 1}`} onChange={(e) => set({ others: s.others.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)) })} />
+                  <input className={`${inp} !w-28 text-right`} inputMode="decimal" value={o.pct} placeholder="%" aria-label={`Percentual da taxa ${i + 1}`} data-sim-fee={i} onChange={(e) => set({ others: s.others.map((x, k) => (k === i ? { ...x, pct: e.target.value } : x)) })} />
+                  <button type="button" className="h-10 shrink-0 px-2 text-sm text-danger" aria-label={`Remover taxa ${i + 1}`} onClick={() => set({ others: s.others.filter((_, k) => k !== i) })}>×</button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="link mt-2 text-sm" onClick={() => set({ others: [...s.others, { name: "", pct: "" }] })} data-sim-add-fee>+ Adicionar taxa</button>
+          </div>
+          <div>
+            <p className="label mb-2">Resumo</p>
+            <p className="text-sm">Imposto + taxas: <b className="tabular-nums">{pct(totalFees)}</b> do preço</p>
+            <label className="mt-3 block text-xs text-muted">Margem desejada (%)
+              <input className={`${inp} mt-1`} inputMode="decimal" value={s.target} onChange={(e) => set({ target: e.target.value })} data-sim-target /></label>
+            {totalFees + target >= 100 && <p className="mt-1 text-xs text-danger">Imposto + taxas + margem passam de 100%: não há preço possível.</p>}
+          </div>
+        </div>
+      </section>
+
+      <div className="kpis mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-sim-summary>
+        <div className="card p-4"><p className="label">Itens na simulação</p><p className="mt-1 text-xl font-medium">{list.length}</p><p className="text-xs text-muted">{list.length - valid.length} sem custo ou sem preço</p></div>
+        <div className="card p-4"><p className="label">Margem média</p><p className={`mt-1 text-xl font-medium ${sumProfit < 0 ? "text-danger" : ""}`}>{sumPrice ? pct((sumProfit / sumPrice) * 100) : "—"}</p><p className="text-xs text-muted">Ponderada pelo preço (1 unidade de cada)</p></div>
+        <div className="card p-4"><p className="label">Lucro somado</p><p className="mt-1 text-xl font-medium">{brl(sumProfit)}</p><p className="text-xs text-muted">Vendendo 1 unidade de cada item</p></div>
+        <div className="card p-4"><p className="label">Abaixo da meta</p><p className={`mt-1 text-xl font-medium ${losses ? "text-danger" : ""}`}>{below + losses}</p><p className="text-xs text-muted">{losses} com prejuízo · meta {pct(target)}</p></div>
+      </div>
+
+      <div className="card mb-4 flex flex-wrap items-end gap-3 p-4 text-sm" data-sim-tools>
+        <label className="block min-w-[200px] flex-1 text-xs text-muted">Buscar<input className={`${inp} mt-1`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Código, SKU ou nome" /></label>
+        <label className="block text-xs text-muted">Categoria<select className={`${inp} mt-1`} value={cat} onChange={(e) => setCat(e.target.value)}><option value="">Todas</option>{categories.map((c) => <option key={c}>{c}</option>)}</select></label>
+        <label className="flex h-10 items-center gap-2"><input type="checkbox" checked={onlyCost} onChange={(e) => setOnlyCost(e.target.checked)} />Só com custo</label>
+        <div className="flex items-end gap-2">
+          <button type="button" className="h-10 rounded bg-accent px-3 text-accent-ink" onClick={applyTarget} disabled={totalFees + target >= 100} data-sim-apply-target>Preços pela margem de {pct(target)}</button>
+          <label className="block text-xs text-muted">Reajustar preços (%)<input className={`${inp} mt-1 !w-24`} inputMode="decimal" value={bulkPct} onChange={(e) => setBulkPct(e.target.value)} placeholder="Ex.: 5 ou -3" /></label>
+          <button type="button" className="h-10 rounded border border-line px-3 hover:bg-ink/5" onClick={applyBulk} disabled={!parsePct(bulkPct)} data-sim-bulk>Aplicar</button>
+        </div>
+        <div className="ml-auto flex gap-2">
+          <button type="button" className="h-10 rounded border border-line px-3 hover:bg-ink/5" onClick={resetPrices} data-sim-reset>Voltar aos valores do sistema</button>
+          <button type="button" className="h-10 rounded border border-line px-3 hover:bg-ink/5" onClick={csv}>Baixar planilha (CSV)</button>
+        </div>
+        <p className="w-full text-xs text-muted">Simulação: nada aqui muda preços, custos ou outras abas. Ajustes ficam guardados só neste navegador. Ações acima valem para os itens filtrados.</p>
+      </div>
+
+      <div className="card overflow-x-auto">
+        <table className="w-full text-left text-sm" data-sim-table>
+          <thead className="border-b border-line text-[11px] uppercase tracking-label text-muted">
+            <tr>{["Foto", "Produto", "Custo", "Preço do site", "Preço de venda", "Imposto + taxas", "Lucro", "Margem", `Preço p/ ${pct(target)}`].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 font-normal">{h}</th>)}</tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {calc.map(({ r, cost, price, m, suggested }) => {
+              const tone = !m ? "" : m.profitCents < 0 ? "text-danger" : m.marginPct < target ? "text-warning" : "text-success";
+              return (
+                <tr key={r.id} data-sim-row={r.sku}>
+                  <td className="px-3 py-2"><span className="block h-12 w-12 overflow-hidden rounded border border-line bg-white">{r.image && <img src={r.image} alt="" className="h-full w-full object-contain" loading="lazy" />}</span></td>
+                  <td className="min-w-[200px] max-w-[300px] px-3 py-2"><p className="font-medium leading-snug">{r.name}</p><p className="text-xs text-muted">{[r.code, r.variant, r.category].filter(Boolean).join(" · ")}</p></td>
+                  <td className="px-3 py-2" data-stack="1"><MoneyInput cents={cost ?? null} label={`Custo de ${r.name}`} placeholder="sem custo" onCommit={(c) => setCost(r.id, c != null && c !== (s.costSource === "medio" ? r.avgCostCents ?? r.costFinalCents : r.costFinalCents ?? r.avgCostCents) ? c : null)} />
+                    <p className={`mt-0.5 text-[11px] ${s.costs[r.id] != null ? "text-warning" : "text-muted"}`}>{costTag(r) ?? "Informe o custo"}</p></td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted">{brl(r.sitePriceCents)}</td>
+                  <td className="px-3 py-2" data-stack="1"><MoneyInput cents={price ?? null} label={`Preço de venda de ${r.name}`} placeholder="preço" onCommit={(c) => setPrice(r.id, c != null && c !== r.sitePriceCents ? c : null)} />
+                    {s.prices[r.id] != null && <p className="mt-0.5 text-[11px] text-warning">simulado</p>}</td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{m ? <>{brl(m.taxCents + m.otherCents)}<p className="text-[11px] text-muted">imp. {brl(m.taxCents)} · taxas {brl(m.otherCents)}</p></> : "—"}</td>
+                  <td className={`whitespace-nowrap px-3 py-2 font-medium tabular-nums ${tone}`}>{m ? brl(m.profitCents) : "—"}</td>
+                  <td className={`whitespace-nowrap px-3 py-2 font-medium tabular-nums ${tone}`} data-sim-margin>{m ? pct(m.marginPct) : "—"}{m?.markupX && <p className="text-[11px] font-normal text-muted">{m.markupX.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}× o custo</p>}</td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{suggested != null ? <button type="button" className="link" title="Usar este preço" onClick={() => setPrice(r.id, suggested)}>{brl(suggested)}</button> : "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {calc.length === 0 && <p className="p-8 text-center text-sm text-muted">Nenhum item com esses filtros.</p>}
+      </div>
+    </>
+  );
+}

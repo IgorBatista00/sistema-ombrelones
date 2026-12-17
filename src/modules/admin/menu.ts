@@ -21,6 +21,7 @@ export const MENU: { href: string; label: string; group: MenuGroup; icon: MenuIc
 
   { href: "/admin/produtos", label: "Produtos", group: "Produtos e preços", icon: "package", perm: "PRODUCTS" },
   { href: "/admin/tabela", label: "Tabela de preços", group: "Produtos e preços", icon: "tag", perm: "PRODUCTS" },
+  { href: "/admin/lojista-tabela", label: "Lojista Tabela", group: "Produtos e preços", icon: "calculator", perm: "PRODUCTS" },
   { href: "/admin/markup", label: "Markup", group: "Produtos e preços", icon: "percent", perm: "PRODUCTS" },
 
   { href: "/admin/marketing", label: "Marketing", group: "Marketing", icon: "chart", perm: "DASHBOARD" },
