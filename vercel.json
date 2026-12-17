@@ -3,8 +3,17 @@
   "framework": "nextjs",
   "installCommand": "npm ci",
   "buildCommand": "npm run vercel-build",
-  "regions": ["gru1"],
+  "regions": [
+    "gru1"
+  ],
   "crons": [
-    { "path": "/api/cron/expire-reservations", "schedule": "0 9 * * *" }
+    {
+      "path": "/api/cron/expire-reservations",
+      "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/cron/roll-deliveries",
+      "schedule": "0 9 * * *"
+    }
   ]
 }

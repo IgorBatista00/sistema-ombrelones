@@ -1167,7 +1167,11 @@ model Delivery {
   cubageM3      Float?
   closedAt      DateTime // data do fechamento do pedido
   promisedAt    DateTime? // fechamento + prazo de entrega (dias corridos) do orçamento
-  scheduledAt   DateTime? // data agendada
+  scheduledAt   DateTime? // data agendada (envio)
+  scheduleMode  String         @default("MANUAL") // AUTO = entra sozinho no próximo envio (e passa para o seguinte se não for entregue) | CLIENTE = agendado com o cliente | MANUAL = aguardando definição
+  windowFrom    String? // horário do envio, ex.: "07:00"
+  windowTo      String? // ex.: "12:00"
+  rescheduleCount Int          @default(0) // quantas vezes passou para o envio seguinte por não ter sido entregue
   carrier       String? // transportadora / responsável / veículo
   trackingCode  String?
   shippedAt     DateTime? // saiu para entrega

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { dayRange } from "@/modules/quotes/funnel";
 import { aggregateItems, deliveryTarget, type DayItem } from "./my-day-rules";
 import { billingPending } from "@/modules/finance/billing";
+import { rollDeliveries } from "@/modules/deliveries/service";
 
 type Perm = "ORDERS" | "LOGISTICS" | "FINANCE";
 
@@ -10,6 +11,7 @@ type Perm = "ORDERS" | "LOGISTICS" | "FINANCE";
 export async function myDay(day: string, perms: string[]) {
   const can = (p: Perm) => perms.includes(p);
   const range = dayRange(day, day)!; // { gte: 00:00, lt: 24:00 } em Brasília
+  if (can("LOGISTICS")) await rollDeliveries().catch((e) => console.error("reprogramação de entregas", e)); // não entregues ontem → envio de hoje
 
   const [sales, siteOrders, quotes, deliveries, receivables, expenses, overdue, undated, mlItems, mlReceipts, mlConn] = await Promise.all([
     can("ORDERS") || can("FINANCE")

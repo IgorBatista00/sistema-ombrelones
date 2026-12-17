@@ -77,3 +77,56 @@ export function deliverySummary(rows: { status: DeliveryStatusKey; promisedAt: D
     onTimePct: withPromise ? Math.round((onTime / withPromise) * 1000) / 10 : null,
   };
 }
+
+// ---------------------------------------------------------------------
+// Envio automático: pedido fechado hoje sai no próximo dia de entrega (ex.: amanhã, 07:00–12:00).
+// Se não for entregue no dia, passa sozinho para o envio seguinte.
+// ---------------------------------------------------------------------
+export interface DeliveryPolicy { auto: boolean; days: number[]; from: string; to: string }
+/** days: 0 = domingo … 6 = sábado */
+export const DEFAULT_POLICY: DeliveryPolicy = { auto: true, days: [0, 1, 2, 3, 4, 5, 6], from: "07:00", to: "12:00" };
+export const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+export type ScheduleMode = "AUTO" | "CLIENTE" | "MANUAL";
+export const SCHEDULE_MODE: Record<ScheduleMode, string> = { AUTO: "Envio automático", CLIENTE: "Agendada com o cliente", MANUAL: "Aguardando definição" };
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+export function parsePolicy(v: unknown): DeliveryPolicy {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const days = Array.isArray(o.days) ? [...new Set(o.days.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))].sort() : DEFAULT_POLICY.days;
+  const from = typeof o.from === "string" && HHMM.test(o.from) ? o.from : DEFAULT_POLICY.from;
+  const to = typeof o.to === "string" && HHMM.test(o.to) && o.to > from ? o.to : DEFAULT_POLICY.to;
+  return { auto: o.auto === undefined ? DEFAULT_POLICY.auto : o.auto === true || o.auto === "on", days: days.length ? days : DEFAULT_POLICY.days, from, to };
+}
+
+export const spIsoDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d);
+const spHHMM = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const weekday = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
+/** Primeiro dia de entrega a partir de `iso` (inclusive). */
+function deliveryDayFrom(iso: string, p: DeliveryPolicy) { for (let i = 0; i < 8; i++) { const d = addDays(iso, i); if (p.days.includes(weekday(d))) return d; } return iso; }
+
+/** Pedido fechado em `closedAt` → envio no próximo dia de entrega DEPOIS do dia do fechamento. */
+export const firstDispatchDay = (closedAt: Date, p: DeliveryPolicy) => deliveryDayFrom(addDays(spIsoDay(closedAt), 1), p);
+
+/** Próximo envio a partir de agora: hoje, se hoje é dia de entrega e o horário do envio ainda não terminou; senão o próximo dia de entrega. */
+export function nextDispatchDay(now: Date, p: DeliveryPolicy) {
+  const today = spIsoDay(now);
+  return p.days.includes(weekday(today)) && spHHMM(now) < p.to ? today : deliveryDayFrom(addDays(today, 1), p);
+}
+
+/**
+ * Entrega automática que não foi entregue no dia do envio (ou ainda sem data) → próximo envio.
+ * Só mexe em entregas AUTO abertas cuja data já passou (dia anterior a hoje); agendadas com o cliente ficam como estão (aparecem atrasadas).
+ */
+export function rollPlan(d: { status: DeliveryStatusKey; scheduleMode: string; scheduledAt: Date | null; closedAt: Date }, now: Date, p: DeliveryPolicy) {
+  if (!p.auto || d.scheduleMode !== "AUTO" || !OPEN_STATUSES.includes(d.status)) return null;
+  const today = spIsoDay(now);
+  if (!d.scheduledAt) {
+    const first = firstDispatchDay(d.closedAt, p);
+    return { day: first >= today ? first : nextDispatchDay(now, p), missed: false };
+  }
+  if (spIsoDay(d.scheduledAt) >= today) return null;
+  return { day: nextDispatchDay(now, p), missed: true };
+}
+
+export const weekdayLabel = (iso: string) => WEEKDAYS[weekday(iso)];
