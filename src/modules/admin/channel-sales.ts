@@ -1,0 +1,75 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { mlSalesView, range } from "@/modules/mercadolivre/service";
+import { spDay } from "@/modules/purchase-orders/rules";
+
+/**
+ * Faturamento por canal, no mesmo período (dias de São Paulo, de/até inclusivos):
+ *  - Vendas diretas: orçamentos fechados (vendas ativas do Financeiro), pela data de fechamento;
+ *  - Site: pedidos da loja confirmados ou pagos (não cancelados), pela data do pedido;
+ *  - Mercado Livre: vendas não canceladas, valor dos produtos (sem tarifas), pela data da venda.
+ */
+export type ChannelKey = "direto" | "site" | "ml";
+export const CHANNELS: { key: ChannelKey; label: string; hint: string }[] = [
+  { key: "direto", label: "Vendas diretas", hint: "orçamentos fechados" },
+  { key: "site", label: "Site", hint: "pedidos confirmados ou pagos" },
+  { key: "ml", label: "Mercado Livre", hint: "valor dos produtos, sem tarifas" },
+];
+
+export function dashboardPeriod(days: number, now = new Date()) {
+  return { de: spDay(new Date(now.getTime() - (days - 1) * 86_400_000)), ate: spDay(now) };
+}
+
+type Top = { key: string; code: string; name: string; quantity: number; totalCents: number; channels: Set<ChannelKey> };
+
+export async function channelSales(de: string, ate: string) {
+  const when = range(de, ate);
+  const [sales, orders, ml, clientsCount, siteAccounts] = await Promise.all([
+    db.sale.findMany({
+      where: { status: "ATIVA", closedAt: when },
+      select: { totalCents: true, clientName: true, clientDoc: true, quote: { select: { clientId: true, items: { select: { code: true, name: true, quantity: true, totalCents: true } } } } },
+    }),
+    db.order.findMany({
+      where: { createdAt: when, commercialStatus: { not: "CANCELED" }, OR: [{ financialStatus: "PAID" }, { commercialStatus: "CONFIRMED" }] },
+      select: { companyId: true, totalCents: true, subtotalCents: true, discountCents: true, items: { select: { sku: true, productName: true, quantity: true, totalCents: true } } },
+    }),
+    mlSalesView({ de, ate }),
+    db.client.count(),
+    db.company.count({ where: { status: "ACTIVE" } }),
+  ]);
+  const mlRows = ml.rows.filter((r) => !r.cancelled);
+
+  const by: Record<ChannelKey, { cents: number; count: number }> = {
+    direto: { cents: sales.reduce((a, s) => a + s.totalCents, 0), count: sales.length },
+    // total do pedido inclui o frete quando já cotado; para comparar canais usamos só os produtos
+    site: { cents: orders.reduce((a, o) => a + Math.max(0, o.subtotalCents - o.discountCents), 0), count: orders.length },
+    ml: { cents: mlRows.reduce((a, r) => a + r.product, 0), count: mlRows.length },
+  };
+  const totalCents = by.direto.cents + by.site.cents + by.ml.cents;
+  const count = by.direto.count + by.site.count + by.ml.count;
+
+  // clientes distintos que compraram (cada canal identifica o cliente de um jeito)
+  const buyers = new Set<string>();
+  for (const s of sales) buyers.add(s.quote?.clientId ? `c:${s.quote.clientId}` : s.clientDoc ? `d:${s.clientDoc.replace(/\W/g, "")}` : `n:${s.clientName.trim().toLowerCase()}`);
+  for (const o of orders) buyers.add(`s:${o.companyId}`);
+  for (const r of mlRows) buyers.add(r.buyer ? `ml:${r.buyer}` : `mlo:${r.orderId}`);
+
+  // produtos mais vendidos, somando os três canais
+  const top = new Map<string, Top>();
+  const add = (code: string | null, name: string, quantity: number, cents: number, ch: ChannelKey) => {
+    const key = (code || name).trim().toUpperCase();
+    const t = top.get(key) ?? { key, code: code ?? "", name, quantity: 0, totalCents: 0, channels: new Set<ChannelKey>() };
+    t.quantity += quantity; t.totalCents += cents; t.channels.add(ch); top.set(key, t);
+  };
+  for (const s of sales) for (const i of s.quote?.items ?? []) add(i.code, i.name, i.quantity, i.totalCents, "direto");
+  for (const o of orders) for (const i of o.items) add(i.sku, i.productName, i.quantity, i.totalCents, "site");
+  for (const r of mlRows) for (const l of r.lines) add(l.sku, l.listingTitle ?? l.title, l.quantity, l.productCents, "ml");
+
+  return {
+    de, ate, totalCents, count,
+    avgTicketCents: count ? Math.round(totalCents / count) : 0,
+    channels: CHANNELS.map((c) => ({ ...c, ...by[c.key], shareBps: totalCents ? Math.round((by[c.key].cents / totalCents) * 10_000) : 0, ticketCents: by[c.key].count ? Math.round(by[c.key].cents / by[c.key].count) : 0 })),
+    buyers: buyers.size, clientsCount, siteAccounts,
+    topProducts: [...top.values()].sort((a, b) => b.totalCents - a.totalCents || b.quantity - a.quantity).slice(0, 8).map((t) => ({ ...t, channels: [...t.channels] })),
+  };
+}

@@ -8,6 +8,10 @@ import { formatBRL } from "@/lib/money";
 import { PageHead, Stat, Table, Td } from "@/components/admin/ui";
 import { operationResult, resultFilterSchema } from "@/modules/finance/operation-result";
 import { OperationResult } from "@/components/admin/operation-result";
+import { channelSales, dashboardPeriod } from "@/modules/admin/channel-sales";
+
+const CH_COLOR = { direto: "#112750", site: "#FF6B2B", ml: "#6E8BC0" } as const;
+const pct = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
 const RANGES = { "7": "7 dias", "30": "30 dias", "90": "90 dias" } as const;
 
@@ -21,19 +25,43 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const days = dias in RANGES ? Number(dias) : 30;
   const to = new Date();
   const from = new Date(to.getTime() - days * 86_400_000);
-  const [m, fin, res] = await Promise.all([getDashboardMetrics(from, to), canFinance ? financeDashboard(from, to) : null, canFinance ? operationResult(resultFilterSchema.parse(sp)) : null]);
+  const p = dashboardPeriod(days, to);
+  const [m, cs, fin, res] = await Promise.all([getDashboardMetrics(from, to), channelSales(p.de, p.ate), canFinance ? financeDashboard(from, to) : null, canFinance ? operationResult(resultFilterSchema.parse(sp)) : null]);
+  const dBr = (iso: string) => iso.split("-").reverse().join("/");
   const d = (x: Date | null) => (x ? x.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—");
 
   return (
     <>
-      <PageHead title="Dashboard" subtitle={`Últimos ${days} dias · faturamento considera apenas pedidos com pagamento confirmado`}
+      <PageHead title="Dashboard" subtitle={`Últimos ${days} dias (${dBr(p.de)} a ${dBr(p.ate)}) · vendas diretas, site e Mercado Livre`}
         action={<div className="flex gap-1 text-sm">{Object.entries(RANGES).map(([k, l]) => <Link key={k} href={`/admin?dias=${k}${sp.rde ? `&rde=${sp.rde}` : ""}${sp.rate ? `&rate=${sp.rate}` : ""}`} className={`rounded px-3 py-1.5 ${String(days) === k ? "bg-ink text-canvas" : "hover:bg-ink/5"}`}>{l}</Link>)}</div>} />
-      <div className="kpis grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Faturamento (pago)" value={formatBRL(m.revenueCents)} />
-        <Stat label="Ticket médio" value={formatBRL(m.avgTicketCents)} hint="Sobre pedidos pagos" />
-        <Stat label="Pedidos" value={m.orders.created} hint={`${m.orders.paid} pagos · ${m.orders.canceled} cancelados · ${m.orders.invoiced} faturados`} />
-        <Stat label="Clientes ativos" value={m.customers.ACTIVE ?? 0} hint={`${m.customers.UNDER_REVIEW ?? 0} em análise · ${m.customers.PENDING_EMAIL ?? 0} sem e-mail confirmado`} />
+      <div className="kpis grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-dash-kpis>
+        <Stat label="Faturamento (todos os canais)" value={formatBRL(cs.totalCents)} hint={cs.channels.map((c) => `${c.label} ${pct(c.shareBps)}`).join(" · ")} />
+        <Stat label="Ticket médio" value={formatBRL(cs.avgTicketCents)} hint={`Sobre ${cs.count} venda(s) no período`} />
+        <Stat label="Vendas" value={cs.count} hint={cs.channels.map((c) => `${c.count} ${c.key === "direto" ? "diretas" : c.key === "site" ? "no site" : "no ML"}`).join(" · ")} />
+        <Stat label="Clientes que compraram" value={cs.buyers} hint={`${cs.clientsCount} no cadastro de clientes · ${cs.siteAccounts} conta(s) ativa(s) no site`} />
       </div>
+
+      <section aria-labelledby="dash-canais" className="card mt-4 p-5" data-dash-channels>
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="dash-canais" className="label">Faturamento por canal</h2>
+          <span className="text-xs text-muted">% do faturamento de {dBr(p.de)} a {dBr(p.ate)}</span>
+        </div>
+        {cs.totalCents > 0 && (
+          <div className="mb-5 flex h-3 w-full gap-[2px] overflow-hidden rounded" role="img" aria-label={cs.channels.map((c) => `${c.label}: ${pct(c.shareBps)}`).join(", ")}>
+            {cs.channels.filter((c) => c.cents > 0).map((c) => <div key={c.key} title={`${c.label}: ${pct(c.shareBps)} · ${formatBRL(c.cents)}`} style={{ width: `${c.shareBps / 100}%`, background: CH_COLOR[c.key] }} />)}
+          </div>
+        )}
+        <ul className="grid gap-4 sm:grid-cols-3">
+          {cs.channels.map((c) => (
+            <li key={c.key} className="min-w-0" data-channel={c.key}>
+              <div className="flex items-center gap-2 text-sm"><span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: CH_COLOR[c.key] }} aria-hidden /><span className="font-medium">{c.label}</span><span className="ml-auto text-lg font-medium tabular-nums">{pct(c.shareBps)}</span></div>
+              <p className="mt-1 text-xl tabular-nums">{formatBRL(c.cents)}</p>
+              <p className="mt-0.5 text-xs text-muted">{c.count} venda(s){c.count ? ` · ticket ${formatBRL(c.ticketCents)}` : ""} · {c.hint}</p>
+            </li>
+          ))}
+        </ul>
+        {cs.totalCents === 0 && <p className="mt-3 text-sm text-muted">Nenhuma venda no período. Vendas diretas entram quando o orçamento é marcado como Aprovado (fechado).</p>}
+      </section>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
         <Link href="/admin/pedidos?financeiro=AWAITING_PAYMENT"><Stat label="Aguardando pagamento" value={m.awaitingPayment} /></Link>
         <Link href="/admin/logistica"><Stat label="Cotações de frete pendentes" value={m.quoteRequests} /></Link>
@@ -70,9 +98,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           )}
         </section>
       )}
-      <h2 className="label mb-3 mt-10">Produtos mais vendidos (pagos)</h2>
-      <Table head={["SKU", "Produto", "Quantidade", "Valor"]} empty={m.topProducts.length === 0}>
-        {m.topProducts.map((p) => <tr key={p.sku}><Td>{p.sku}</Td><Td>{p.name}</Td><Td>{p.quantity}</Td><Td>{formatBRL(p.totalCents)}</Td></tr>)}
+      <h2 className="label mb-3 mt-10">Produtos mais vendidos (todos os canais)</h2>
+      <Table head={["Código", "Produto", "Canais", "Quantidade", "Valor"]} empty={cs.topProducts.length === 0}>
+        {cs.topProducts.map((t) => <tr key={t.key}><Td className="font-mono text-xs">{t.code || "—"}</Td><Td className="max-w-80 truncate">{t.name}</Td><Td className="text-xs">{t.channels.map((c) => c === "direto" ? "Direta" : c === "site" ? "Site" : "Mercado Livre").join(" · ")}</Td><Td>{t.quantity}</Td><Td>{formatBRL(t.totalCents)}</Td></tr>)}
       </Table>
     </>
   );
