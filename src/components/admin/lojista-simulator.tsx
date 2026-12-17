@@ -32,6 +32,19 @@ function MoneyInput({ cents, onCommit, label, placeholder }: { cents: number | n
   );
 }
 
+/** Custo do produto: valor inteiro puxado do sistema. "Simular outro" permite testar um custo diferente. */
+function CostCell({ r, cost, tag, simulated, onCommit }: { r: SimRow; cost: number | null; tag: string | null; simulated: boolean; onCommit: (c: number | null) => void }) {
+  const [edit, setEdit] = useState(false);
+  if (edit || simulated) return (
+    <div><MoneyInput cents={cost} label={`Custo de ${r.name}`} placeholder="custo" onCommit={(c) => { onCommit(c); if (c == null) setEdit(false); }} />
+      <p className="mt-0.5 text-[11px]"><span className="text-warning">custo simulado</span> · <button type="button" className="link" onClick={() => { onCommit(null); setEdit(false); }}>voltar ao do sistema</button></p></div>
+  );
+  return (
+    <div className="tabular-nums">{cost != null ? <span className="font-medium">{brl(cost)}</span> : <span className="text-danger">sem custo no sistema</span>}
+      <p className="text-[11px] text-muted">{tag ?? "cadastre o custo no Estoque ou no produto"} · <button type="button" className="link" onClick={() => setEdit(true)} data-sim-cost-edit>simular outro</button></p></div>
+  );
+}
+
 export function LojistaSimulator({ rows, categories }: { rows: SimRow[]; categories: string[] }) {
   const [s, setS] = useState<State>(INITIAL);
   const [loaded, setLoaded] = useState(false);
@@ -82,7 +95,7 @@ export function LojistaSimulator({ rows, categories }: { rows: SimRow[]; categor
         <div className="grid gap-5 lg:grid-cols-[1fr_1.6fr_1fr]">
           <div>
             <p className="label mb-2">Imposto</p>
-            <label className="block text-xs text-muted">Imposto sobre a venda (%)
+            <label className="block text-xs text-muted">Imposto (% sobre o preço de venda)
               <input className={`${inp} mt-1`} inputMode="decimal" value={s.taxPct} onChange={(e) => set({ taxPct: e.target.value })} placeholder="Ex.: 8,5" data-sim-tax /></label>
             <label className="mt-3 block text-xs text-muted">Custo usado
               <select className={`${inp} mt-1`} value={s.costSource} onChange={(e) => set({ costSource: e.target.value as State["costSource"] })} aria-label="Custo usado">
@@ -90,7 +103,7 @@ export function LojistaSimulator({ rows, categories }: { rows: SimRow[]; categor
               </select></label>
           </div>
           <div>
-            <p className="label mb-2">Outras taxas (%)</p>
+            <p className="label mb-2">Outras taxas (% sobre o preço de venda)</p>
             <ul className="space-y-2">
               {s.others.map((o, i) => (
                 <li key={i} className="flex gap-2">
@@ -104,7 +117,8 @@ export function LojistaSimulator({ rows, categories }: { rows: SimRow[]; categor
           </div>
           <div>
             <p className="label mb-2">Resumo</p>
-            <p className="text-sm">Imposto + taxas: <b className="tabular-nums">{pct(totalFees)}</b> do preço</p>
+            <p className="text-sm">Imposto + taxas: <b className="tabular-nums">{pct(totalFees)}</b> abatidos do preço de venda</p>
+            <p className="mt-1 text-xs text-muted">O custo do produto entra em R$ (valor inteiro). Lucro = venda − custo − {pct(totalFees)} da venda.</p>
             <label className="mt-3 block text-xs text-muted">Margem desejada (%)
               <input className={`${inp} mt-1`} inputMode="decimal" value={s.target} onChange={(e) => set({ target: e.target.value })} data-sim-target /></label>
             {totalFees + target >= 100 && <p className="mt-1 text-xs text-danger">Imposto + taxas + margem passam de 100%: não há preço possível.</p>}
@@ -138,7 +152,7 @@ export function LojistaSimulator({ rows, categories }: { rows: SimRow[]; categor
       <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm" data-sim-table>
           <thead className="border-b border-line text-[11px] uppercase tracking-label text-muted">
-            <tr>{["Foto", "Produto", "Custo", "Preço do site", "Preço de venda", "Imposto + taxas", "Lucro", "Margem", `Preço p/ ${pct(target)}`].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 font-normal">{h}</th>)}</tr>
+            <tr>{["Foto", "Produto", "Custo do produto (R$)", "Preço do site", "Preço de venda", "Imposto + taxas (% da venda)", "Lucro", "Margem", `Preço p/ ${pct(target)}`].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 font-normal">{h}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-line">
             {calc.map(({ r, cost, price, m, suggested }) => {
@@ -147,12 +161,12 @@ export function LojistaSimulator({ rows, categories }: { rows: SimRow[]; categor
                 <tr key={r.id} data-sim-row={r.sku}>
                   <td className="px-3 py-2"><span className="block h-12 w-12 overflow-hidden rounded border border-line bg-white">{r.image && <img src={r.image} alt="" className="h-full w-full object-contain" loading="lazy" />}</span></td>
                   <td className="min-w-[200px] max-w-[300px] px-3 py-2"><p className="font-medium leading-snug">{r.name}</p><p className="text-xs text-muted">{[r.code, r.variant, r.category].filter(Boolean).join(" · ")}</p></td>
-                  <td className="px-3 py-2" data-stack="1"><MoneyInput cents={cost ?? null} label={`Custo de ${r.name}`} placeholder="sem custo" onCommit={(c) => setCost(r.id, c != null && c !== (s.costSource === "medio" ? r.avgCostCents ?? r.costFinalCents : r.costFinalCents ?? r.avgCostCents) ? c : null)} />
-                    <p className={`mt-0.5 text-[11px] ${s.costs[r.id] != null ? "text-warning" : "text-muted"}`}>{costTag(r) ?? "Informe o custo"}</p></td>
+                  <td className="px-3 py-2" data-stack="1"><CostCell r={r} cost={cost ?? null} tag={costTag(r)} simulated={s.costs[r.id] != null}
+                    onCommit={(c) => setCost(r.id, c != null && c !== (s.costSource === "medio" ? r.avgCostCents ?? r.costFinalCents : r.costFinalCents ?? r.avgCostCents) ? c : null)} /></td>
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted">{brl(r.sitePriceCents)}</td>
                   <td className="px-3 py-2" data-stack="1"><MoneyInput cents={price ?? null} label={`Preço de venda de ${r.name}`} placeholder="preço" onCommit={(c) => setPrice(r.id, c != null && c !== r.sitePriceCents ? c : null)} />
                     {s.prices[r.id] != null && <p className="mt-0.5 text-[11px] text-warning">simulado</p>}</td>
-                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{m ? <>{brl(m.taxCents + m.otherCents)}<p className="text-[11px] text-muted">imp. {brl(m.taxCents)} · taxas {brl(m.otherCents)}</p></> : "—"}</td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{m ? <>− {brl(m.taxCents + m.otherCents)} <span className="text-xs text-muted">({pct(totalFees)} da venda)</span><p className="text-[11px] text-muted">imposto {pct(fees.taxPct)} = {brl(m.taxCents)} · taxas {pct(totalFees - fees.taxPct)} = {brl(m.otherCents)}</p></> : price ? <span className="text-xs text-muted">{pct(totalFees)} da venda</span> : "—"}</td>
                   <td className={`whitespace-nowrap px-3 py-2 font-medium tabular-nums ${tone}`}>{m ? brl(m.profitCents) : "—"}</td>
                   <td className={`whitespace-nowrap px-3 py-2 font-medium tabular-nums ${tone}`} data-sim-margin>{m ? pct(m.marginPct) : "—"}{m?.markupX && <p className="text-[11px] font-normal text-muted">{m.markupX.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}× o custo</p>}</td>
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums">{suggested != null ? <button type="button" className="link" title="Usar este preço" onClick={() => setPrice(r.id, suggested)}>{brl(suggested)}</button> : "—"}</td>
