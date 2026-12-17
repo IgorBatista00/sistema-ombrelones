@@ -94,7 +94,18 @@ async function uniqueSlug(tx: Tx, base: string, exceptId?: string | null) {
 // =====================================================================
 // Custo
 // =====================================================================
+/** Conjunto: custo final = soma do custo final dos itens × quantidade (null se algum item não tem custo). */
+async function recalcKitCost(tx: Tx, kitProductId: string) {
+  const parts = await tx.productKitItem.findMany({ where: { productId: kitProductId }, select: { quantity: true, variant: { select: { product: { select: { costFinalCents: true } } } } } });
+  if (!parts.length) return false;
+  const cost = parts.some((p) => p.variant.product.costFinalCents == null) ? null : parts.reduce((a, p) => a + p.variant.product.costFinalCents! * p.quantity, 0);
+  await tx.product.update({ where: { id: kitProductId }, data: { costFinalCents: cost, costUpdatedAt: new Date() } });
+  return true;
+}
+
 export async function recalcProductCost(tx: Tx, productId: string) {
+  // produto-conjunto: o custo vem dos itens
+  if (await recalcKitCost(tx, productId)) return computeCost([], []);
   const [links, items] = await Promise.all([
     tx.productSupplier.findMany({ where: { productId }, orderBy: { createdAt: "asc" } }),
     tx.productCostItem.findMany({ where: { productId }, include: { costItem: true } }),
@@ -102,6 +113,9 @@ export async function recalcProductCost(tx: Tx, productId: string) {
   const cost = computeCost(links, items.map((i) => ({ category: i.category, priceCents: i.costItem.priceCents, quantity: Number(i.quantity) })));
   const hasAny = links.length > 0 || items.length > 0;
   await tx.product.update({ where: { id: productId }, data: { costFinalCents: hasAny ? cost.finalCents : null, costUpdatedAt: new Date() } });
+  // conjuntos que usam este produto acompanham o custo novo
+  const kits = await tx.productKitItem.findMany({ where: { variant: { productId } }, select: { productId: true }, distinct: ["productId"] });
+  for (const k of kits) await recalcKitCost(tx, k.productId);
   return cost;
 }
 

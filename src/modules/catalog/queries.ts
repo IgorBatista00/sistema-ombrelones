@@ -3,6 +3,7 @@ import { Prisma, type OpeningType } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getUnitPrices, getVolumePrices } from "@/modules/pricing";
 import { availabilityLabel, computeAvailability, type AvailabilityInfo } from "@/modules/inventory/availability";
+import { applyKitStock } from "@/modules/products/kits";
 import { getStockDisplay } from "@/modules/inventory/movements";
 import { SQL_TRANSLATE, searchTerms, termForms } from "./search";
 
@@ -94,6 +95,7 @@ async function buildWhere(f: CatalogFilters): Promise<Prisma.ProductWhereInput> 
 
 async function toCards(products: ProductWithCard[], canSeePrices: boolean): Promise<ProductCard[]> {
   const mainVariants = products.map((p) => p.variants[0]).filter(Boolean);
+  await applyKitStock(mainVariants); // conjuntos: estoque calculado pelos itens
   const prices = canSeePrices ? await getUnitPrices(mainVariants.map((v) => v.id)) : new Map<string, number>();
   const display = await getStockDisplay();
   return products
@@ -181,6 +183,7 @@ export async function getProductBySlug(slug: string, canSeePrices: boolean) {
     },
   });
   if (!product) return null;
+  const kits = await applyKitStock(product.variants); // conjuntos: estoque calculado pelos itens
   const vids = product.variants.map((v) => v.id);
   const [prices, volume] = canSeePrices ? await Promise.all([getUnitPrices(vids), getVolumePrices(vids)]) : [new Map<string, number>(), new Map<string, number>()];
   const display = await getStockDisplay();
@@ -202,10 +205,20 @@ export async function getProductBySlug(slug: string, canSeePrices: boolean) {
     imageIds: product.images.filter((i) => i.variantId === v.id).map((i) => i.id),
   }));
 
+  // conjunto: o que vem dentro (com link para cada item) e quanto custaria comprar separado
+  const comps = product.variants[0] ? kits.get(product.variants[0].id) : undefined;
+  let kit: null | { items: { name: string; quantity: number; slug: string | null; image: { url: string; alt: string } | null }[]; separateCents: number | null } = null;
+  if (comps) {
+    const cp = canSeePrices ? await getUnitPrices(comps.map((c) => c.variantId)) : new Map<string, number>();
+    const separate = canSeePrices && comps.every((c) => cp.get(c.variantId) != null) ? comps.reduce((a, c) => a + cp.get(c.variantId)! * c.quantity, 0) : null;
+    kit = { items: comps.map((c) => ({ name: c.variantName && !c.productName.toLowerCase().includes(c.variantName.toLowerCase()) ? `${c.productName} · ${c.variantName}` : c.productName, quantity: c.quantity, slug: c.visible ? c.slug : null, image: c.image })), separateCents: separate };
+  }
+
   // Campos internos (custo, observações, código interno) NUNCA saem para a loja
   const { category, images, packages: _pk, costFinalCents: _c, costUpdatedAt: _cu, internalNotes: _n, ...rest } = product;
   return {
     ...rest,
+    kit,
     category: { slug: category.slug, name: category.name },
     images: images.map((i) => ({ id: i.id, url: i.url, alt: i.alt, variantId: i.variantId })),
     variants,

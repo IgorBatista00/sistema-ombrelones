@@ -10,6 +10,7 @@ import { getPaymentProvider } from "@/modules/integrations/payments";
 import { sendEmail } from "@/modules/integrations/email";
 import { reservationExpiry, type PaymentMethodKey } from "@/modules/inventory/availability";
 import { consumeReservations, extendReservations, releaseReservations, reserveStock } from "@/modules/inventory/reservations";
+import { expandOrderLines } from "@/modules/products/kits";
 import { transition } from "./transition";
 import { docCode, nextDocNumber } from "@/lib/doc-code";
 import { appUrl } from "@/lib/app-url";
@@ -136,7 +137,8 @@ export async function createOrder(ctx: BuyerCtx, input: z.infer<typeof checkoutS
     const expiresAt = shipping
       ? new Date(Date.now() + Math.max(...Object.values(settings.reservationMinutes)) * 60_000)
       : new Date(Date.now() + settings.quoteReservationHours * 3600_000);
-    await reserveStock(tx, created.id, cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, sku: l.sku, madeToOrder: l.madeToOrder })), expiresAt);
+    // conjuntos reservam o estoque de cada item que os compõem
+    await reserveStock(tx, created.id, await expandOrderLines(tx, cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, sku: l.sku, madeToOrder: l.madeToOrder }))), expiresAt);
     await tx.cartItem.deleteMany({ where: { cartId: cart.cartId } });
     return created;
   });

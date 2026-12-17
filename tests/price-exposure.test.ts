@@ -16,6 +16,7 @@ vi.mock("@/lib/db", () => ({
       }]),
     },
     price: { findMany: priceFindMany },
+    productVariant: { findMany: vi.fn(async () => []) }, // nenhum conjunto
     setting: { findUnique: vi.fn(async () => null) },
   },
 }));

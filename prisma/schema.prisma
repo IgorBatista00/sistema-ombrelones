@@ -276,6 +276,7 @@ model Product {
   packages  ProductPackage[]
   compatibles   ProductCompatible[] @relation("CompatFrom")
   compatibleOf  ProductCompatible[] @relation("CompatTo")
+  kitItems      ProductKitItem[]    @relation("KitItems") // preenchido = este produto é um CONJUNTO
 
   @@index([categoryId, isActive])
   @@index([markupProfileId])
@@ -425,6 +426,7 @@ model ProductVariant {
   product      Product            @relation(fields: [productId], references: [id])
   prices       Price[]
   stock        StockLevel?
+  kitOf        ProductKitItem[]   @relation("KitComponent")
   packages     PackageVolume[]
   images       ProductImage[]
   reservations StockReservation[]
@@ -1602,4 +1604,19 @@ model HomeBanner {
   updatedAt      DateTime @updatedAt
 
   @@index([isActive, position])
+}
+
+/// Conjunto (kit) à venda no site: os itens que o compõem. O estoque do conjunto é calculado pelos itens
+/// e a venda baixa o estoque de cada item.
+model ProductKitItem {
+  id        String         @id @default(cuid())
+  productId String // o produto-conjunto
+  variantId String // o item (variação) que entra no conjunto
+  quantity  Int            @default(1)
+  position  Int            @default(0)
+  product   Product        @relation("KitItems", fields: [productId], references: [id], onDelete: Cascade)
+  variant   ProductVariant @relation("KitComponent", fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, variantId])
+  @@index([variantId])
 }

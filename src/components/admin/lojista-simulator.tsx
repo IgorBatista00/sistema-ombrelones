@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { margin, priceForMargin, feesPct, kitIpi, withIpi, type Fees } from "@/modules/pricing/simulator-math";
 import type { SimRow } from "@/modules/pricing/simulator";
 import { saveKitsAction, setIpiAction } from "@/modules/admin/lojista-actions";
+import { createKitProductAction } from "@/modules/admin/kit-actions";
 
 type KitItem = { variantId: string; qty: number; ipiPct?: number | null };
 export type KitData = { id: string; name: string; code: string; description: string; items: KitItem[]; priceCents: number | null };
@@ -34,6 +35,20 @@ function MoneyInput({ cents, onCommit, label, placeholder }: { cents: number | n
       <input inputMode="decimal" aria-label={label} placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value)}
         onBlur={() => onCommit(parseMoney(v))} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
         className="h-9 w-full rounded border border-line bg-surface pl-8 pr-2 text-right text-sm tabular-nums focus:border-ink focus:outline-none" />
+    </span>
+  );
+}
+
+/** Cria o conjunto como produto do site (fica oculto até você revisar e ativar). */
+function CreateOnSite({ k, disabled }: { k: KitData; disabled: string | null }) {
+  const [st, setSt] = useState<{ busy: boolean; id?: string; err?: string }>({ busy: false });
+  if (st.id) return <a href={`/admin/produtos/${st.id}`} className="inline-flex h-9 items-center rounded bg-success/10 px-3 text-xs font-medium text-success" data-kit-created>Criado no site · abrir produto →</a>;
+  return (
+    <span className="inline-flex flex-col items-start gap-1">
+      <button type="button" className="h-9 rounded border border-ink/70 px-3 text-xs hover:bg-ink hover:text-canvas disabled:opacity-40" disabled={!!disabled || st.busy} title={disabled ?? "Cria o produto-conjunto no site (oculto, para revisar e ativar)"} data-kit-create
+        onClick={async () => { setSt({ busy: true }); const r = await createKitProductAction({ name: k.name, code: k.code, description: k.description, priceCents: k.priceCents, items: k.items.filter((i) => i.variantId) }); setSt(r.ok ? { busy: false, id: r.data.id } : { busy: false, err: r.error }); }}>
+        {st.busy ? "Criando…" : "Criar produto no site"}</button>
+      {(st.err || disabled) && <span className={`text-[11px] ${st.err ? "text-danger" : "text-muted"}`}>{st.err ?? disabled}</span>}
     </span>
   );
 }
@@ -293,7 +308,10 @@ export function LojistaSimulator({ rows, categories, kits: savedKits, ipi: saved
                     <label className="block w-32 text-xs text-muted">Código<input className={`${inp} mt-1`} value={k.code} onChange={(e) => upd({ code: e.target.value })} placeholder="KIT-001" /></label>
                     <label className="block flex-1 text-xs text-muted">Descrição (vai no PDF)<input className={`${inp} mt-1`} value={k.description} onChange={(e) => upd({ description: e.target.value })} /></label>
                   </div>
-                  <button type="button" className="text-xs text-danger hover:underline" onClick={() => editKits((ks) => ks.filter((x) => x.id !== k.id))}>Excluir conjunto</button>
+<div className="flex flex-wrap items-center gap-3">
+                    <CreateOnSite k={k} disabled={kitsDirty ? "Salve os conjuntos antes" : k.name.trim().length < 2 ? "Dê um nome ao conjunto" : !k.items.some((i) => i.variantId) ? "Escolha os itens" : null} />
+                                      <button type="button" className="text-xs text-danger hover:underline" onClick={() => editKits((ks) => ks.filter((x) => x.id !== k.id))}>Excluir conjunto</button>
+                  </div>
                 </div>
                 <div>
                   <p className="label mb-2">Itens do conjunto ({k.items.length}/{MAX_KIT_ITEMS})</p>

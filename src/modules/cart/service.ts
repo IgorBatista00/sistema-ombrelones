@@ -4,6 +4,7 @@ import { AppError } from "@/lib/errors";
 import { getUnitPrices, getVolumePrices } from "@/modules/pricing";
 import { effectiveUnitPrice } from "@/modules/pricing/volume";
 import { computeAvailability, isValidQuantity } from "@/modules/inventory/availability";
+import { applyKitStock, kitPackagesOf } from "@/modules/products/kits";
 import { cartSubtotal } from "./totals";
 
 type Ctx = { user: { id: string }; company: { id: string } };
@@ -33,7 +34,8 @@ export async function getPricedCart(ctx: Ctx) {
     orderBy: { id: "asc" },
   });
   const ids = items.map((i) => i.variantId);
-  const [prices, volume] = await Promise.all([getUnitPrices(ids), getVolumePrices(ids)]);
+  // conjuntos: estoque e embalagens vêm dos itens que o compõem
+  const [prices, volume, kits, kitPk] = await Promise.all([getUnitPrices(ids), getVolumePrices(ids), applyKitStock(items.map((i) => i.variant)), kitPackagesOf(ids)]);
 
   const lines = items.map((i) => {
     const v = i.variant;
@@ -68,7 +70,7 @@ export async function getPricedCart(ctx: Ctx) {
       madeToOrder: v.availability === "MADE_TO_ORDER",
       leadTimeDays: v.leadTimeDays,
       // embalagem da variação; se não houver, a embalagem padrão do produto
-      packages: v.packages.length ? v.packages : v.product.packages.map((p) => ({ ...p, weightG: p.weightG ?? 0 })),
+      packages: v.packages.length ? v.packages : v.product.packages.length || !kits.has(v.id) ? v.product.packages.map((p) => ({ ...p, weightG: p.weightG ?? 0 })) : (kitPk.get(v.id) ?? []),
       issues,
     };
   });

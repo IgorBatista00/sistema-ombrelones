@@ -10,6 +10,8 @@ import { saveVariantAction } from "@/modules/admin/actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { ProductForm } from "@/components/admin/product-form";
 import { CompatiblesEditor } from "@/components/admin/compatibles-editor";
+import { KitEditor } from "@/components/admin/kit-editor";
+import { kitAvailable } from "@/modules/products/kit-rules";
 import { Input, Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/misc";
 
@@ -31,6 +33,19 @@ export default async function ProductEdit({ params, searchParams }: { params: Pr
     db.product.findMany({ where: { deletedAt: null }, select: { id: true, name: true, code: true, category: { select: { name: true, position: true } }, variants: { where: { isActive: true }, orderBy: { position: "asc" }, take: 1, select: { sku: true } } }, orderBy: [{ category: { position: "asc" } }, { name: "asc" }] }),
   ]);
   const compatOptions = allProducts.map((x) => ({ id: x.id, name: x.name, sku: x.variants[0]?.sku ?? x.code, category: x.category.name }));
+  // conjunto: itens atuais e produtos que podem entrar (variações ativas que não são conjuntos)
+  const [kitItems, kitVariants] = await Promise.all([
+    db.productKitItem.findMany({ where: { productId: id }, orderBy: { position: "asc" }, select: { variantId: true, quantity: true } }),
+    db.productVariant.findMany({ where: { isActive: true, productId: { not: id }, product: { deletedAt: null, kitItems: { none: {} } } }, orderBy: { sku: "asc" },
+      select: { id: true, sku: true, name: true, availability: true, stock: { select: { onHand: true, reserved: true } }, product: { select: { name: true, code: true, costFinalCents: true, images: { orderBy: { position: "asc" }, take: 1, select: { url: true } } } } } }),
+  ]);
+  const isKit = kitItems.length > 0;
+  const kitPrices = await getUnitPrices(kitVariants.map((v) => v.id));
+  const kitOptions = kitVariants.map((v) => ({
+    variantId: v.id, label: [v.sku, v.product.name, v.name && !v.product.name.toLowerCase().includes(v.name.toLowerCase()) ? v.name : null].filter(Boolean).join(" · "),
+    image: v.product.images[0]?.url ?? null, costCents: v.product.costFinalCents, priceCents: kitPrices.get(v.id) ?? null,
+    available: kitAvailable([{ variantId: v.id, quantity: 1, madeToOrder: v.availability === "MADE_TO_ORDER", unavailable: v.availability === "UNAVAILABLE", onHand: v.stock?.onHand ?? 0, reserved: v.stock?.reserved ?? 0 }]),
+  }));
   const history = await db.supplierCostHistory.findMany({
     where: { productSupplier: { productId: id } },
     include: { productSupplier: { include: { supplier: { select: { legalName: true } } } } },
@@ -63,7 +78,7 @@ export default async function ProductEdit({ params, searchParams }: { params: Pr
                     <Select name="availability" defaultValue={v?.availability ?? "STOCK"} className="h-10" aria-label="Disponibilidade"><option value="STOCK">Estoque</option><option value="MADE_TO_ORDER">Sob encomenda</option><option value="UNAVAILABLE">Indisponível</option></Select>
                     <Input name="leadTimeDays" type="number" placeholder="Prazo encomenda (dias)" defaultValue={v?.leadTimeDays ?? ""} className="h-10" />
                     <Input name="price" placeholder="Preço atacado (R$)" inputMode="decimal" defaultValue={price != null ? (price / 100).toFixed(2).replace(".", ",") : ""} className="h-10" />
-                    <Input name="onHand" type="number" min={0} placeholder="Saldo físico" defaultValue={v?.stock?.onHand ?? ""} className="h-10" />
+                    {isKit ? <p className="flex h-10 items-center text-xs text-muted" title="Conjunto: o estoque vem dos itens">Estoque pelos itens do conjunto</p> : <Input name="onHand" type="number" min={0} placeholder="Saldo físico" defaultValue={v?.stock?.onHand ?? ""} className="h-10" />}
                     <Input name="pkg_lengthMm" title="Embalagem própria da variação (opcional — senão usa a do produto)" type="number" placeholder="Emb. compr. (mm)" defaultValue={pkg?.lengthMm ?? ""} className="h-10" />
                     <Input name="pkg_widthMm" type="number" placeholder="Emb. larg. (mm)" defaultValue={pkg?.widthMm ?? ""} className="h-10" />
                     <Input name="pkg_heightMm" type="number" placeholder="Emb. alt. (mm)" defaultValue={pkg?.heightMm ?? ""} className="h-10" />
@@ -77,6 +92,8 @@ export default async function ProductEdit({ params, searchParams }: { params: Pr
           </div>
           <p className="mt-3 text-xs text-muted">Alterações de preço criam um novo registro com data de vigência (histórico preservado). Pedidos já criados mantêm o preço da compra. Quando o ERP for integrado, preço e saldo passam a vir dele.</p>
         </section>
+
+        <KitEditor productId={p.id} options={kitOptions} initial={kitItems} />
 
         <CompatiblesEditor
           productId={p.id}

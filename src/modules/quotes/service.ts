@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { getUnitPrices } from "@/modules/pricing";
 import { computeAvailability, availabilityLabel } from "@/modules/inventory/availability";
+import { applyKitStock, kitCostsByProduct } from "@/modules/products/kits";
 import { cubicMeters } from "@/modules/products/cost";
 import { installmentError, installmentPlan, quoteTotals, validUntil } from "./totals";
 const todayBR = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -67,7 +68,8 @@ export async function quoteProductOptions() {
     include: { stock: true, packages: true, product: { select: { markupProfileId: true, name: true, code: true, color: true, description: true, measureUnit: true, heightMm: true, diameterMm: true, lengthMm: true, depthMm: true, weightG: true, frameMaterial: true, costFinalCents: true, images: { orderBy: { position: "asc" }, select: { url: true } }, packages: true } } },
     orderBy: { sku: "asc" },
   });
-  const prices = await getUnitPrices(variants.map((v) => v.id));
+  const [prices, kits] = await Promise.all([getUnitPrices(variants.map((v) => v.id)), applyKitStock(variants)]);
+  const kitCost = await kitCostsByProduct([...new Set(variants.filter((v) => kits.has(v.id)).map((v) => v.productId))], "medio");
   return variants.map((v) => {
     const p = v.product, cm = (mm: number | null) => (mm == null ? null : Math.round(mm / 10));
     const L = cm(p.lengthMm) ?? cm(p.diameterMm), P = cm(p.depthMm) ?? cm(p.diameterMm), A = cm(p.heightMm);
@@ -80,7 +82,7 @@ export async function quoteProductOptions() {
       finish: [p.frameMaterial, v.color ?? p.color].filter(Boolean).join(" · ") || null, notes: p.description,
       priceCents: prices.get(v.id) ?? null, stockText: availabilityLabel(a),
       weightG: p.weightG ?? (pkgWeight || null), cubageM3: cubicMeters(pk) || null,
-      unitCostCents: v.stock?.avgCostCents ?? p.costFinalCents, markupProfileId: p.markupProfileId,
+      unitCostCents: kits.has(v.id) ? kitCost.get(v.productId) ?? p.costFinalCents : v.stock?.avgCostCents ?? p.costFinalCents, markupProfileId: p.markupProfileId,
     };
   });
 }

@@ -46,6 +46,12 @@ export async function consumeReservations(tx: Tx, orderId: string) {
     await tx.stockMovement.create({ data: { variantId: r.variantId, type: "VENDA", delta: -r.quantity, balanceAfter: row?.onHand ?? null, unitCostCents: avg, reason: `Pedido ${order?.code ?? ""}`.trim(), reference: orderId } });
     if (avg != null) await tx.orderItem.updateMany({ where: { orderId, variantId: r.variantId }, data: { cogsCents: avg * r.quantity } });
   }
+  // conjuntos: o estoque saiu pelos itens; o CMV da linha do conjunto é a soma do custo médio dos itens
+  const kitLines = await tx.orderItem.findMany({ where: { orderId, variant: { product: { kitItems: { some: {} } } } }, select: { id: true, quantity: true, variant: { select: { product: { select: { kitItems: { select: { quantity: true, variant: { select: { stock: { select: { avgCostCents: true } } } } } } } } } } } });
+  for (const l of kitLines) {
+    const parts = l.variant.product.kitItems;
+    if (parts.every((p) => p.variant.stock?.avgCostCents != null)) await tx.orderItem.update({ where: { id: l.id }, data: { cogsCents: parts.reduce((a, p) => a + p.variant.stock!.avgCostCents! * p.quantity, 0) * l.quantity } });
+  }
 }
 
 export async function extendReservations(tx: Tx, orderId: string, expiresAt: Date) {

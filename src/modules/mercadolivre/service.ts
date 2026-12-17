@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { parseMoney } from "@/modules/products/cost";
 import { isIsoDay, brDate, spDay, dayDiff } from "@/modules/purchase-orders/rules";
+import { kitComponentsOf } from "@/modules/products/kits";
 import {
   SHIP_STAGE, ML_TAX_BPS, foreignOf, parsePrefixes, bpsFromPct, lineProfit, soldLineOf, listingUnitCost, matchListing, shipStage, simulateListing, stockAdjustments, stockRef, variantUnitCost, type ShipStage,
 } from "./rules";
@@ -189,15 +190,19 @@ export async function applyMlStock(tx: Tx, actorId: string | null, orderIds: str
   const items = await tx.mlOrderItem.findMany({ where: { orderId: { in: orderIds } }, include: { listing: { include: { components: true } } } });
   const byOrder = new Map<string, typeof items>();
   for (const it of items) byOrder.set(it.orderId, [...(byOrder.get(it.orderId) ?? []), it]);
-  const allVariants = [...new Set(items.flatMap((i) => i.listing?.components.map((c) => c.variantId) ?? []))];
+  const listed = [...new Set(items.flatMap((i) => i.listing?.components.map((c) => c.variantId) ?? []))];
+  // anúncio ligado a um CONJUNTO do site: a baixa sai pelos itens do conjunto
+  const kits = await kitComponentsOf(tx, listed);
+  const allVariants = [...new Set([...listed.filter((v) => !kits.has(v)), ...[...kits.values()].flatMap((cs) => cs.map((c) => c.variantId))])];
   const info = await unitCosts(tx, allVariants);
+  const partsOf = (variantId: string, qty: number) => (kits.get(variantId)?.map((c) => ({ variantId: c.variantId, quantity: c.quantity * qty })) ?? [{ variantId, quantity: qty }]);
   let moved = 0; const negative: string[] = [];
   for (const [orderId, its] of byOrder) {
     if (spDay(its[0].saleDate) < from) continue;
     const desired = new Map<string, number>();
     for (const it of its) {
       if (cancelledOf(it.orderStatus) || it.foreign || !it.listing) continue;
-      for (const c of it.listing.components) if (!info.get(c.variantId)?.mto) desired.set(c.variantId, (desired.get(c.variantId) ?? 0) + c.quantity * it.quantity);
+      for (const c of it.listing.components) for (const part of partsOf(c.variantId, c.quantity * it.quantity)) if (!info.get(part.variantId)?.mto) desired.set(part.variantId, (desired.get(part.variantId) ?? 0) + part.quantity);
     }
     const prev = await tx.stockMovement.groupBy({ by: ["variantId"], where: { reference: stockRef(orderId) }, _sum: { delta: true } });
     const already = new Map(prev.map((p) => [p.variantId, -(p._sum.delta ?? 0)]));

@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,6 +10,7 @@ import { isPaymentConfigured } from "@/modules/integrations/payments";
 import { formatKg, formatMm } from "@/lib/money";
 import { Gallery } from "@/components/product/gallery";
 import { BuyBox } from "@/components/product/buy-box";
+import { formatBRL } from "@/lib/money";
 import { ProductCard } from "@/components/catalog/product-card";
 import { SectionTitle } from "@/components/ui/misc";
 import { absUrl, breadcrumbLd, displayTitle, ldJson, productMetaDescription } from "@/lib/seo";
@@ -83,6 +85,24 @@ export default async function ProductPage({ params }: Props) {
         <div className="lg:sticky lg:top-28 lg:self-start">
           <p className="label">{product.category.name}</p>
           <h1 className="mt-3 text-3xl leading-tight md:text-4xl">{product.name}</h1>
+          {product.kit && (() => {
+            const price = product.variants[0]?.priceCents ?? null, sep = product.kit.separateCents;
+            const save = price != null && sep != null && sep > price ? sep - price : 0;
+            return (
+              <section className="mt-5 rounded-lg border border-line bg-tint p-4" aria-label="Itens do conjunto" data-kit-contents>
+                <p className="label mb-2">Este conjunto contém</p>
+                <ul className="space-y-2">
+                  {product.kit.items.map((it, i) => (
+                    <li key={i} className="flex items-center gap-3 text-sm">
+                      <span className="block h-11 w-11 shrink-0 overflow-hidden rounded border border-line bg-white">{it.image && <img src={it.image.url} alt="" className="h-full w-full object-contain" />}</span>
+                      <span className="min-w-0"><b className="font-medium">{it.quantity}×</b> {it.slug ? <a href={`/produtos/${it.slug}`} className="hover:underline">{it.name}</a> : it.name}</span>
+                    </li>
+                  ))}
+                </ul>
+                {save > 0 && <p className="mt-3 text-sm">Comprando os itens separados: <s className="text-muted">{formatBRL(sep!)}</s> · <b className="text-brand-ink">você economiza {formatBRL(save)}</b></p>}
+              </section>
+            );
+          })()}
           <BuyBox
             variants={product.variants}
             locked={!viewer.canSeePrices}

@@ -7,7 +7,8 @@ export interface StockFilters { q?: string; categoria?: string; situacao?: Stock
 
 /** Uma linha por SKU (variação), com físico, reservado, disponível, mínimo e valor a custo. */
 export async function listStock(f: StockFilters, display: StockDisplay) {
-  const where: Prisma.ProductVariantWhereInput = { product: { deletedAt: null, ...(f.categoria ? { categoryId: f.categoria } : {}) } };
+  // conjuntos não têm estoque próprio (o estoque é o dos itens): ficam fora da lista
+  const where: Prisma.ProductVariantWhereInput = { product: { deletedAt: null, kitItems: { none: {} }, ...(f.categoria ? { categoryId: f.categoria } : {}) } };
   if (f.q?.trim()) {
     const q = f.q.trim();
     where.OR = [{ sku: { contains: q, mode: "insensitive" } }, { product: { name: { contains: q, mode: "insensitive" } } }, { product: { code: { contains: q, mode: "insensitive" } } }];

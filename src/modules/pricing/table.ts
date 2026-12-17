@@ -6,6 +6,7 @@ import { AppError } from "@/lib/errors";
 import { getUnitPrices, getVolumePrices, VOLUME_PRICE_LIST } from "./index";
 import { parseMarkup, rowPricing, validateMarkup, type PricingState } from "./markup";
 import { listProfiles, PROFILE_SELECT } from "./profiles";
+import { kitCostsByProduct } from "@/modules/products/kits";
 
 export const tableFilterSchema = z.object({
   q: z.string().trim().max(120).optional().catch(undefined),
@@ -38,7 +39,9 @@ export async function priceTable(f: TableFilters) {
     listProfiles(),
   ]);
   const ids = products.flatMap((p) => p.variants.map((v) => v.id));
-  const [prices, volume] = await Promise.all([getUnitPrices(ids), getVolumePrices(ids)]);
+  const [prices, volume, kitCost] = await Promise.all([getUnitPrices(ids), getVolumePrices(ids), kitCostsByProduct(products.map((p) => p.id))]);
+  // conjuntos: custo final = soma do custo dos itens (sempre atualizado)
+  for (const p of products) if (kitCost.has(p.id)) p.costFinalCents = kitCost.get(p.id) ?? null;
   const rows = products.map((p) => {
     const sitePrices = p.variants.map((v) => prices.get(v.id) ?? null);
     const sitePriceCents = sitePrices[0] ?? null;
