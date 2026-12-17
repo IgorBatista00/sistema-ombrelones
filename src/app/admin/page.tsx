@@ -8,7 +8,8 @@ import { formatBRL } from "@/lib/money";
 import { PageHead, Stat, Table, Td } from "@/components/admin/ui";
 import { operationResult, resultFilterSchema } from "@/modules/finance/operation-result";
 import { OperationResult } from "@/components/admin/operation-result";
-import { channelSales, dashboardPeriod, PERIODS } from "@/modules/admin/channel-sales";
+import { channelSales, dashboardPeriod, MONTH_OPTIONS, monthlyRevenue, PERIODS } from "@/modules/admin/channel-sales";
+import { RevenueEvolution } from "@/components/admin/revenue-evolution";
 import { range } from "@/modules/mercadolivre/service";
 import { listStock } from "@/modules/inventory/admin-queries";
 import { getStockDisplay } from "@/modules/inventory/movements";
@@ -17,7 +18,7 @@ const CH_COLOR = { direto: "#112750", site: "#FF6B2B", ml: "#6E8BC0" } as const;
 const pct = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ dias?: string; de?: string; ate?: string; rde?: string; rate?: string }> }) {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ dias?: string; de?: string; ate?: string; rde?: string; rate?: string; meses?: string }> }) {
   const v = await getViewer();
   if (v.admin && !v.admin.permissions.includes("DASHBOARD")) redirect(homeFor(v.admin.permissions)); // quem não tem Dashboard cai na primeira área liberada
   const { admin } = await requireAdminPage("DASHBOARD");
@@ -26,7 +27,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const p = dashboardPeriod(sp);
   const { gte: from, lt: to } = range(p.de, p.ate);
   const keepRes = `${sp.rde ? `&rde=${sp.rde}` : ""}${sp.rate ? `&rate=${sp.rate}` : ""}`;
-  const [m, cs, fin, res] = await Promise.all([getDashboardMetrics(from, to), channelSales(p.de, p.ate), canFinance ? financeDashboard(from, to) : null, canFinance ? operationResult(resultFilterSchema.parse(sp)) : null]);
+  const meses = MONTH_OPTIONS.find((n) => String(n) === sp.meses) ?? 12;
+  const [m, cs, fin, res, monthly] = await Promise.all([getDashboardMetrics(from, to), channelSales(p.de, p.ate), canFinance ? financeDashboard(from, to) : null, canFinance ? operationResult(resultFilterSchema.parse(sp)) : null, monthlyRevenue(meses)]);
+  const keepAll = new URLSearchParams(Object.entries(sp).filter(([k, v]) => k !== "meses" && typeof v === "string") as [string, string][]).toString();
   const dBr = (iso: string) => iso.split("-").reverse().join("/");
   // mercadoria em estoque agora (mesma conta da aba Estoque: saldo físico × custo médio; sem médio, custo do cadastro)
   const canStock = admin.permissions.includes("STOCK") || canFinance;
@@ -73,6 +76,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           ))}
         </ul>
         {cs.totalCents === 0 && <p className="mt-3 text-sm text-muted">Nenhuma venda no período. Vendas diretas entram quando o orçamento é marcado como Aprovado (fechado).</p>}
+      </section>
+      <section aria-labelledby="dash-evolucao" className="card mt-4 p-5" data-dash-evolution>
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="dash-evolucao" className="label">Evolução do faturamento mês a mês</h2>
+          <div className="flex gap-1 text-xs">
+            {MONTH_OPTIONS.map((n) => <Link key={n} scroll={false} href={`/admin?${keepAll ? `${keepAll}&` : ""}meses=${n}`} aria-current={meses === n ? "page" : undefined} className={`rounded px-2.5 py-1 ${meses === n ? "bg-ink text-canvas" : "hover:bg-ink/5"}`}>{n} meses</Link>)}
+          </div>
+        </div>
+        <RevenueEvolution rows={monthly} />
       </section>
       <div className={`mt-4 grid gap-4 sm:grid-cols-2 ${canStock ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
         {canStock && <Link href="/admin/estoque" data-dash-stock className="[&_.card]:border-l-4 [&_.card]:border-l-brand"><Stat label="Mercadoria em estoque (custo médio)" value={formatBRL(stock.value)}

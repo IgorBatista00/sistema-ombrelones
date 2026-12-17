@@ -93,3 +93,31 @@ export async function channelSales(de: string, ate: string) {
     topProducts: [...top.values()].sort((a, b) => b.totalCents - a.totalCents || b.quantity - a.quantity).slice(0, 8).map((t) => ({ ...t, channels: [...t.channels] })),
   };
 }
+
+/** Meses (AAAA-MM) terminando no mês de hoje, do mais antigo ao atual (São Paulo). */
+export function lastMonths(n: number, now = new Date()) {
+  const [y, m] = spDay(now).split("-").map(Number);
+  return Array.from({ length: n }, (_, i) => {
+    const t = y * 12 + (m - 1) - (n - 1 - i);
+    return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`;
+  });
+}
+export const MONTH_OPTIONS = [6, 12, 24] as const;
+
+/** Faturamento mês a mês por canal (mesmas regras do "Faturamento por canal"). */
+export async function monthlyRevenue(n: number, now = new Date()) {
+  const months = lastMonths(n, now);
+  const de = `${months[0]}-01`, ate = spDay(now);
+  const when = range(de, ate);
+  const [sales, orders, ml] = await Promise.all([
+    db.sale.findMany({ where: { status: "ATIVA", closedAt: when }, select: { totalCents: true, closedAt: true } }),
+    db.order.findMany({ where: { createdAt: when, commercialStatus: { not: "CANCELED" }, OR: [{ financialStatus: "PAID" }, { commercialStatus: "CONFIRMED" }] }, select: { createdAt: true, subtotalCents: true, discountCents: true } }),
+    mlSalesView({ de, ate }),
+  ]);
+  const by = new Map(months.map((k) => [k, { month: k, direto: 0, site: 0, ml: 0, count: 0 }]));
+  const put = (d: Date | null, ch: ChannelKey, cents: number) => { const r = d && by.get(spDay(d).slice(0, 7)); if (r) { r[ch] += cents; r.count++; } };
+  for (const s of sales) put(s.closedAt, "direto", s.totalCents);
+  for (const o of orders) put(o.createdAt, "site", Math.max(0, o.subtotalCents - o.discountCents));
+  for (const r of ml.rows) if (!r.cancelled) put(r.saleDate, "ml", r.product);
+  return [...by.values()].map((r) => ({ ...r, total: r.direto + r.site + r.ml }));
+}
