@@ -50,6 +50,8 @@ export function LojistaSimulator({ rows, categories }: { rows: SimRow[]; categor
   const [loaded, setLoaded] = useState(false);
   const [q, setQ] = useState(""); const [cat, setCat] = useState(""); const [onlyCost, setOnlyCost] = useState(false);
   const [bulkPct, setBulkPct] = useState("");
+  const [pdfTitle, setPdfTitle] = useState("Tabela de preços");
+  const [pdf, setPdf] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
 
   // simulação fica salva só neste navegador
   useEffect(() => { try { const raw = localStorage.getItem(KEY); if (raw) setS({ ...INITIAL, ...JSON.parse(raw) }); } catch { /* sem armazenamento */ } setLoaded(true); }, []);
@@ -86,6 +88,19 @@ export function LojistaSimulator({ rows, categories }: { rows: SimRow[]; categor
       m ? num(m.taxCents) : "", m ? num(m.otherCents) : "", m ? num(m.profitCents) : "", m ? m.marginPct.toFixed(1).replace(".", ",") : "", suggested != null ? num(suggested) : ""]);
     const body = [`Imposto ${pct(fees.taxPct)}; ${fees.others.filter((o) => o.pct).map((o) => `${o.name || "Taxa"} ${pct(o.pct)}`).join("; ")}`, head.join(";"), ...lines.map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";"))].join("\r\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + body], { type: "text/csv;charset=utf-8" })); a.download = "lojista-tabela-simulacao.csv"; a.click(); URL.revokeObjectURL(a.href);
+  };
+
+  const gerarTabela = async () => {
+    const items = calc.filter((c) => c.price != null && c.price > 0).map((c) => ({ id: c.r.id, priceCents: c.price! }));
+    if (!items.length) return setPdf({ busy: false, error: "Nenhum item com preço de venda nos filtros atuais." });
+    setPdf({ busy: true, error: null });
+    try {
+      const res = await fetch("/api/admin/lojista-tabela/pdf", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: pdfTitle, items }) });
+      if (!res.ok) { const j = await res.json().catch(() => ({})); return setPdf({ busy: false, error: j.error ?? "Não foi possível gerar o PDF." }); }
+      const blob = await res.blob(), a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = res.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? "tabela.pdf"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      setPdf({ busy: false, error: null });
+    } catch { setPdf({ busy: false, error: "Falha de conexão ao gerar o PDF." }); }
   };
 
   const inp = "h-10 w-full rounded border border-line bg-surface px-3 text-sm focus:border-ink focus:outline-none";
@@ -131,6 +146,13 @@ export function LojistaSimulator({ rows, categories }: { rows: SimRow[]; categor
         <div className="card p-4"><p className="label">Margem média</p><p className={`mt-1 text-xl font-medium ${sumProfit < 0 ? "text-danger" : ""}`}>{sumPrice ? pct((sumProfit / sumPrice) * 100) : "—"}</p><p className="text-xs text-muted">Ponderada pelo preço (1 unidade de cada)</p></div>
         <div className="card p-4"><p className="label">Lucro somado</p><p className="mt-1 text-xl font-medium">{brl(sumProfit)}</p><p className="text-xs text-muted">Vendendo 1 unidade de cada item</p></div>
         <div className="card p-4"><p className="label">Abaixo da meta</p><p className={`mt-1 text-xl font-medium ${losses ? "text-danger" : ""}`}>{below + losses}</p><p className="text-xs text-muted">{losses} com prejuízo · meta {pct(target)}</p></div>
+      </div>
+
+      <div className="card mb-4 flex flex-wrap items-end gap-3 border-l-4 border-l-brand p-4 text-sm" data-sim-pdf>
+        <div className="min-w-[220px] flex-1"><p className="font-medium">Gerar tabela em PDF</p><p className="text-xs text-muted">Com logo, cores e contatos da empresa: foto, nome, código, descrição e o valor de venda desta tela. Vale para os itens filtrados com preço.</p></div>
+        <label className="block text-xs text-muted">Título<input className={`${inp} mt-1 !w-56`} value={pdfTitle} maxLength={80} onChange={(e) => setPdfTitle(e.target.value)} /></label>
+        <button type="button" className="h-10 rounded bg-accent px-5 text-accent-ink" onClick={gerarTabela} disabled={pdf.busy} data-sim-gerar>{pdf.busy ? "Gerando…" : "Gerar tabela"}</button>
+        {pdf.error && <p className="w-full text-xs text-danger" role="alert">{pdf.error}</p>}
       </div>
 
       <div className="card mb-4 flex flex-wrap items-end gap-3 p-4 text-sm" data-sim-tools>

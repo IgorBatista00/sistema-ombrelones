@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { getUnitPrices } from "./index";
+import { compareNatural } from "./table";
 
 export type SimRow = {
   id: string; productId: string; code: string; sku: string; name: string; variant: string | null; category: string; image: string | null;
@@ -24,5 +25,7 @@ export async function simulatorRows(): Promise<{ rows: SimRow[]; categories: str
     image: p.images.find((i) => i.variantId === v.id)?.url ?? p.images[0]?.url ?? null,
     avgCostCents: v.stock?.avgCostCents ?? null, costFinalCents: p.costFinalCents, sitePriceCents: prices.get(v.id) ?? null, onHand: v.stock?.onHand ?? 0,
   })));
+  // nome + medida em ordem natural (2,00 < 2,40 < 3,00 < 3,50): itens parecidos ficam juntos
+  rows.sort((a, b) => compareNatural(`${a.name} ${a.variant ?? ""}`, `${b.name} ${b.variant ?? ""}`) || a.code.localeCompare(b.code, "pt-BR"));
   return { rows, categories: [...new Set(rows.map((r) => r.category))].sort((a, b) => a.localeCompare(b, "pt-BR")) };
 }
