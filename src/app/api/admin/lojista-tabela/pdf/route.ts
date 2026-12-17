@@ -29,15 +29,18 @@ export async function POST(req: NextRequest) {
     // nomes, códigos, fotos e descrições vêm do cadastro (o navegador manda só os itens e os preços)
     const variants = await db.productVariant.findMany({
       where: { id: { in: ids }, product: { deletedAt: null } },
-      select: { id: true, sku: true, name: true, product: { select: { code: true, name: true, description: true, images: { orderBy: { position: "asc" }, select: { url: true, variantId: true }, take: 8 }, _count: { select: { variants: true } } } } },
+      select: { id: true, sku: true, name: true, product: { select: { code: true, name: true, slug: true, isActive: true, description: true, images: { orderBy: { position: "asc" }, select: { url: true, variantId: true }, take: 8 }, _count: { select: { variants: true } } } } },
     });
     const byId = new Map(variants.map((v) => [v.id, v]));
+    const site = appUrl().replace(/\/$/, "");
+    // QR code: página do produto no site (só produtos ativos, que aparecem na loja)
+    const pageUrl = (v: (typeof variants)[number] | undefined) => (v && v.product.isActive ? `${site}/produtos/${v.product.slug}?utm_source=tabela&utm_medium=qrcode` : null);
     const rows = p.data.items.flatMap((i) => {
       const v = byId.get(i.id); if (!v) return [];
       return [{ code: v.product.code || v.sku, name: v.product.name, variant: v.product._count.variants > 1 ? v.name : null, description: v.product.description,
-        image: v.product.images.find((im) => im.variantId === v.id)?.url ?? v.product.images[0]?.url ?? null, priceCents: i.priceCents }];
+        image: v.product.images.find((im) => im.variantId === v.id)?.url ?? v.product.images[0]?.url ?? null, priceCents: i.priceCents, url: pageUrl(v) }];
     });
-    const kits = p.data.kits.map((k) => ({ name: k.name, code: k.code, description: k.description, priceCents: k.priceCents,
+    const kits = p.data.kits.map((k) => ({ name: k.name, code: k.code, description: k.description, priceCents: k.priceCents, url: pageUrl(byId.get(k.items[0]?.variantId ?? "")),
       parts: k.items.flatMap((i) => { const v = byId.get(i.variantId); return v ? [{ qty: i.qty, name: v.product._count.variants > 1 && v.name ? `${v.product.name} - ${v.name}` : v.product.name, image: v.product.images.find((im) => im.variantId === v.id)?.url ?? v.product.images[0]?.url ?? null }] : []; }) }))
       .filter((k) => k.parts.length);
     const s = await getSiteSettings();
@@ -49,7 +52,6 @@ export async function POST(req: NextRequest) {
     };
     const svg = await get("/marca/logo-ombrelar-negativo.svg");
     const logoPng = svg ? new Uint8Array(await sharp(Buffer.from(svg), { density: 300 }).resize({ height: 160 }).png().toBuffer().catch(() => Buffer.alloc(0))) : null;
-    const site = appUrl().replace(/\/$/, "");
     const pdf = await buildLojistaPdf(rows, {
       brand: s.brandName, title: p.data.title || "Tabela de preços", generatedAt: new Date(), logoPng: logoPng?.length ? logoPng : null,
       contacts: { phone: s.phone ? formatPhone(s.phone) : null, whatsapp: s.whatsapp ? formatPhone(s.whatsapp) : null, email: s.email, instagram: s.instagram, site, address: s.address },

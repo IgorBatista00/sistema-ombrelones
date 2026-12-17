@@ -1,11 +1,12 @@
 import "server-only";
 import { PDFDocument, PDFName, PDFString, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import sharp from "sharp";
+import QRCode from "qrcode";
 import { formatBRL } from "@/lib/money";
 
 /** Tabela "Lojista" em PDF com a identidade da marca: logo, azul-marinho, laranja, contatos e link do site. */
-export type LojistaPdfRow = { code: string; name: string; variant: string | null; description: string | null; image: string | null; priceCents: number };
-export type LojistaPdfKit = { name: string; code: string; description: string; parts: { name: string; qty: number; image: string | null }[]; priceCents: number };
+export type LojistaPdfRow = { code: string; name: string; variant: string | null; description: string | null; image: string | null; priceCents: number; url: string | null };
+export type LojistaPdfKit = { name: string; code: string; description: string; parts: { name: string; qty: number; image: string | null }[]; priceCents: number; url: string | null };
 export type LojistaPdfOptions = {
   kits?: LojistaPdfKit[];
   brand: string; title: string; generatedAt: Date; logoPng: Uint8Array | null;
@@ -30,7 +31,7 @@ export async function buildLojistaPdf(rows: LojistaPdfRow[], o: LojistaPdfOption
   const doc = await PDFDocument.create();
   doc.setTitle(`${o.title} - ${o.brand}`); doc.setCreator(o.brand); doc.setProducer(o.brand);
   const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const [W, H] = [595.28, 841.89], M = 30, inner = W - 2 * M;
+  const [W, H] = [841.89, 595.28], M = 30, inner = W - 2 * M; // A4 paisagem
 
   const okCache = new Map<string, boolean>();
   const safe = (t: string, f: PDFFont) => [...t.normalize("NFC").replace(/[\r\n\t\u2028\u2029]+/g, " ").replace(/[\u200b-\u200d\ufeff\u00ad]/g, "").replace(/[−‐‑–—]/g, "-").replace(/[\u00a0\u202f]/g, " ").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/×/g, "x")].map((ch) => {
@@ -61,8 +62,19 @@ export async function buildLojistaPdf(rows: LojistaPdfRow[], o: LojistaPdfOption
     } catch { images.set(url, null); }
   }));
 
-  // colunas: foto | produto (nome, código) | descrição | preço
-  const PH = 64, cProd = 170, cPrice = 92, cDesc = inner - PH - cProd - cPrice;
+  // colunas: foto | produto (nome, código) | descrição | QR code | preço
+  const PH = 70, cProd = 200, cQr = 86, cPrice = 104, cDesc = inner - PH - cProd - cQr - cPrice;
+  const QR = 50;
+  /** QR code desenhado em vetor (nítido em qualquer impressão) + link clicável no PDF. */
+  const drawQr = (url: string | null, x: number, top: number) => {
+    if (!url) { page.drawText("-", { x: x + cQr / 2 - 2, y: top - 20, size: 8, font, color: MUTED }); return; }
+    const q = QRCode.create(url, { errorCorrectionLevel: "M" });
+    const n = q.modules.size, cell = QR / n, qx = x + (cQr - QR) / 2, qy = top - 6 - QR;
+    page.drawRectangle({ x: qx - 3, y: qy - 3, width: QR + 6, height: QR + 6, color: WHITE });
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.modules.get(r, c)) page.drawRectangle({ x: qx + c * cell, y: qy + (n - 1 - r) * cell, width: cell + 0.05, height: cell + 0.05, color: NAVY });
+    addLink(doc, page, qx, qy, QR, QR, url);
+    ["Mais fotos e", "descrição do produto"].forEach((t, i) => { const tw = font.widthOfTextAtSize(t, 5.6); page.drawText(t, { x: x + (cQr - tw) / 2, y: qy - 9 - i * 6.6, size: 5.6, font, color: MUTED }); });
+  };
   const pages: PDFPage[] = [];
   let page!: PDFPage, y = 0;
 
@@ -96,7 +108,7 @@ export async function buildLojistaPdf(rows: LojistaPdfRow[], o: LojistaPdfOption
     // cabeçalho da tabela
     const h = 20; page.drawRectangle({ x: M, y: y - h, width: inner, height: h, color: TINT });
     const th = (t: string, x: number, w: number, right = false) => { const s = safe(t.toUpperCase(), bold), tw = bold.widthOfTextAtSize(s, 7.5); page.drawText(s, { x: right ? x + w - 8 - tw : x + 8, y: y - 13.5, size: 7.5, font: bold, color: NAVY }); };
-    th("Foto", M, PH); th(section === "Conjunto" ? "Conjunto" : "Produto", M + PH, cProd); th(section === "Conjunto" ? "Itens e descrição" : "Descrição", M + PH + cProd, cDesc); th(section === "Conjunto" ? "Valor do conjunto" : "Valor de venda", M + PH + cProd + cDesc, cPrice, true);
+    th("Foto", M, PH); th(section === "Conjunto" ? "Conjunto" : "Produto", M + PH, cProd); th(section === "Conjunto" ? "Itens e descrição" : "Descrição", M + PH + cProd, cDesc); th("Ver no site", M + PH + cProd + cDesc, cQr); th(section === "Conjunto" ? "Valor do conjunto" : "Valor de venda", M + PH + cProd + cDesc + cQr, cPrice, true);
     y -= h;
   };
   header(true);
@@ -105,7 +117,7 @@ export async function buildLojistaPdf(rows: LojistaPdfRow[], o: LojistaPdfOption
     const nameL = wrap(r.variant ? `${r.name} - ${r.variant}` : r.name, bold, 9.5, cProd - 16, 3);
     const descL = wrap(plain(r.description ?? ""), font, 8, cDesc - 16, 6);
     const textH = Math.max(nameL.length * 12 + 16, descL.length * 10.5) + 14;
-    const rowH = Math.max(textH, PH + 2);
+    const rowH = Math.max(textH, PH + 2, QR + 24);
     if (y - rowH < M + 28) header(false);
     if (idx % 2 === 1) page.drawRectangle({ x: M, y: y - rowH, width: inner, height: rowH, color: rgb(0.985, 0.988, 0.994) });
     page.drawLine({ start: { x: M, y: y - rowH }, end: { x: M + inner, y: y - rowH }, thickness: 0.6, color: LINE });
@@ -119,6 +131,7 @@ export async function buildLojistaPdf(rows: LojistaPdfRow[], o: LojistaPdfOption
     descL.forEach((ln, i) => page.drawText(ln, { x: x + 8, y: y - 16 - i * 10.5, size: 8, font, color: rgb(0.2, 0.24, 0.32) }));
     if (!descL.length) page.drawText("-", { x: x + 8, y: y - 16, size: 8, font, color: MUTED });
     x += cDesc;
+    drawQr(r.url, x, y); x += cQr;
     const price = safe(formatBRL(r.priceCents), bold), pw = bold.widthOfTextAtSize(price, 11.5);
     page.drawText(price, { x: x + cPrice - 8 - pw, y: y - 19, size: 11.5, font: bold, color: NAVY });
     page.drawRectangle({ x: x + cPrice - 8 - pw, y: y - 23, width: pw, height: 1.5, color: ORANGE });
@@ -133,7 +146,7 @@ export async function buildLojistaPdf(rows: LojistaPdfRow[], o: LojistaPdfOption
     y -= 32;
     const h = 20; page.drawRectangle({ x: M, y: y - h, width: inner, height: h, color: TINT });
     const th = (t: string, x: number, w: number, right = false) => { const s2 = safe(t.toUpperCase(), bold), tw = bold.widthOfTextAtSize(s2, 7.5); page.drawText(s2, { x: right ? x + w - 8 - tw : x + 8, y: y - 13.5, size: 7.5, font: bold, color: NAVY }); };
-    th("Fotos", M, PH); th("Conjunto", M + PH, cProd); th("Itens e descrição", M + PH + cProd, cDesc); th("Valor do conjunto", M + PH + cProd + cDesc, cPrice, true);
+    th("Fotos", M, PH); th("Conjunto", M + PH, cProd); th("Itens e descrição", M + PH + cProd, cDesc); th("Ver no site", M + PH + cProd + cDesc, cQr); th("Valor do conjunto", M + PH + cProd + cDesc + cQr, cPrice, true);
     y -= h;
   };
   if (kits.length) {
@@ -143,7 +156,7 @@ export async function buildLojistaPdf(rows: LojistaPdfRow[], o: LojistaPdfOption
       const itemL = k.parts.flatMap((p) => wrap(`${p.qty}x ${p.name}`, font, 8, cDesc - 16, 2));
       const descL = k.description ? wrap(plain(k.description), font, 7.5, cDesc - 16, 3) : [];
       const textH = Math.max(nameL.length * 12 + (k.code ? 16 : 4), itemL.length * 10.5 + descL.length * 9.5 + (descL.length ? 4 : 0)) + 14;
-      const rowH = Math.max(textH, PH + 2);
+      const rowH = Math.max(textH, PH + 2, QR + 24);
       if (y - rowH < M + 28) header(false, "Conjunto");
       if (idx % 2 === 1) page.drawRectangle({ x: M, y: y - rowH, width: inner, height: rowH, color: rgb(0.985, 0.988, 0.994) });
       page.drawLine({ start: { x: M, y: y - rowH }, end: { x: M + inner, y: y - rowH }, thickness: 0.6, color: LINE });
@@ -162,6 +175,7 @@ export async function buildLojistaPdf(rows: LojistaPdfRow[], o: LojistaPdfOption
       itemL.forEach((ln, i) => page.drawText(ln, { x: x + 8, y: y - 16 - i * 10.5, size: 8, font, color: rgb(0.2, 0.24, 0.32) }));
       descL.forEach((ln, i) => page.drawText(ln, { x: x + 8, y: y - 16 - itemL.length * 10.5 - 4 - i * 9.5, size: 7.5, font, color: MUTED }));
       x += cDesc;
+      drawQr(k.url, x, y); x += cQr;
       const price = safe(formatBRL(k.priceCents), bold), pw = bold.widthOfTextAtSize(price, 11.5);
       page.drawText(price, { x: x + cPrice - 8 - pw, y: y - 19, size: 11.5, font: bold, color: NAVY });
       page.drawRectangle({ x: x + cPrice - 8 - pw, y: y - 23, width: pw, height: 1.5, color: ORANGE });
