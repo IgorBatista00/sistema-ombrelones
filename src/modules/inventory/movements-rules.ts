@@ -88,3 +88,15 @@ export function allocatePurchase(lines: PurchaseLineInput[], freightCents: numbe
 /** Variação da compra em relação ao médio (pontos-base). */
 export const costVariationBps = (unitTotal: number, avg: number | null) => (avg ? Math.round(((unitTotal - avg) / avg) * 10_000) : null);
 export const COST_ALERT_BPS = 500; // alerta quando a compra vem 5% acima do médio
+
+/**
+ * Estorno de uma entrada no custo médio (inverso da média ponderada): tira `qty` unidades ao custo `unitTotalCents`.
+ * Se o saldo zerar ou a conta não fizer sentido (vendas no meio), volta ao médio de antes da compra.
+ */
+export function reverseAverageCost(stock: number, avgCents: number | null, qty: number, unitTotalCents: number, avgBeforeCents: number | null) {
+  const left = stock - qty;
+  // sem médio conhecido antes da nota, o médio veio só desta compra: volta a "sem médio"
+  if (left <= 0 || avgCents == null || avgBeforeCents == null) return { stock: left, avgCents: avgBeforeCents };
+  const v = Math.round((stock * avgCents - qty * unitTotalCents) / left);
+  return { stock: left, avgCents: v > 0 ? v : avgBeforeCents };
+}

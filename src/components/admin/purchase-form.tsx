@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { registerPurchaseAction } from "@/modules/admin/stock-actions";
+import { registerPurchaseAction, updatePurchaseAction } from "@/modules/admin/stock-actions";
 import { COST_ALERT_BPS, allocatePurchase, costVariationBps, newAverageCost } from "@/modules/inventory/movements-rules";
 import { formatBRL } from "@/lib/money";
 import { Button } from "@/components/ui/button";
@@ -15,13 +15,16 @@ const money = (s: string) => { const t = s.trim().replace(/[R$\s]/g, ""); const 
 const pct = (s: string) => Math.round((Number(s.replace("%", "").replace(",", ".")) || 0) * 100);
 const pctFmt = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 
-export function PurchaseForm({ suppliers, variants }: { suppliers: { id: string; name: string }[]; variants: V[] }) {
-  const [supplierId, setSupplierId] = useState("");
-  const [invoiceNumber, setInvoice] = useState("");
-  const [issuedAt, setIssuedAt] = useState(() => new Date().toISOString().slice(0, 10));
-  const [freight, setFreight] = useState("");
-  const [other, setOther] = useState("");
-  const [items, setItems] = useState<Item[]>([{ variantId: "", quantity: "", unitCost: "", ipi: "" }]);
+export type PurchaseInitial = { supplierId: string; invoiceNumber: string; issuedAt: string; freight: string; other: string; items: Item[] };
+/** Lançar uma compra nova ou, com `edit`, alterar uma já lançada (estorna a antiga e lança de novo). */
+export function PurchaseForm({ suppliers, variants, edit }: { suppliers: { id: string; name: string }[]; variants: V[]; edit?: { id: string; initial: PurchaseInitial } }) {
+  const ini = edit?.initial;
+  const [supplierId, setSupplierId] = useState(ini?.supplierId ?? "");
+  const [invoiceNumber, setInvoice] = useState(ini?.invoiceNumber ?? "");
+  const [issuedAt, setIssuedAt] = useState(() => ini?.issuedAt ?? new Date().toISOString().slice(0, 10));
+  const [freight, setFreight] = useState(ini?.freight ?? "");
+  const [other, setOther] = useState(ini?.other ?? "");
+  const [items, setItems] = useState<Item[]>(ini?.items.length ? ini.items : [{ variantId: "", quantity: "", unitCost: "", ipi: "" }]);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ totalCents: number; items: { sku: string; avgBefore: number | null; avgAfter: number }[] } | null>(null);
   const [pending, start] = useTransition();
@@ -35,9 +38,9 @@ export function PurchaseForm({ suppliers, variants }: { suppliers: { id: string;
   if (done) {
     return (
       <div className="card max-w-2xl p-6">
-        <Notice tone="success" title={`Compra registrada · ${formatBRL(done.totalCents)}`}>Estoque e custo médio atualizados.</Notice>
+        <Notice tone="success" title={`${edit ? "Compra alterada" : "Compra registrada"} · ${formatBRL(done.totalCents)}`}>Estoque e custo médio atualizados.</Notice>
         <ul className="mt-4 space-y-1 text-sm">{done.items.map((i) => <li key={i.sku}>{i.sku}: médio {i.avgBefore == null ? "—" : formatBRL(i.avgBefore)} → <strong className="font-medium">{formatBRL(i.avgAfter)}</strong></li>)}</ul>
-        <div className="mt-6 flex gap-2"><Link href="/admin/estoque" className="inline-flex h-10 items-center rounded bg-accent px-5 text-sm text-accent-ink">Voltar ao estoque</Link><Button variant="secondary" className="h-10" onClick={() => { setDone(null); setInvoice(""); setFreight(""); setOther(""); setItems([{ variantId: "", quantity: "", unitCost: "", ipi: "" }]); }}>Lançar outra nota</Button></div>
+        <div className="mt-6 flex gap-2">{edit ? <Link href={`/admin/estoque/compras/${edit.id}`} className="inline-flex h-10 items-center rounded bg-accent px-5 text-sm text-accent-ink">Ver a compra</Link> : <Link href="/admin/estoque" className="inline-flex h-10 items-center rounded bg-accent px-5 text-sm text-accent-ink">Voltar ao estoque</Link>}{!edit && <Button variant="secondary" className="h-10" onClick={() => { setDone(null); setInvoice(""); setFreight(""); setOther(""); setItems([{ variantId: "", quantity: "", unitCost: "", ipi: "" }]); }}>Lançar outra nota</Button>}</div>
       </div>
     );
   }
@@ -47,7 +50,8 @@ export function PurchaseForm({ suppliers, variants }: { suppliers: { id: string;
     <form className="space-y-5" onSubmit={(e) => {
       e.preventDefault(); setError(null);
       start(async () => {
-        const r = await registerPurchaseAction({ supplierId, invoiceNumber, issuedAt, freight: freight || "0", other: other || "0", items: items.filter((i) => i.variantId).map((i) => ({ ...i, ipi: i.ipi || "0" })) });
+        const payload = { supplierId, invoiceNumber, issuedAt, freight: freight || "0", other: other || "0", items: items.filter((i) => i.variantId).map((i) => ({ ...i, ipi: i.ipi || "0" })) };
+        const r = edit ? await updatePurchaseAction(edit.id, payload) : await registerPurchaseAction(payload);
         if (!r.ok) return setError(r.error);
         setDone(r.data); router.refresh();
       });
@@ -93,7 +97,7 @@ export function PurchaseForm({ suppliers, variants }: { suppliers: { id: string;
       </div>
       <p className="text-xs text-muted">Custo final unit. = custo + IPI + frete e despesas rateados pelo valor de cada item. Novo médio = (saldo × médio atual + qtd × custo final) ÷ (saldo + qtd). ICMS recuperável não entra no custo — confirme o critério com o seu contador.</p>
       {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex justify-end gap-2"><Link href="/admin/estoque" className="inline-flex h-10 items-center rounded px-4 text-sm hover:bg-ink/5">Cancelar</Link><Button type="submit" className="h-10 px-5" disabled={pending || !filled.length}>{pending ? "Registrando…" : "Registrar entrada"}</Button></div>
+      <div className="flex justify-end gap-2"><Link href={edit ? `/admin/estoque/compras/${edit.id}` : "/admin/estoque"} className="inline-flex h-10 items-center rounded px-4 text-sm hover:bg-ink/5">Cancelar</Link><Button type="submit" className="h-10 px-5" disabled={pending || !filled.length}>{pending ? "Salvando…" : edit ? "Salvar alterações" : "Registrar entrada"}</Button></div>
     </form>
   );
 }

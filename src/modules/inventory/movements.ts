@@ -5,7 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { formatBRL as brl } from "@/lib/money";
 import { AppError } from "@/lib/errors";
-import { DEFAULT_STOCK_DISPLAY, MOVEMENT_REASONS, allocatePurchase, costVariationBps, newAverageCost, planMovement, type StockDisplay } from "./movements-rules";
+import { DEFAULT_STOCK_DISPLAY, MOVEMENT_REASONS, allocatePurchase, costVariationBps, newAverageCost, planMovement, reverseAverageCost, type StockDisplay } from "./movements-rules";
 
 export const movementSchema = z.object({
   variantId: z.string().min(1),
@@ -118,4 +118,63 @@ export async function registerPurchase(actorId: string, raw: unknown) {
     await tx.auditLog.create({ data: { actorId, action: "stock.purchase", entity: "Purchase", entityId: purchase.id, after: { invoice: p.invoiceNumber, totalCents, items: results } as unknown as Prisma.InputJsonValue } });
     return { id: purchase.id, totalCents, items: results };
   });
+}
+
+/**
+ * Alterar uma compra já lançada: estorna o efeito da nota antiga (saldo e custo médio) e lança de novo com os dados corrigidos.
+ * Tudo numa transação; cada produto ganha os movimentos "estorno" e "entrada corrigida" no histórico do estoque.
+ */
+export async function updatePurchase(actorId: string, id: string, raw: unknown) {
+  const r = purchaseSchema.safeParse(raw);
+  if (!r.success) throw new AppError("VALIDATION", r.error.issues[0]?.message ?? "Dados inválidos.", 422);
+  const p = r.data;
+  const old = await db.purchase.findUnique({ where: { id }, include: { items: true } });
+  if (!old) throw new AppError("NOT_FOUND", "Compra não encontrada.", 404);
+  const supplier = await db.supplier.findUnique({ where: { id: p.supplierId }, select: { id: true, legalName: true, tradeName: true } });
+  if (!supplier) throw new AppError("VALIDATION", "Fornecedor não encontrado.", 422);
+  if (p.supplierId !== old.supplierId || p.invoiceNumber !== old.invoiceNumber) {
+    const dup = await db.purchase.findUnique({ where: { supplierId_invoiceNumber: { supplierId: p.supplierId, invoiceNumber: p.invoiceNumber } } });
+    if (dup && dup.id !== id) throw new AppError("DUPLICATE_INVOICE", `A nota ${p.invoiceNumber} deste fornecedor já foi lançada.`, 409);
+  }
+  const lines = allocatePurchase(p.items.map((i) => ({ quantity: i.quantity, unitCostCents: i.unitCost, ipiBps: i.ipi })), p.freight, p.other);
+  const totalCents = lines.reduce((a, l) => a + l.gross, 0) + p.freight + p.other;
+  const supplierName = supplier.tradeName ?? supplier.legalName;
+  const ref = `NF ${p.invoiceNumber}`;
+
+  return db.$transaction(async (tx) => {
+    // 1) estorno da nota como estava
+    for (const it of old.items) {
+      await tx.stockLevel.upsert({ where: { variantId: it.variantId }, update: {}, create: { variantId: it.variantId } });
+      const [cur] = await tx.$queryRaw<{ onHand: number; avgCostCents: number | null }[]>`SELECT "onHand", "avgCostCents" FROM "StockLevel" WHERE "variantId" = ${it.variantId} FOR UPDATE`;
+      const back = reverseAverageCost(cur.onHand, cur.avgCostCents, it.quantity, it.unitTotalCents, it.avgBeforeCents);
+      await tx.stockLevel.update({ where: { variantId: it.variantId }, data: { onHand: back.stock, avgCostCents: back.avgCents, version: { increment: 1 } } });
+      await tx.stockMovement.create({ data: { variantId: it.variantId, type: "AJUSTE", delta: -it.quantity, balanceAfter: back.stock, unitCostCents: it.unitTotalCents, reason: `Correção de compra · estorno`, reference: `NF ${old.invoiceNumber}`, notes: `Compra alterada: estorno de ${it.quantity} un. · médio ${cur.avgCostCents == null ? "—" : brl(cur.avgCostCents)} → ${back.avgCents == null ? "—" : brl(back.avgCents)}`, actorId } });
+    }
+    await tx.purchaseItem.deleteMany({ where: { purchaseId: id } });
+    await tx.purchase.update({ where: { id }, data: { supplierId: p.supplierId, invoiceNumber: p.invoiceNumber, issuedAt: p.issuedAt, freightCents: p.freight, otherCents: p.other, totalCents, notes: p.notes || null } });
+    // 2) lança de novo com os dados corrigidos
+    const results = [];
+    for (const [i, it] of p.items.entries()) {
+      const l = lines[i];
+      const variant = await tx.productVariant.findUnique({ where: { id: it.variantId }, select: { id: true, sku: true, product: { select: { costFinalCents: true } } } });
+      if (!variant) throw new AppError("NOT_FOUND", "Produto da nota não encontrado.", 404);
+      await tx.stockLevel.upsert({ where: { variantId: it.variantId }, update: {}, create: { variantId: it.variantId } });
+      const [cur] = await tx.$queryRaw<{ onHand: number; avgCostCents: number | null }[]>`SELECT "onHand", "avgCostCents" FROM "StockLevel" WHERE "variantId" = ${it.variantId} FOR UPDATE`;
+      const avgBefore = cur.avgCostCents ?? (cur.onHand > 0 ? variant.product.costFinalCents : null);
+      const avgAfter = newAverageCost(Math.max(0, cur.onHand), avgBefore, it.quantity, l.unitTotalCents);
+      const onHand = cur.onHand + it.quantity;
+      await tx.stockLevel.update({ where: { variantId: it.variantId }, data: { onHand, avgCostCents: avgAfter, lastCostCents: l.unitTotalCents, version: { increment: 1 } } });
+      await tx.purchaseItem.create({ data: { purchaseId: id, variantId: it.variantId, quantity: it.quantity, unitCostCents: it.unitCost, ipiBps: it.ipi, allocatedCents: l.allocatedCents, unitTotalCents: l.unitTotalCents, stockBefore: cur.onHand, avgBeforeCents: avgBefore, avgAfterCents: avgAfter } });
+      await tx.stockMovement.create({ data: { variantId: it.variantId, type: "ENTRADA", delta: it.quantity, balanceAfter: onHand, unitCostCents: l.unitTotalCents, reason: `Compra corrigida · ${supplierName}`, reference: ref, notes: `Custo ${brl(l.unitTotalCents)}/un · médio ${avgBefore == null ? "—" : brl(avgBefore)} → ${brl(avgAfter)}`, actorId } });
+      results.push({ sku: variant.sku, avgBefore, avgAfter, unitTotal: l.unitTotalCents, variationBps: costVariationBps(l.unitTotalCents, avgBefore) });
+    }
+    // 3) nenhum produto pode ficar com saldo negativo (unidades da nota já vendidas)
+    const touched = [...new Set([...old.items.map((i) => i.variantId), ...p.items.map((i) => i.variantId)])];
+    const neg = await tx.stockLevel.findMany({ where: { variantId: { in: touched }, onHand: { lt: 0 } }, select: { onHand: true, variant: { select: { sku: true } } } });
+    if (neg.length) throw new AppError("NEGATIVE_STOCK", `Não dá para reduzir: ${neg.map((n) => `${n.variant.sku} ficaria com ${n.onHand} un.`).join("; ")} (essas unidades já saíram do estoque). Ajuste a quantidade.`, 409);
+    await tx.auditLog.create({ data: { actorId, action: "stock.purchase.update", entity: "Purchase", entityId: id,
+      before: { invoice: old.invoiceNumber, supplierId: old.supplierId, totalCents: old.totalCents, items: old.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity, unitCostCents: i.unitCostCents, ipiBps: i.ipiBps })) } as unknown as Prisma.InputJsonValue,
+      after: { invoice: p.invoiceNumber, totalCents, items: results } as unknown as Prisma.InputJsonValue } });
+    return { id, totalCents, items: results };
+  }, { timeout: 30_000 });
 }
