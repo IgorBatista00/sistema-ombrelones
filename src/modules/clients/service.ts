@@ -153,3 +153,31 @@ export function clientToQuoteFields(c: { name: string; cnpj: string | null; cpf:
     contact: c.contactName ?? "", mobile: c.mobile ?? c.phone ?? "", email: c.email ?? "", site: "", birthday: c.birthday ?? "", delivery: c.deliveryAddress ?? "",
   };
 }
+
+/** Cadastro manual (tela "Novo cliente" / "Editar"): mesmas regras da planilha. Na edição, campo vazio apaga o valor. */
+export async function saveClientManual(actorId: string, id: string | null, input: Partial<Record<ClientCol, string>>) {
+  const p = parseClientRow({ ...input, __line: 0 });
+  if (p.example) throw new AppError("VALIDATION", "Troque o nome de exemplo pelo nome do cliente.", 422);
+  if (!p.data) throw new AppError("VALIDATION", p.errors.join(" "), 422);
+  const d = p.data;
+  const current = id ? await db.client.findUnique({ where: { id } }) : null;
+  if (id && !current) throw new AppError("NOT_FOUND", "Cliente não encontrado.", 404);
+  const others = { NOT: id ? { id } : undefined };
+  const dup = await db.client.findFirst({ where: { ...others, OR: [...(d.cnpj ? [{ cnpj: d.cnpj }] : []), ...(d.cpf ? [{ cpf: d.cpf }] : []), ...(d.code ? [{ code: d.code }] : [])] }, select: { name: true, code: true, cnpj: true, cpf: true } });
+  if (dup && (d.cnpj || d.cpf || d.code)) {
+    const what = d.cnpj && dup.cnpj === d.cnpj ? "Este CNPJ" : d.cpf && dup.cpf === d.cpf ? "Este CPF" : `O código ${d.code}`;
+    throw new AppError("DUPLICATE", `${what} já está no cadastro: ${dup.code ? `${dup.code} · ` : ""}${dup.name}.`, 409);
+  }
+  return db.$transaction(async (tx) => {
+    let saved;
+    if (current) {
+      const code = d.code ?? current.code ?? nextClientCode((await tx.client.findMany({ where: { code: { not: null } }, select: { code: true } })).map((c) => c.code));
+      saved = await tx.client.update({ where: { id: current.id }, data: { ...d, code } });
+    } else {
+      const code = d.code ?? nextClientCode((await tx.client.findMany({ where: { code: { not: null } }, select: { code: true } })).map((c) => c.code));
+      saved = await tx.client.create({ data: { ...d, code, source: "MANUAL", createdById: actorId } });
+    }
+    await tx.auditLog.create({ data: { actorId, action: current ? "client.update" : "client.create", entity: "Client", entityId: saved.id, before: current ? { name: current.name, cnpj: current.cnpj, cpf: current.cpf } : undefined, after: { name: saved.name, code: saved.code } } });
+    return { id: saved.id, code: saved.code, name: saved.name, warnings: p.warnings.filter((w) => !w.startsWith("Sem CNPJ/CPF")) };
+  });
+}

@@ -12,6 +12,7 @@ import Link from "next/link";
 import { clientsView } from "@/modules/clients/service";
 import { formatCep, formatCpf } from "@/modules/clients/rules";
 import { DeleteClientButton, ImportClientsButton } from "@/components/admin/client-import";
+import { ClientFormButton, type ClientFormValues } from "@/components/admin/client-form";
 
 const STATUS = { PENDING_EMAIL: ["E-mail pendente", "neutral"], ACTIVE: ["Ativa", "success"], UNDER_REVIEW: ["Em análise", "warning"], BLOCKED: ["Bloqueada", "danger"] } as const;
 
@@ -100,7 +101,7 @@ async function ClientRegistry({ sp, tabs }: { sp: SP; tabs: React.ReactNode }) {
   return (
     <>
       <PageHead title="Clientes" subtitle={`${v.all} cliente(s) no cadastro · usados no “Cliente cadastrado” dos orçamentos`}
-        action={<div className="flex flex-wrap gap-2"><ImportClientsButton /></div>} />
+        action={<div className="flex flex-wrap gap-2"><ImportClientsButton /><ClientFormButton /></div>} />
       {tabs}
       <form className="mb-5 flex flex-wrap gap-3" role="search">
         <Input name="q" defaultValue={sp.q} placeholder="Código, nome, fantasia, contato, e-mail, cidade, CNPJ ou CPF" className="h-10 max-w-md" aria-label="Buscar cliente" />
@@ -110,7 +111,8 @@ async function ClientRegistry({ sp, tabs }: { sp: SP; tabs: React.ReactNode }) {
       {v.all === 0 ? (
         <div className="card p-10 text-center text-sm">
           <p className="font-medium">Nenhum cliente cadastrado ainda.</p>
-          <p className="mt-2 text-muted">Baixe o modelo, preencha com os dados dos seus clientes e use “Importar planilha”. Você confere a prévia antes de gravar.</p>
+          <p className="mt-2 text-muted">Use “Novo cliente” para cadastrar um por um, ou baixe o modelo e use “Importar planilha” para vários de uma vez.</p>
+          <div className="mt-5 flex justify-center"><ClientFormButton /></div>
         </div>
       ) : (
         <div className="card overflow-x-auto">
@@ -126,7 +128,7 @@ async function ClientRegistry({ sp, tabs }: { sp: SP; tabs: React.ReactNode }) {
                   <td className="px-4 py-2.5 text-xs">{c.contactName && <div className="text-sm">{c.contactName}</div>}{[c.mobile ?? c.phone, c.email].filter(Boolean).join(" · ") || <span className="text-muted">—</span>}</td>
                   <td className="px-4 py-2.5 text-xs">{[c.city, c.state].filter(Boolean).join(" - ") || "—"}{c.zipCode && <div className="text-muted">CEP {formatCep(c.zipCode)}</div>}</td>
                   <td className="px-4 py-2.5">{c._count.quotes}</td>
-                  <td className="px-4 py-2.5 text-right"><DeleteClientButton id={c.id} name={c.name} /></td>
+                  <td className="whitespace-nowrap px-4 py-2.5 text-right"><span className="inline-flex items-center gap-4"><ClientFormButton id={c.id} variant="link" initial={formValues(c)} /><DeleteClientButton id={c.id} name={c.name} /></span></td>
                 </tr>
               ))}
             </tbody>
@@ -137,4 +139,13 @@ async function ClientRegistry({ sp, tabs }: { sp: SP; tabs: React.ReactNode }) {
       {v.pages > 1 && <nav className="mt-6 flex justify-center gap-2 text-sm" aria-label="Paginação">{Array.from({ length: v.pages }, (_, i) => i + 1).map((p) => <Link key={p} href={href(p)} aria-current={p === page ? "page" : undefined} className={`flex h-9 w-9 items-center justify-center rounded ${p === page ? "bg-ink text-canvas" : "hover:bg-ink/5"}`}>{p}</Link>)}</nav>}
     </>
   );
+}
+
+function formValues(c: { code: string | null; personType: string; name: string; tradeName: string | null; cnpj: string | null; cpf: string | null; stateRegistration: string | null; contactName: string | null; mobile: string | null; phone: string | null; email: string | null; street: string | null; district: string | null; city: string | null; state: string | null; zipCode: string | null; deliveryAddress: string | null; birthday: string | null; notes: string | null }): ClientFormValues {
+  return {
+    codigo: c.code ?? "", tipo: c.personType, nome: c.name, nome_fantasia: c.tradeName ?? "", cnpj: c.cnpj ? formatCnpj(c.cnpj) : "", cpf: c.cpf ? formatCpf(c.cpf) : "",
+    inscricao_estadual: c.stateRegistration ?? "", contato: c.contactName ?? "", celular: c.mobile ?? "", telefone: c.phone ?? "", email: c.email ?? "",
+    endereco: c.street ?? "", bairro: c.district ?? "", cidade: c.city ?? "", uf: c.state ?? "", cep: c.zipCode ? formatCep(c.zipCode) : "",
+    endereco_entrega: c.deliveryAddress ?? "", aniversario: c.birthday ?? "", observacoes: c.notes ?? "",
+  };
 }
