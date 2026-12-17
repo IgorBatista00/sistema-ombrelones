@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { formatBRL } from "@/lib/money";
 
 /** Tabela "Lojista" em PDF com a identidade da marca: logo, azul-marinho, laranja, contatos e link do site. */
-export type LojistaPdfRow = { code: string; name: string; variant: string | null; description: string | null; image: string | null; priceCents: number; ipiPct?: number; url: string | null };
+export type LojistaPdfRow = { category?: string; code: string; name: string; variant: string | null; description: string | null; image: string | null; priceCents: number; ipiPct?: number; url: string | null };
 export type LojistaPdfKit = { name: string; code: string; description: string; parts: { name: string; qty: number; image: string | null }[]; priceCents: number; ipiPct?: number; url: string | null };
 export type LojistaPdfOptions = {
   kits?: LojistaPdfKit[];
@@ -118,12 +118,22 @@ export async function buildLojistaPdf(rows: LojistaPdfRow[], o: LojistaPdfOption
   };
   header(true);
 
+  let lastCat: string | undefined;
   rows.forEach((r, idx) => {
     const nameL = wrap(r.variant ? `${r.name} - ${r.variant}` : r.name, bold, 9.5, cProd - 16, 3);
     const descL = wrap(plain(r.description ?? ""), font, 8, cDesc - 16, 6);
     const textH = Math.max(nameL.length * 12 + 16, descL.length * 10.5) + 14;
     const rowH = Math.max(textH, PH + 2, QR + 24);
-    if (y - rowH < M + 28) header(false);
+    const newCat = !!r.category && r.category !== lastCat;
+    if (y - rowH - (newCat ? 28 : 0) < M + 28) { header(false); if (r.category) lastCat = undefined; }
+    // título da categoria ao mudar de grupo (e no topo de cada página)
+    if (r.category && r.category !== lastCat) {
+      const cont = !newCat ? " (continuação)" : "";
+      page.drawRectangle({ x: M, y: y - 22, width: 3, height: 14, color: ORANGE });
+      page.drawText(safe(`${r.category.toUpperCase()}${cont}`, bold), { x: M + 10, y: y - 18, size: 9.5, font: bold, color: NAVY });
+      page.drawLine({ start: { x: M, y: y - 26 }, end: { x: M + inner, y: y - 26 }, thickness: 0.8, color: NAVY });
+      y -= 28; lastCat = r.category;
+    }
     if (idx % 2 === 1) page.drawRectangle({ x: M, y: y - rowH, width: inner, height: rowH, color: rgb(0.985, 0.988, 0.994) });
     page.drawLine({ start: { x: M, y: y - rowH }, end: { x: M + inner, y: y - rowH }, thickness: 0.6, color: LINE });
     const img = r.image ? images.get(r.image) : null, box = PH - 12;

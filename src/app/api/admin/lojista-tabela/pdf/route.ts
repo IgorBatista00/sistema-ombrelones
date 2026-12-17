@@ -8,6 +8,8 @@ import { appUrl } from "@/lib/app-url";
 import { getSiteSettings } from "@/modules/companies/site-settings";
 import { buildLojistaPdf } from "@/modules/pricing/lojista-pdf";
 import { formatPhone } from "@/modules/clients/rules";
+import { categoryRank } from "@/modules/pricing/category-order";
+import { compareNatural } from "@/modules/pricing/table";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -29,7 +31,7 @@ export async function POST(req: NextRequest) {
     // nomes, códigos, fotos e descrições vêm do cadastro (o navegador manda só os itens e os preços)
     const variants = await db.productVariant.findMany({
       where: { id: { in: ids }, product: { deletedAt: null } },
-      select: { id: true, sku: true, name: true, product: { select: { code: true, name: true, slug: true, isActive: true, description: true, images: { orderBy: { position: "asc" }, select: { url: true, variantId: true }, take: 8 }, _count: { select: { variants: true } } } } },
+      select: { id: true, sku: true, name: true, product: { select: { code: true, name: true, slug: true, isActive: true, category: { select: { name: true } }, description: true, images: { orderBy: { position: "asc" }, select: { url: true, variantId: true }, take: 8 }, _count: { select: { variants: true } } } } },
     });
     const byId = new Map(variants.map((v) => [v.id, v]));
     const site = appUrl().replace(/\/$/, "");
@@ -37,9 +39,11 @@ export async function POST(req: NextRequest) {
     const pageUrl = (v: (typeof variants)[number] | undefined) => (v && v.product.isActive ? `${site}/produtos/${v.product.slug}?utm_source=tabela&utm_medium=qrcode` : null);
     const rows = p.data.items.flatMap((i) => {
       const v = byId.get(i.id); if (!v) return [];
-      return [{ code: v.product.code || v.sku, name: v.product.name, variant: v.product._count.variants > 1 ? v.name : null, description: v.product.description,
+      return [{ category: v.product.category.name, code: v.product.code || v.sku, name: v.product.name, variant: v.product._count.variants > 1 ? v.name : null, description: v.product.description,
         image: v.product.images.find((im) => im.variantId === v.id)?.url ?? v.product.images[0]?.url ?? null, priceCents: i.priceCents, ipiPct: i.ipiPct, url: pageUrl(v) }];
     });
+    // categorias na ordem de importância; dentro de cada uma, nome e medida
+    rows.sort((a, b) => categoryRank(a.category) - categoryRank(b.category) || a.category.localeCompare(b.category, "pt-BR") || compareNatural(`${a.name} ${a.variant ?? ""}`, `${b.name} ${b.variant ?? ""}`));
     const kits = p.data.kits.map((k) => ({ name: k.name, code: k.code, description: k.description, priceCents: k.priceCents, ipiPct: k.ipiPct, url: pageUrl(byId.get(k.items[0]?.variantId ?? "")),
       parts: k.items.flatMap((i) => { const v = byId.get(i.variantId); return v ? [{ qty: i.qty, name: v.product._count.variants > 1 && v.name ? `${v.product.name} - ${v.name}` : v.product.name, image: v.product.images.find((im) => im.variantId === v.id)?.url ?? v.product.images[0]?.url ?? null }] : []; }) }))
       .filter((k) => k.parts.length);
