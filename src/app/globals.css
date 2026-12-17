@@ -52,54 +52,54 @@
 /* ==================================================================
    FOLHA DE ORÇAMENTO — padrão do modelo da empresa (edição = impressão)
    ================================================================== */
-.qsheet{border-top:4px solid #ff6b2b !important;font-family:var(--font-sans);color:#112750;background:#fff;border:1px solid #d9dfe8;font-size:12px;line-height:1.35}
+.qsheet{border-top:4px solid #ff6b2b !important;font-family:var(--font-sans);color:#112750;background:#fff;border:1px solid #d9dfe8;font-size:14px;line-height:1.35}
 .qs-head{display:grid;grid-template-columns:1fr 270px;border-bottom:1px solid #d9dfe8}
 .qs-brandlogo{display:block;height:34px;width:auto;max-width:240px;object-fit:contain;object-position:left center;margin-bottom:4px}
-.qs-company{padding:16px 18px;display:flex;flex-direction:column;gap:7px;font-size:12.5px}.qs-company b{font-weight:600;font-size:13px}
+.qs-company{padding:16px 18px;display:flex;flex-direction:column;gap:7px;font-size:14.5px}.qs-company b{font-weight:600;font-size:15px}
 .qs-meta{display:grid;grid-template-columns:1fr 1fr;border-left:1px solid #d9dfe8}
 .qs-cell{border-right:1px solid #e2e6ed;border-bottom:1px solid #e2e6ed;min-width:0;display:flex;flex-direction:column}
-.qs-lbl{background:#f3f5f9;font-size:8.5px;font-weight:600;color:#2c3f66;padding:3px 7px}
-.qs-val{padding:6px 7px;font-size:12px;min-height:27px;overflow-wrap:anywhere;flex:1}
-.qs-in{width:100%;border:0;background:transparent;padding:6px 7px;font:inherit;font-size:12px;color:inherit;outline:none;min-height:27px}.qs-in:focus{background:#fff4ee}
+.qs-lbl{background:#f3f5f9;font-size:10.5px;font-weight:600;color:#2c3f66;padding:3px 7px}
+.qs-val{padding:6px 7px;font-size:14px;min-height:30px;overflow-wrap:anywhere;flex:1}
+.qs-in{width:100%;border:0;background:transparent;padding:6px 7px;font:inherit;font-size:14px;color:inherit;outline:none;min-height:30px}.qs-in:focus{background:#fff4ee}
 .qs-ta{resize:vertical;min-height:54px;display:block}
-.qs-bar{background:#112750;color:#fff;border-left:4px solid #ff6b2b;font-weight:600;font-size:11.5px;padding:6px 10px}
+.qs-bar{background:#112750;color:#fff;border-left:4px solid #ff6b2b;font-weight:600;font-size:13px;padding:6px 10px}
 .qs-grid{display:grid}
-.qs-toolbar{display:flex;gap:12px;align-items:center;padding:8px 10px;border-bottom:1px solid #e2e6ed;font-size:11px}
-.qs-sel{border:1px solid #d9dfe8;border-radius:6px;padding:4px 8px;background:#f3f5f9;font:inherit;font-size:12px;color:inherit}
-.qs-btn{background:#112750;color:#fff;border-radius:4px;padding:4px 10px;font-size:11px}
-.qs-btn2{border:1px solid #c9d1de;border-radius:6px;padding:5px 12px;font-size:12px;background:#fff}
+.qs-toolbar{display:flex;gap:12px;align-items:center;padding:8px 10px;border-bottom:1px solid #e2e6ed;font-size:12.5px}
+.qs-sel{border:1px solid #d9dfe8;border-radius:6px;padding:4px 8px;background:#f3f5f9;font:inherit;font-size:14px;color:inherit}
+.qs-btn{background:#112750;color:#fff;border-radius:4px;padding:4px 10px;font-size:12.5px}
+.qs-btn2{border:1px solid #c9d1de;border-radius:6px;padding:5px 12px;font-size:14px;background:#fff}
 .qs-table{width:100%;border-collapse:collapse}
-.qs-table th{background:#f3f5f9;font-size:9.5px;font-weight:600;text-align:left;padding:7px 6px;border:1px solid #e2e6ed}.qs-table th.qs-num{text-align:center}.qs-table th:last-child{text-align:right}
+.qs-table th{background:#f3f5f9;font-size:11px;font-weight:600;text-align:left;padding:7px 6px;border:1px solid #e2e6ed}.qs-table th.qs-num{text-align:center}.qs-table th:last-child{text-align:right}
 .qs-table td{border:1px solid #e2e6ed}
 .qs-item{break-inside:avoid}
-.qs-photo{text-align:center;padding:8px;vertical-align:top;width:25%}
+.qs-photo{text-align:center;padding:8px;vertical-align:top;width:22%}
 .qs-imgbox{width:100%;aspect-ratio:1/1.12;border:1px dashed #c9d1de;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#f8f5ee}
 .qs-imgbox img{width:100%;height:100%;object-fit:contain;display:block}
-.qs-chip{display:inline-block;margin-top:8px;border:1px solid #c9d1de;border-radius:5px;padding:3px 9px;font-size:10px;background:#fff}
-.qs-link{display:block;margin-top:5px;font-size:10px;text-decoration:underline;cursor:pointer;color:#2c3f66}
-.qs-itemno{font-size:9.5px;color:#536c99;margin-top:4px}
+.qs-chip{display:inline-block;margin-top:8px;border:1px solid #c9d1de;border-radius:5px;padding:3px 9px;font-size:11.5px;background:#fff}
+.qs-link{display:block;margin-top:5px;font-size:11.5px;text-decoration:underline;cursor:pointer;color:#2c3f66}
+.qs-itemno{font-size:11px;color:#536c99;margin-top:4px}
 .qs-desc{padding:0;vertical-align:top}
 .qs-line{display:flex;gap:7px;align-items:center;padding:5px 7px;border-bottom:1px dashed #e2e6ed;position:relative}
-.qs-mini{font-size:9.5px;color:#536c99;white-space:nowrap}
-.qs-name{font-weight:600;padding:6px 7px;font-size:12.5px}
+.qs-mini{font-size:11px;color:#536c99;white-space:nowrap}
+.qs-name{font-weight:600;padding:6px 7px;font-size:14.5px}
 .qs-sub2{display:grid;grid-template-columns:1fr 1fr}.qs-sub2>div+div{border-left:1px solid #e2e6ed}
-.qs-notes{white-space:pre-line;min-height:44px;font-size:12.5px}
-.qs-num{text-align:center;vertical-align:middle;width:9%;font-size:12px}.qs-tot{text-align:right;padding:6px 8px !important;width:12%}
-.qs-trash{display:block;margin:10px auto 0;color:#a03a30;font-size:11px}
-.qs-add{display:block;width:100%;text-align:left;padding:11px 14px;font-size:12px;border-bottom:1px solid #e2e6ed}.qs-add:hover{background:#fff4ee}
+.qs-notes{white-space:pre-line;min-height:44px;font-size:14.5px}
+.qs-num{text-align:center;vertical-align:middle;width:9%;font-size:14px}.qs-tot{text-align:right;padding:6px 8px !important;width:12%}
+.qs-trash{display:block;margin:10px auto 0;color:#a03a30;font-size:12.5px}
+.qs-add{display:block;width:100%;text-align:left;padding:11px 14px;font-size:14px;border-bottom:1px solid #e2e6ed}.qs-add:hover{background:#fff4ee}
 .qs-bottom{display:grid;grid-template-columns:1.25fr 1fr;border-top:1px solid #d9dfe8;break-inside:avoid}.qs-bottom>div+div{border-left:1px solid #d9dfe8}
 .qs-full{width:calc(100% - 14px);margin:5px 7px}
-.qs-inst{display:flex;justify-content:space-between;padding:5px 7px;border-bottom:1px solid #e2e6ed;font-size:12px}
-.qs-sumrow{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-bottom:1px solid #e2e6ed;font-size:12px;min-height:30px}
-.qs-total{display:flex;justify-content:space-between;background:#112750;color:#fff;border-top:3px solid #ff6b2b;padding:11px 8px;font-weight:600;font-size:13.5px}
-.qs-note{font-size:9.5px;font-style:italic;color:#536c99;padding:5px 8px}
-.qs-sign{display:grid;grid-template-columns:1fr 1fr;gap:30px;padding:46px 10px 8px;break-inside:avoid}.qs-sign div{border-top:1px solid #112750;text-align:center;font-size:11px;padding-top:4px}
-.qs-foot{font-size:9px;color:#536c99;padding:6px 10px 12px}
-.qs-muted{color:#536c99;font-size:11px;white-space:nowrap}
+.qs-inst{display:flex;justify-content:space-between;padding:5px 7px;border-bottom:1px solid #e2e6ed;font-size:14px}
+.qs-sumrow{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-bottom:1px solid #e2e6ed;font-size:14px;min-height:30px}
+.qs-total{display:flex;justify-content:space-between;background:#112750;color:#fff;border-top:3px solid #ff6b2b;padding:11px 8px;font-weight:600;font-size:16px}
+.qs-note{font-size:11px;font-style:italic;color:#536c99;padding:5px 8px}
+.qs-sign{display:grid;grid-template-columns:1fr 1fr;gap:30px;padding:46px 10px 8px;break-inside:avoid}.qs-sign div{border-top:1px solid #112750;text-align:center;font-size:12.5px;padding-top:4px}
+.qs-foot{font-size:10.5px;color:#536c99;padding:6px 10px 12px}
+.qs-muted{color:#536c99;font-size:12.5px;white-space:nowrap}
 .qs-results{position:absolute;left:0;right:0;top:100%;z-index:30;background:#fff;border:1px solid #d9dfe8;box-shadow:0 12px 30px rgba(0,0,0,.1);max-height:300px;overflow:auto}
-.qs-results button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:6px 8px;border-bottom:1px solid #eee;font-size:11.5px}.qs-results button:hover{background:#fff4ee}
-@media print{.qsheet{border-top:4px solid #ff6b2b !important;border:0}}
-.qs-err{color:#a24a3a;font-style:normal;font-weight:600;font-size:11px}
+.qs-results button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:6px 8px;border-bottom:1px solid #eee;font-size:13px}.qs-results button:hover{background:#fff4ee}
+@media print{.qsheet{border:0;border-top:4px solid #ff6b2b !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.qs-item,.qs-bottom,.qs-sign{break-inside:avoid}}
+.qs-err{color:#a24a3a;font-style:normal;font-weight:600;font-size:12.5px}
 
 /* ------------------------------------------------------------------ painel no celular (até 767px) */
 @media (max-width: 767px) {
@@ -150,8 +150,7 @@
   .admin-main table:not([data-keep-table]) td:empty { display: none; }
   /* documento/planilha mantida como tabela: largura própria, rola para o lado */
   .admin-main table[data-keep-table] { min-width: 640px; }
-  .qsheet { min-width: 760px; }
-  :where(div, section, main, article):has(> .qsheet) { overflow-x: auto; max-width: 100vw; }
+
   /* textos técnicos longos (endereços, chaves) quebram em vez de alargar a página */
   .admin-main :is(code, pre, kbd) { white-space: pre-wrap; overflow-wrap: anywhere; }
   .admin-main :is(p, li, dd, span, a) { overflow-wrap: break-word; }
@@ -171,3 +170,9 @@
 /* listas com busca (SearchableSelects): o toque vai para o painel de busca, não para a lista nativa */
 select[data-searchable="1"] { pointer-events: none; }
 :has(> select[data-searchable="1"]) { cursor: pointer; }
+
+/* celular (só na tela): a folha do orçamento mantém a largura e rola para o lado. Na impressão ela ocupa a página A4 inteira. */
+@media screen and (max-width: 767px) {
+  .qsheet { min-width: 760px; }
+  :where(div, section, main, article):has(> .qsheet) { overflow-x: auto; max-width: 100vw; }
+}
