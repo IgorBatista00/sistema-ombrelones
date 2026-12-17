@@ -30,6 +30,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     <>
       <PageHead title="Estoque" subtitle="Saldo físico, reservas de pedidos e disponível para venda no site"
         action={<div className="flex flex-wrap gap-2">
+          <a href={`/api/admin/stock/pdf${qs ? `?${qs}` : ""}`} className="inline-flex h-10 items-center rounded border border-ink/80 px-4 text-sm hover:bg-ink hover:text-canvas" data-stock-pdf title="Relatório em PDF dos itens com saldo físico (respeita a busca e a categoria)">Estoque PDF</a>
           <a href={`/api/admin/stock/export${qs ? `?${qs}` : ""}`} className="inline-flex h-10 items-center rounded border border-ink/80 px-4 text-sm hover:bg-ink hover:text-canvas">Exportar Excel</a>
           <Link href="/admin/estoque/compras" className="inline-flex h-10 items-center rounded border border-ink/80 px-4 text-sm hover:bg-ink hover:text-canvas">Compras</Link>
           <Link href="/admin/estoque/compras/nova" className="inline-flex h-10 items-center rounded bg-accent px-5 text-sm text-accent-ink hover:bg-accent/90">Registrar compra</Link>
