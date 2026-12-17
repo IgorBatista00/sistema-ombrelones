@@ -18,12 +18,12 @@ describe("simulador Lojista Tabela", () => {
   });
 });
 
-describe("IPI por produto", () => {
-  it("sai do preço de venda junto com imposto e taxas", () => {
-    const m = margin(100000, 50000, F, 5)!; // 20% + 5% de IPI
-    expect(m.ipiCents).toBe(5000); expect(m.profitCents).toBe(25000); expect(m.marginPct).toBe(25);
-    const p = priceForMargin(50000, F, 30, 5)!;
-    expect(margin(p, 50000, F, 5)!.marginPct).toBeCloseTo(30, 1);
+describe("IPI por produto (por fora)", () => {
+  it("soma ao valor de venda e não mexe no lucro", async () => {
+    const { withIpi } = await import("@/modules/pricing/simulator-math");
+    expect(withIpi(100000, 5)).toEqual({ ipiCents: 5000, totalCents: 105000 });
+    expect(withIpi(100000, 0)).toEqual({ ipiCents: 0, totalCents: 100000 });
+    expect(margin(100000, 50000, F)!.profitCents).toBe(30000);
   });
   it("conjunto usa a média ponderada pelo valor dos itens", async () => {
     const { kitIpiPct } = await import("@/modules/pricing/simulator-math");

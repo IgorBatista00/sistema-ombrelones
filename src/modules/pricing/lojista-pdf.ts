@@ -5,8 +5,8 @@ import QRCode from "qrcode";
 import { formatBRL } from "@/lib/money";
 
 /** Tabela "Lojista" em PDF com a identidade da marca: logo, azul-marinho, laranja, contatos e link do site. */
-export type LojistaPdfRow = { code: string; name: string; variant: string | null; description: string | null; image: string | null; priceCents: number; url: string | null };
-export type LojistaPdfKit = { name: string; code: string; description: string; parts: { name: string; qty: number; image: string | null }[]; priceCents: number; url: string | null };
+export type LojistaPdfRow = { code: string; name: string; variant: string | null; description: string | null; image: string | null; priceCents: number; ipiPct?: number; url: string | null };
+export type LojistaPdfKit = { name: string; code: string; description: string; parts: { name: string; qty: number; image: string | null }[]; priceCents: number; ipiPct?: number; url: string | null };
 export type LojistaPdfOptions = {
   kits?: LojistaPdfKit[];
   brand: string; title: string; generatedAt: Date; logoPng: Uint8Array | null;
@@ -66,6 +66,11 @@ export async function buildLojistaPdf(rows: LojistaPdfRow[], o: LojistaPdfOption
   const PH = 70, cProd = 200, cQr = 86, cPrice = 104, cDesc = inner - PH - cProd - cQr - cPrice;
   const QR = 50;
   /** QR code desenhado em vetor (nítido em qualquer impressão) + link clicável no PDF. */
+  const ipiNote = (pctV: number | undefined, x: number, top: number) => {
+    if (!pctV) return;
+    const t = safe(`IPI ${pctV.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}% incluso`, font), tw = font.widthOfTextAtSize(t, 7);
+    page.drawText(t, { x: x + cPrice - 8 - tw, y: top - 34, size: 7, font, color: MUTED });
+  };
   const drawQr = (url: string | null, x: number, top: number) => {
     if (!url) { page.drawText("-", { x: x + cQr / 2 - 2, y: top - 20, size: 8, font, color: MUTED }); return; }
     const q = QRCode.create(url, { errorCorrectionLevel: "M" });
@@ -135,6 +140,7 @@ export async function buildLojistaPdf(rows: LojistaPdfRow[], o: LojistaPdfOption
     const price = safe(formatBRL(r.priceCents), bold), pw = bold.widthOfTextAtSize(price, 11.5);
     page.drawText(price, { x: x + cPrice - 8 - pw, y: y - 19, size: 11.5, font: bold, color: NAVY });
     page.drawRectangle({ x: x + cPrice - 8 - pw, y: y - 23, width: pw, height: 1.5, color: ORANGE });
+    ipiNote(r.ipiPct, x, y);
     y -= rowH;
   });
   if (!rows.length && !kits.length) page.drawText("Nenhum produto com preço de venda para listar.", { x: M, y: y - 24, size: 10, font: bold, color: NAVY });
@@ -179,6 +185,7 @@ export async function buildLojistaPdf(rows: LojistaPdfRow[], o: LojistaPdfOption
       const price = safe(formatBRL(k.priceCents), bold), pw = bold.widthOfTextAtSize(price, 11.5);
       page.drawText(price, { x: x + cPrice - 8 - pw, y: y - 19, size: 11.5, font: bold, color: NAVY });
       page.drawRectangle({ x: x + cPrice - 8 - pw, y: y - 23, width: pw, height: 1.5, color: ORANGE });
+      ipiNote(k.ipiPct, x, y);
       y -= rowH;
     });
   }

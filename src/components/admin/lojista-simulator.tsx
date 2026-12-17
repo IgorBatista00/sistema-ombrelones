@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useMemo, useState } from "react";
-import { margin, priceForMargin, feesPct, kitIpiPct, type Fees } from "@/modules/pricing/simulator-math";
+import { margin, priceForMargin, feesPct, kitIpiPct, withIpi, type Fees } from "@/modules/pricing/simulator-math";
 import type { SimRow } from "@/modules/pricing/simulator";
 import { saveKitsAction, setIpiAction } from "@/modules/admin/lojista-actions";
 
@@ -116,14 +116,14 @@ export function LojistaSimulator({ rows, categories, kits: savedKits, ipi: saved
       (!t || `${r.code} ${r.sku} ${r.name} ${r.variant ?? ""}`.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").includes(t)));
   }, [rows, q, cat, onlyCost, s.costs, s.costSource]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const calc = list.map((r) => ({ r, cost: costOf(r), price: priceOf(r), ipiPct: ipiOf(r), m: margin(priceOf(r), costOf(r), fees, ipiOf(r)), suggested: priceForMargin(costOf(r), fees, target, ipiOf(r)) }));
+  const calc = list.map((r) => ({ r, cost: costOf(r), price: priceOf(r), ipiPct: ipiOf(r), tot: withIpi(priceOf(r), ipiOf(r)), m: margin(priceOf(r), costOf(r), fees), suggested: priceForMargin(costOf(r), fees, target) }));
   const kitCalc = kits.map((k) => {
     const parts = k.items.map((i) => ({ i, r: byId.get(i.variantId) ?? null }));
     const costs = parts.map((x) => (x.r ? costOf(x.r) : null));
     const cost = parts.length && costs.every((c) => c != null) ? parts.reduce((a, x, n) => a + costs[n]! * x.i.qty, 0) : null;
     const sumPrices = parts.length && parts.every((x) => x.r && priceOf(x.r) != null) ? parts.reduce((a, x) => a + priceOf(x.r!)! * x.i.qty, 0) : null;
     const kIpi = kitIpiPct(parts.filter((x) => x.r).map((x, n) => ({ weightCents: (priceOf(x.r!) ?? costs[n]) != null ? (priceOf(x.r!) ?? costs[n]!) * x.i.qty : null, ipiPct: ipiOf(x.r!) })));
-    return { k, parts, costs, cost, sumPrices, ipiPct: kIpi, m: margin(k.priceCents, cost, fees, kIpi), suggested: priceForMargin(cost, fees, target, kIpi) };
+    return { k, parts, costs, cost, sumPrices, ipiPct: kIpi, tot: withIpi(k.priceCents, kIpi), m: margin(k.priceCents, cost, fees), suggested: priceForMargin(cost, fees, target) };
   });
   const valid = calc.filter((c) => c.m);
   const sumPrice = valid.reduce((a, c) => a + c.price!, 0), sumProfit = valid.reduce((a, c) => a + c.m!.profitCents, 0);
@@ -145,16 +145,16 @@ export function LojistaSimulator({ rows, categories, kits: savedKits, ipi: saved
   const resetPrices = () => setS((x) => { const p = { ...x.prices }, co = { ...x.costs }; for (const c of calc) { delete p[c.r.id]; delete co[c.r.id]; } return { ...x, prices: p, costs: co }; });
 
   const csv = () => {
-    const head = ["Código", "SKU", "Produto", "Variação", "Categoria", "Custo", "Origem do custo", "Preço do site", "Preço simulado", "IPI %", "Imposto R$", "Outras taxas R$", "IPI R$", "Lucro R$", "Margem %", `Preço p/ ${pct(target)}`];
-    const lines = calc.map(({ r, cost, price, ipiPct, m, suggested }) => [r.code, r.sku, r.name, r.variant ?? "", r.category, cost != null ? num(cost) : "", costTag(r) ?? "", r.sitePriceCents != null ? num(r.sitePriceCents) : "", price != null ? num(price) : "", String(ipiPct).replace(".", ","),
-      m ? num(m.taxCents) : "", m ? num(m.otherCents) : "", m ? num(m.ipiCents) : "", m ? num(m.profitCents) : "", m ? m.marginPct.toFixed(1).replace(".", ",") : "", suggested != null ? num(suggested) : ""]);
+    const head = ["Código", "SKU", "Produto", "Variação", "Categoria", "Custo", "Origem do custo", "Preço do site", "Preço de venda", "IPI %", "IPI R$", "Total p/ cliente (com IPI)", "Imposto R$", "Outras taxas R$", "Lucro R$", "Margem %", `Preço p/ ${pct(target)}`];
+    const lines = calc.map(({ r, cost, price, ipiPct, tot, m, suggested }) => [r.code, r.sku, r.name, r.variant ?? "", r.category, cost != null ? num(cost) : "", costTag(r) ?? "", r.sitePriceCents != null ? num(r.sitePriceCents) : "", price != null ? num(price) : "", String(ipiPct).replace(".", ","), tot ? num(tot.ipiCents) : "", tot ? num(tot.totalCents) : "",
+      m ? num(m.taxCents) : "", m ? num(m.otherCents) : "", m ? num(m.profitCents) : "", m ? m.marginPct.toFixed(1).replace(".", ",") : "", suggested != null ? num(suggested) : ""]);
     const body = [`Imposto ${pct(fees.taxPct)}; ${fees.others.filter((o) => o.pct).map((o) => `${o.name || "Taxa"} ${pct(o.pct)}`).join("; ")}`, head.join(";"), ...lines.map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";"))].join("\r\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + body], { type: "text/csv;charset=utf-8" })); a.download = "lojista-tabela-simulacao.csv"; a.click(); URL.revokeObjectURL(a.href);
   };
 
   const gerarTabela = async () => {
-    const items = calc.filter((c) => c.price != null && c.price > 0).map((c) => ({ id: c.r.id, priceCents: c.price! }));
-    const kitsPdf = withKits ? kits.filter((k) => k.priceCents && k.items.length && k.name.trim().length >= 2).map((k) => ({ name: k.name, code: k.code, description: k.description, items: k.items, priceCents: k.priceCents! })) : [];
+    const items = calc.filter((c) => c.tot && c.tot.totalCents > 0).map((c) => ({ id: c.r.id, priceCents: c.tot!.totalCents, ipiPct: c.ipiPct }));
+    const kitsPdf = withKits ? kitCalc.filter((c) => c.tot && c.k.items.length && c.k.name.trim().length >= 2).map((c) => ({ name: c.k.name, code: c.k.code, description: c.k.description, items: c.k.items, priceCents: c.tot!.totalCents, ipiPct: Math.round(c.ipiPct * 100) / 100 })) : [];
     if (!items.length && !kitsPdf.length) return setPdf({ busy: false, error: "Nenhum item ou conjunto com preço de venda." });
     setPdf({ busy: true, error: null });
     try {
@@ -196,7 +196,7 @@ export function LojistaSimulator({ rows, categories, kits: savedKits, ipi: saved
           <div>
             <p className="label mb-2">Resumo</p>
             <p className="text-sm">Imposto + taxas: <b className="tabular-nums">{pct(totalFees)}</b> abatidos do preço de venda</p>
-            <p className="mt-1 text-xs text-muted">O custo do produto entra em R$ (valor inteiro). Lucro = venda − custo − {pct(totalFees)} da venda − IPI do produto (coluna IPI, por item).</p>
+            <p className="mt-1 text-xs text-muted">O custo do produto entra em R$ (valor inteiro). Lucro = venda − custo − {pct(totalFees)} da venda. O IPI de cada produto é somado ao valor de venda e repassado ao cliente.</p>
             <label className="mt-3 block text-xs text-muted">Margem desejada (%)
               <input className={`${inp} mt-1`} inputMode="decimal" value={s.target} onChange={(e) => set({ target: e.target.value })} data-sim-target /></label>
             {totalFees + target >= 100 && <p className="mt-1 text-xs text-danger">Imposto + taxas + margem passam de 100%: não há preço possível.</p>}
@@ -212,7 +212,7 @@ export function LojistaSimulator({ rows, categories, kits: savedKits, ipi: saved
       </div>
 
       <div className="card mb-4 flex flex-wrap items-end gap-3 border-l-4 border-l-brand p-4 text-sm" data-sim-pdf>
-        <div className="min-w-[220px] flex-1"><p className="font-medium">Gerar tabela em PDF</p><p className="text-xs text-muted">Com logo, cores e contatos da empresa: foto, nome, código, descrição e o valor de venda desta tela. Vale para os itens filtrados com preço; os conjuntos com preço saem numa seção própria.</p></div>
+        <div className="min-w-[220px] flex-1"><p className="font-medium">Gerar tabela em PDF</p><p className="text-xs text-muted">Com logo, cores e contatos da empresa: foto, nome, código, descrição e o valor total para o cliente (venda + IPI). Vale para os itens filtrados com preço; os conjuntos com preço saem numa seção própria.</p></div>
         <label className="block text-xs text-muted">Título<input className={`${inp} mt-1 !w-56`} value={pdfTitle} maxLength={80} onChange={(e) => setPdfTitle(e.target.value)} /></label>
         <label className="flex h-10 items-center gap-2"><input type="checkbox" checked={withKits} onChange={(e) => setWithKits(e.target.checked)} />Incluir conjuntos</label>
         <button type="button" className="h-10 rounded bg-accent px-5 text-accent-ink" onClick={gerarTabela} disabled={pdf.busy} data-sim-gerar>{pdf.busy ? "Gerando…" : "Gerar tabela"}</button>
@@ -238,10 +238,10 @@ export function LojistaSimulator({ rows, categories, kits: savedKits, ipi: saved
       <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm" data-sim-table>
           <thead className="border-b border-line text-[11px] uppercase tracking-label text-muted">
-            <tr>{["Foto", "Produto", "Custo do produto (R$)", "Preço do site", "Preço de venda", "IPI (%)", "Imposto + taxas + IPI", "Lucro", "Margem", `Preço p/ ${pct(target)}`].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 font-normal">{h}</th>)}</tr>
+            <tr>{["Foto", "Produto", "Custo do produto (R$)", "Preço do site", "Preço de venda", "IPI (%)", "Total p/ cliente (com IPI)", "Imposto + taxas", "Lucro", "Margem", `Preço p/ ${pct(target)}`].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 font-normal">{h}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {calc.map(({ r, cost, price, ipiPct, m, suggested }) => {
+            {calc.map(({ r, cost, price, ipiPct, tot, m, suggested }) => {
               const tone = !m ? "" : m.profitCents < 0 ? "text-danger" : m.marginPct < target ? "text-warning" : "text-success";
               return (
                 <tr key={r.id} data-sim-row={r.sku}>
@@ -253,7 +253,8 @@ export function LojistaSimulator({ rows, categories, kits: savedKits, ipi: saved
                   <td className="px-3 py-2" data-stack="1"><MoneyInput cents={price ?? null} label={`Preço de venda de ${r.name}`} placeholder="preço" onCommit={(c) => setPrice(r.id, c != null && c !== r.sitePriceCents ? c : null)} />
                     {s.prices[r.id] != null && <p className="mt-0.5 text-[11px] text-warning">simulado</p>}</td>
                   <td className="px-3 py-2 text-right"><IpiInput value={ipi[r.productId]} label={`IPI de ${r.name}`} onSave={(v) => saveIpi(r.productId, v)} /></td>
-                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{m ? <>− {brl(m.taxCents + m.otherCents + m.ipiCents)} <span className="text-xs text-muted">({pct(totalFees + ipiPct)} da venda)</span><p className="text-[11px] text-muted">imposto {pct(fees.taxPct)} = {brl(m.taxCents)} · taxas {pct(totalFees - fees.taxPct)} = {brl(m.otherCents)}{ipiPct ? ` · IPI ${pct(ipiPct)} = ${brl(m.ipiCents)}` : ""}</p></> : price ? <span className="text-xs text-muted">{pct(totalFees + ipiPct)} da venda</span> : "—"}</td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums" data-sim-total>{tot ? <><b>{brl(tot.totalCents)}</b>{ipiPct ? <p className="text-[11px] text-muted">+ IPI {pct(ipiPct)} = {brl(tot.ipiCents)}</p> : <p className="text-[11px] text-muted">sem IPI</p>}</> : "—"}</td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{m ? <>− {brl(m.taxCents + m.otherCents)} <span className="text-xs text-muted">({pct(totalFees)} da venda)</span><p className="text-[11px] text-muted">imposto {pct(fees.taxPct)} = {brl(m.taxCents)} · taxas {pct(totalFees - fees.taxPct)} = {brl(m.otherCents)}</p></> : price ? <span className="text-xs text-muted">{pct(totalFees)} da venda</span> : "—"}</td>
                   <td className={`whitespace-nowrap px-3 py-2 font-medium tabular-nums ${tone}`}>{m ? brl(m.profitCents) : "—"}</td>
                   <td className={`whitespace-nowrap px-3 py-2 font-medium tabular-nums ${tone}`} data-sim-margin>{m ? pct(m.marginPct) : "—"}{m?.markupX && <p className="text-[11px] font-normal text-muted">{m.markupX.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}× o custo</p>}</td>
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums">{suggested != null ? <button type="button" className="link" title="Usar este preço" onClick={() => setPrice(r.id, suggested)}>{brl(suggested)}</button> : "—"}</td>
@@ -268,7 +269,7 @@ export function LojistaSimulator({ rows, categories, kits: savedKits, ipi: saved
       <section className="mt-10" aria-labelledby="sim-conjuntos" data-sim-kits>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div><h2 id="sim-conjuntos" className="font-sans text-xl font-medium">Conjuntos</h2>
-            <p className="text-sm text-muted">Monte conjuntos para vender com até {MAX_KIT_ITEMS} itens. O custo é a soma dos custos dos itens; imposto, taxas e o IPI dos itens (média ponderada) saem do preço do conjunto.</p></div>
+            <p className="text-sm text-muted">Monte conjuntos para vender com até {MAX_KIT_ITEMS} itens. O custo é a soma dos custos dos itens; imposto e taxas em % saem do preço do conjunto, e o IPI dos itens (média ponderada) é somado ao total do cliente.</p></div>
           <div className="flex flex-wrap items-center gap-2">
             {kitsMsg && <span className={`text-sm ${kitsMsg.ok ? "text-success" : "text-danger"}`} role="status">{kitsMsg.text}</span>}
             {kitsDirty && !kitsMsg && <span className="text-sm text-warning">Alterações não salvas</span>}
@@ -278,7 +279,7 @@ export function LojistaSimulator({ rows, categories, kits: savedKits, ipi: saved
         </div>
         {kits.length === 0 && <p className="card p-8 text-center text-sm text-muted">Nenhum conjunto. Clique em “+ Novo conjunto” para montar, por exemplo, ombrelone + base + capa.</p>}
         <ul className="space-y-3">
-          {kitCalc.map(({ k, parts, costs, cost, sumPrices, ipiPct, m, suggested }, ki) => {
+          {kitCalc.map(({ k, parts, costs, cost, sumPrices, ipiPct, tot, m, suggested }, ki) => {
             const tone = !m ? "" : m.profitCents < 0 ? "text-danger" : m.marginPct < target ? "text-warning" : "text-success";
             const upd = (patch: Partial<KitData>) => editKits((ks) => ks.map((x) => (x.id === k.id ? { ...x, ...patch } : x)));
             const updItem = (n: number, patch: Partial<KitItem>) => upd({ items: k.items.map((it, j) => (j === n ? { ...it, ...patch } : it)) });
@@ -315,7 +316,8 @@ export function LojistaSimulator({ rows, categories, kits: savedKits, ipi: saved
                   {sumPrices != null && <div className="flex justify-between text-xs"><span className="text-muted">Soma dos preços avulsos</span><span className="tabular-nums">{brl(sumPrices)}</span></div>}
                   <div className="flex items-center justify-between gap-2"><span className="text-muted">Preço do conjunto</span><MoneyInput cents={k.priceCents} label={`Preço do conjunto ${k.name}`} placeholder="preço" onCommit={(c) => upd({ priceCents: c })} /></div>
                   <div className="flex justify-between text-xs"><span className="text-muted">Imposto + taxas ({pct(totalFees)})</span><span className="tabular-nums">{m ? `− ${brl(m.taxCents + m.otherCents)}` : "—"}</span></div>
-                  <div className="flex justify-between text-xs" title="Média do IPI dos itens, ponderada pelo valor de cada um"><span className="text-muted">IPI dos itens ({pct(ipiPct)} médio)</span><span className="tabular-nums">{m ? `− ${brl(m.ipiCents)}` : "—"}</span></div>
+                  <div className="flex justify-between text-xs" title="Média do IPI dos itens, ponderada pelo valor de cada um"><span className="text-muted">+ IPI dos itens ({pct(ipiPct)} médio)</span><span className="tabular-nums">{tot ? brl(tot.ipiCents) : "—"}</span></div>
+                  <div className="flex justify-between font-medium" data-kit-total><span>Total p/ cliente (com IPI)</span><span className="tabular-nums">{tot ? brl(tot.totalCents) : "—"}</span></div>
                   <div className={`flex justify-between font-medium ${tone}`}><span>Lucro · margem</span><span className="tabular-nums" data-kit-margin>{m ? `${brl(m.profitCents)} · ${pct(m.marginPct)}` : "—"}</span></div>
                   {sumPrices != null && k.priceCents != null && k.priceCents < sumPrices && <p className="text-right text-xs text-muted">Desconto de {pct(((sumPrices - k.priceCents) / sumPrices) * 100)} sobre os itens avulsos</p>}
                   <div className="flex justify-between text-xs"><span className="text-muted">Preço p/ {pct(target)}</span>{suggested != null ? <button type="button" className="link tabular-nums" onClick={() => upd({ priceCents: suggested })}>{brl(suggested)}</button> : <span>—</span>}</div>

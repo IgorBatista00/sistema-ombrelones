@@ -14,9 +14,9 @@ export const maxDuration = 60;
 
 const body = z.object({
   title: z.string().trim().max(80).optional(),
-  items: z.array(z.object({ id: z.string().min(1).max(40), priceCents: z.number().int().positive().max(1_000_000_000) })).max(1000),
+  items: z.array(z.object({ id: z.string().min(1).max(40), priceCents: z.number().int().positive().max(1_000_000_000), ipiPct: z.number().min(0).max(100).optional().default(0) })).max(1000),
   kits: z.array(z.object({ name: z.string().trim().min(1).max(120), code: z.string().trim().max(40).optional().default(""), description: z.string().trim().max(600).optional().default(""),
-    items: z.array(z.object({ variantId: z.string().min(1).max(40), qty: z.number().int().min(1).max(99) })).min(1).max(3), priceCents: z.number().int().positive().max(1_000_000_000) })).max(200).optional().default([]),
+    items: z.array(z.object({ variantId: z.string().min(1).max(40), qty: z.number().int().min(1).max(99) })).min(1).max(3), priceCents: z.number().int().positive().max(1_000_000_000), ipiPct: z.number().min(0).max(100).optional().default(0) })).max(200).optional().default([]),
 }).refine((b) => b.items.length + b.kits.length > 0, "Nenhum item ou conjunto com preço de venda.");
 
 /** "Gerar tabela" da aba Lojista Tabela: nome, código, foto, descrição e o valor de venda simulado, com a marca e os contatos. */
@@ -38,9 +38,9 @@ export async function POST(req: NextRequest) {
     const rows = p.data.items.flatMap((i) => {
       const v = byId.get(i.id); if (!v) return [];
       return [{ code: v.product.code || v.sku, name: v.product.name, variant: v.product._count.variants > 1 ? v.name : null, description: v.product.description,
-        image: v.product.images.find((im) => im.variantId === v.id)?.url ?? v.product.images[0]?.url ?? null, priceCents: i.priceCents, url: pageUrl(v) }];
+        image: v.product.images.find((im) => im.variantId === v.id)?.url ?? v.product.images[0]?.url ?? null, priceCents: i.priceCents, ipiPct: i.ipiPct, url: pageUrl(v) }];
     });
-    const kits = p.data.kits.map((k) => ({ name: k.name, code: k.code, description: k.description, priceCents: k.priceCents, url: pageUrl(byId.get(k.items[0]?.variantId ?? "")),
+    const kits = p.data.kits.map((k) => ({ name: k.name, code: k.code, description: k.description, priceCents: k.priceCents, ipiPct: k.ipiPct, url: pageUrl(byId.get(k.items[0]?.variantId ?? "")),
       parts: k.items.flatMap((i) => { const v = byId.get(i.variantId); return v ? [{ qty: i.qty, name: v.product._count.variants > 1 && v.name ? `${v.product.name} - ${v.name}` : v.product.name, image: v.product.images.find((im) => im.variantId === v.id)?.url ?? v.product.images[0]?.url ?? null }] : []; }) }))
       .filter((k) => k.parts.length);
     const s = await getSiteSettings();
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
     const pdf = await buildLojistaPdf(rows, {
       brand: s.brandName, title: p.data.title || "Tabela de preços", generatedAt: new Date(), logoPng: logoPng?.length ? logoPng : null,
       contacts: { phone: s.phone ? formatPhone(s.phone) : null, whatsapp: s.whatsapp ? formatPhone(s.whatsapp) : null, email: s.email, instagram: s.instagram, site, address: s.address },
-      note: "Valores por unidade. Consulte disponibilidade e condições de pagamento com o nosso comercial.",
+      note: "Valores por unidade, com IPI incluso quando indicado. Consulte disponibilidade e condições de pagamento com o nosso comercial.",
       fetchImage: get, kits,
     });
     await db.auditLog.create({ data: { actorId: user.id, action: "lojista-table.pdf", entity: "PriceTable", entityId: "lojista", after: { products: rows.length, kits: kits.length } } });
