@@ -12,6 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: `${s.brandName} · Soluções em sombreamento`, template: `%s · ${s.brandName}` },
     description: "Especialistas em soluções de sombreamento: ombrelones centrais e laterais, modelos com LED, guarda-sóis, bases e acessórios importados.",
     openGraph: { type: "website", locale: "pt_BR", siteName: s.brandName },
+    appleWebApp: { capable: true, title: s.brandName, statusBarStyle: "default" },
   };
 }
 export const viewport: Viewport = { themeColor: "#FFFFFF", width: "device-width", initialScale: 1 };
