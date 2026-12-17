@@ -10,6 +10,8 @@ import { operationResult, resultFilterSchema } from "@/modules/finance/operation
 import { OperationResult } from "@/components/admin/operation-result";
 import { channelSales, dashboardPeriod, PERIODS } from "@/modules/admin/channel-sales";
 import { range } from "@/modules/mercadolivre/service";
+import { listStock } from "@/modules/inventory/admin-queries";
+import { getStockDisplay } from "@/modules/inventory/movements";
 
 const CH_COLOR = { direto: "#112750", site: "#FF6B2B", ml: "#6E8BC0" } as const;
 const pct = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
@@ -26,6 +28,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const keepRes = `${sp.rde ? `&rde=${sp.rde}` : ""}${sp.rate ? `&rate=${sp.rate}` : ""}`;
   const [m, cs, fin, res] = await Promise.all([getDashboardMetrics(from, to), channelSales(p.de, p.ate), canFinance ? financeDashboard(from, to) : null, canFinance ? operationResult(resultFilterSchema.parse(sp)) : null]);
   const dBr = (iso: string) => iso.split("-").reverse().join("/");
+  // mercadoria em estoque agora (mesma conta da aba Estoque: saldo físico × custo médio; sem médio, custo do cadastro)
+  const canStock = admin.permissions.includes("STOCK") || canFinance;
+  const stockRows = canStock ? (await listStock({}, await getStockDisplay())).filter((r) => !r.madeToOrder) : [];
+  const stock = { value: stockRows.reduce((a, r) => a + (r.valueCents ?? 0), 0), units: stockRows.reduce((a, r) => a + r.onHand, 0), skus: stockRows.filter((r) => r.onHand > 0).length, noCost: stockRows.filter((r) => r.onHand > 0 && r.valueCents == null).length };
   const d = (x: Date | null) => (x ? x.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—");
 
   return (
@@ -68,7 +74,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </ul>
         {cs.totalCents === 0 && <p className="mt-3 text-sm text-muted">Nenhuma venda no período. Vendas diretas entram quando o orçamento é marcado como Aprovado (fechado).</p>}
       </section>
-      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+      <div className={`mt-4 grid gap-4 sm:grid-cols-2 ${canStock ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
+        {canStock && <Link href="/admin/estoque" data-dash-stock className="[&_.card]:border-l-4 [&_.card]:border-l-brand"><Stat label="Mercadoria em estoque (custo médio)" value={formatBRL(stock.value)}
+          hint={`${stock.units.toLocaleString("pt-BR")} unidades · ${stock.skus} produto(s) em estoque${stock.noCost ? ` · ${stock.noCost} sem custo` : ""} · valor de hoje`} /></Link>}
         <Link href="/admin/pedidos?financeiro=AWAITING_PAYMENT"><Stat label="Aguardando pagamento" value={m.awaitingPayment} /></Link>
         <Link href="/admin/logistica"><Stat label="Cotações de frete pendentes" value={m.quoteRequests} /></Link>
         <Link href="/admin/pedidos?logistico=NOT_RELEASED&financeiro=PAID"><Stat label="Aguardando expedição" value={m.awaitingShipment} /></Link>
