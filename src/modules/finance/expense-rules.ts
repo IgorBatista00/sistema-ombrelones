@@ -52,3 +52,27 @@ export function expenseSummary(rows: { status: "A_PAGAR" | "PAGA"; dueDay: strin
 export function addDays(isoDay: string, days: number) {
   const d = new Date(`${isoDay}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10);
 }
+
+// ---------------------------------------------------------------------
+// Despesa fixa x variável
+// ---------------------------------------------------------------------
+export type ExpenseNature = "FIXA" | "VARIAVEL";
+export const NATURE_LABEL: Record<ExpenseNature, string> = { FIXA: "Fixa", VARIAVEL: "Variável" };
+/** Tipo padrão das categorias que já vêm no sistema (fixa = valor que se repete todo mês independente das vendas). */
+export const DEFAULT_CATEGORY_NATURE: Record<string, ExpenseNature> = {
+  "Aluguel": "FIXA", "Energia, água e internet": "FIXA", "Salários e encargos": "FIXA", "Manutenção": "VARIAVEL",
+  "Mercadoria / fornecedores": "VARIAVEL", "Frete e transporte": "VARIAVEL", "Impostos e taxas": "VARIAVEL", "Marketing e anúncios": "VARIAVEL",
+  "Tarifas bancárias e de cartão": "VARIAVEL", "Outras despesas": "VARIAVEL",
+};
+export const isNature = (v: unknown): v is ExpenseNature => v === "FIXA" || v === "VARIAVEL";
+/** Tipo efetivo: o da saída, senão o da categoria, senão variável. */
+export function natureOf(e: { nature?: string | null; category: string }, map: Record<string, ExpenseNature>): ExpenseNature {
+  return isNature(e.nature) ? e.nature : map[e.category] ?? DEFAULT_CATEGORY_NATURE[e.category] ?? "VARIAVEL";
+}
+/** Fixas x variáveis: em aberto e pago (no conjunto filtrado). */
+export function natureSummary(rows: { status: "A_PAGAR" | "PAGA"; amountCents: number; paidCents: number | null; nature: ExpenseNature }[]) {
+  const z = () => ({ open: 0, paid: 0, count: 0 });
+  const out = { FIXA: z(), VARIAVEL: z() };
+  for (const r of rows) { const o = out[r.nature]; o.count++; if (r.status === "PAGA") o.paid += r.paidCents ?? r.amountCents; else o.open += r.amountCents; }
+  return out;
+}

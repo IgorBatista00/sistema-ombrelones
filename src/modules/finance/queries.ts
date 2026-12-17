@@ -17,6 +17,7 @@ export const financeFilterSchema = z.object({
   liberacao: z.enum(["a_liberar", "liberado", "sem_info", "estornado"]).optional().catch(undefined),
   ml: z.string().optional().catch(undefined),
   pedido: z.string().max(60).optional().catch(undefined), // categoria interna do pedido ("sem" = sem categoria)
+  tipo: z.enum(["FIXA", "VARIAVEL"]).optional().catch(undefined), // saídas: fixa ou variável
 });
 export type FinanceFilters = z.infer<typeof financeFilterSchema>;
 

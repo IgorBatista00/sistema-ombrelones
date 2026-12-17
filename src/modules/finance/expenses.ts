@@ -9,7 +9,7 @@ import { deleteDocumentFile, saveDocument } from "@/modules/integrations/storage
 import { formUploads } from "@/modules/integrations/storage/uploads";
 import { RECEIPT_METHODS } from "./receivables";
 import { DOC_TYPES, type DocTypeKey } from "./document-rules";
-import { DEFAULT_EXPENSE_CATEGORIES, buildExpenseSeries, expenseState, expenseSummary, type ExpenseState } from "./expense-rules";
+import { DEFAULT_CATEGORY_NATURE, DEFAULT_EXPENSE_CATEGORIES, buildExpenseSeries, expenseState, expenseSummary, isNature, natureOf, natureSummary, type ExpenseNature, type ExpenseState } from "./expense-rules";
 import { normalizeCategories } from "./other-income-rules";
 
 const KEY = "finance.expenseCategories";
@@ -27,10 +27,20 @@ export async function getExpenseCategories() {
   const list = (s?.value as { categories?: string[] } | null)?.categories;
   return Array.isArray(list) && list.length ? list : DEFAULT_EXPENSE_CATEGORIES;
 }
-export async function saveExpenseCategories(actorId: string, raw: string[]) {
+/** Tipo (fixa/variável) de cada categoria. Categorias sem tipo salvo usam o padrão do sistema ou "variável". */
+export async function getExpenseNatures(): Promise<Record<string, ExpenseNature>> {
+  const s = await db.setting.findUnique({ where: { key: KEY } });
+  const saved = ((s?.value as { natures?: Record<string, string> } | null)?.natures ?? {}) as Record<string, string>;
+  const cats = await getExpenseCategories();
+  return Object.fromEntries(cats.map((c) => [c, isNature(saved[c]) ? saved[c] : DEFAULT_CATEGORY_NATURE[c] ?? "VARIAVEL"])) as Record<string, ExpenseNature>;
+}
+export async function saveExpenseCategories(actorId: string, raw: string[], natures?: Record<string, string>) {
   const categories = normalizeCategories(raw);
   if (!categories.length) throw new AppError("VALIDATION", "Mantenha ao menos uma categoria.", 422);
-  await db.setting.upsert({ where: { key: KEY }, update: { value: { categories }, updatedBy: actorId }, create: { key: KEY, value: { categories }, updatedBy: actorId } });
+  const prev = await getExpenseNatures();
+  const map = Object.fromEntries(categories.map((c) => [c, isNature(natures?.[c]) ? natures![c] : prev[c] ?? DEFAULT_CATEGORY_NATURE[c] ?? "VARIAVEL"]));
+  const value = { categories, natures: map };
+  await db.setting.upsert({ where: { key: KEY }, update: { value, updatedBy: actorId }, create: { key: KEY, value, updatedBy: actorId } });
   return categories;
 }
 async function audit(tx: Prisma.TransactionClient, actorId: string, action: string, id: string, before: unknown, after: unknown) {
@@ -42,6 +52,7 @@ const createSchema = z.object({
   description: z.string().trim().min(2, "Descreva a saída.").max(160), category: z.string().trim().min(1, "Escolha a categoria."), payee: opt,
   amount: money, dueDate: isoDay, repeat: z.enum(["none", "installments", "monthly"]).default("none"), times: z.coerce.number().int().min(1).max(60).default(1),
   paidNow: z.boolean().default(false), paidAt: isoDay.optional(), method: opt, note: opt,
+  nature: z.enum(["FIXA", "VARIAVEL"]).optional().nullable(),
 });
 /** Lança uma saída (ou a série: parcelada ou recorrente). "Já paga" vale só para a primeira. */
 export async function createExpenses(actorId: string, raw: unknown) {
@@ -59,7 +70,7 @@ export async function createExpenses(actorId: string, raw: unknown) {
     for (const [i, s] of series.entries()) {
       const paid = d.paidNow && i === 0;
       const e = await tx.expense.create({ data: {
-        description: d.description, category: d.category, payee: d.payee, amountCents: s.amountCents, dueDate: atNoonBR(s.dueDate), note: d.note, seriesId, seriesLabel: s.label, createdById: actorId,
+        description: d.description, category: d.category, nature: d.nature ?? null, payee: d.payee, amountCents: s.amountCents, dueDate: atNoonBR(s.dueDate), note: d.note, seriesId, seriesLabel: s.label, createdById: actorId,
         ...(paid ? { status: "PAGA", paidAt: atNoonBR(d.paidAt!), paidCents: s.amountCents, method: d.method } : {}),
       } });
       ids.push(e.id);
@@ -69,14 +80,14 @@ export async function createExpenses(actorId: string, raw: unknown) {
   });
 }
 
-const updateSchema = z.object({ description: z.string().trim().min(2, "Descreva a saída.").max(160), category: z.string().trim().min(1), payee: opt, amount: money, dueDate: isoDay, note: opt });
+const updateSchema = z.object({ description: z.string().trim().min(2, "Descreva a saída.").max(160), category: z.string().trim().min(1), payee: opt, amount: money, dueDate: isoDay, note: opt, nature: z.enum(["FIXA", "VARIAVEL"]).optional().nullable() });
 export async function updateExpense(actorId: string, id: string, raw: unknown) {
   const r = updateSchema.safeParse(raw); fail(r);
   const d = r.data!;
   return db.$transaction(async (tx) => {
     const before = await tx.expense.findUnique({ where: { id } });
     if (!before) throw new AppError("NOT_FOUND", "Saída não encontrada.", 404);
-    const u = await tx.expense.update({ where: { id }, data: { description: d.description, category: d.category, payee: d.payee, amountCents: d.amount, dueDate: atNoonBR(d.dueDate), note: d.note } });
+    const u = await tx.expense.update({ where: { id }, data: { description: d.description, category: d.category, ...(d.nature !== undefined ? { nature: d.nature } : {}), payee: d.payee, amountCents: d.amount, dueDate: atNoonBR(d.dueDate), note: d.note } });
     await audit(tx, actorId, "expense.update", id, { description: before.description, amountCents: before.amountCents, dueDate: before.dueDate, category: before.category }, d);
     return u;
   });
@@ -143,6 +154,7 @@ export async function removeExpenseDocument(actorId: string, id: string) {
 export const expenseFilterSchema = z.object({
   q: z.string().trim().max(120).optional().catch(undefined), de: z.string().optional().catch(undefined), ate: z.string().optional().catch(undefined),
   categoria: z.string().optional().catch(undefined), situacao: z.enum(["abertas", "vencidas", "pagas"]).optional().catch(undefined),
+  tipo: z.enum(["FIXA", "VARIAVEL"]).optional().catch(undefined),
 });
 /** Período = vencimento (abertas) ou data do pagamento (pagas). */
 export async function expensesView(f: z.infer<typeof expenseFilterSchema>) {
@@ -153,13 +165,14 @@ export async function expensesView(f: z.infer<typeof expenseFilterSchema>) {
   if (f.situacao === "pagas") and.push({ status: "PAGA" });
   if (f.situacao === "abertas" || f.situacao === "vencidas") and.push({ status: "A_PAGAR" });
   if (range) and.push(f.situacao === "pagas" ? { paidAt: range } : f.situacao ? { dueDate: range } : { OR: [{ status: "A_PAGAR", dueDate: range }, { status: "PAGA", paidAt: range }] });
-  const [list, categories] = await Promise.all([
+  const [list, categories, natures] = await Promise.all([
     db.expense.findMany({ where: { AND: and }, take: 3000, orderBy: [{ status: "asc" }, { dueDate: "asc" }], include: { documents: { where: { deletedAt: null }, select: { id: true, type: true, fileName: true } } } }),
-    getExpenseCategories(),
+    getExpenseCategories(), getExpenseNatures(),
   ]);
   const today = brDay(new Date());
-  const rows = list.map((e) => ({ ...e, dueDay: brDay(e.dueDate), state: expenseState({ status: e.status, dueDay: brDay(e.dueDate) }, today) as ExpenseState }))
+  const rows = list.map((e) => ({ ...e, dueDay: brDay(e.dueDate), natureType: natureOf(e, natures), state: expenseState({ status: e.status, dueDay: brDay(e.dueDate) }, today) as ExpenseState }))
     .filter((e) => f.situacao !== "vencidas" || e.state === "vencida")
+    .filter((e) => !f.tipo || e.natureType === f.tipo)
     .sort((a, b) => (a.status === b.status ? (a.status === "PAGA" ? (b.paidAt?.getTime() ?? 0) - (a.paidAt?.getTime() ?? 0) : a.dueDay.localeCompare(b.dueDay)) : a.status === "A_PAGAR" ? -1 : 1));
-  return { rows, categories, summary: expenseSummary(rows, today), payees: [...new Set(list.map((e) => e.payee).filter(Boolean) as string[])].slice(0, 200) };
+  return { rows, categories, natures, byNature: natureSummary(rows.map((r) => ({ ...r, nature: r.natureType }))), summary: expenseSummary(rows, today), payees: [...new Set(list.map((e) => e.payee).filter(Boolean) as string[])].slice(0, 200) };
 }

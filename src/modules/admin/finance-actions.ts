@@ -43,7 +43,7 @@ export const payExpenseAction = async (id: string, data: Record<string, unknown>
 export const reverseExpenseAction = async (id: string) => run((a) => reverseExpense(a, id));
 export const deleteExpenseAction = async (id: string, future: boolean) => run((a) => deleteExpense(a, id, future));
 export const removeExpenseDocumentAction = async (id: string) => run((a) => removeExpenseDocument(a, id));
-export const saveExpenseCategoriesAction = async (list: string[]) => run((a) => saveExpenseCategories(a, list));
+export const saveExpenseCategoriesAction = async (list: string[], natures?: Record<string, string>) => run((a) => saveExpenseCategories(a, list, natures));
 export const clearInvoiceAction = async (saleId: string) => run((a) => clearInvoice(a, saleId));
 export const clearBoletoAction = async (receivableId: string) => run((a) => clearBoleto(a, receivableId));
 export const setPlannedMethodAction = async (receivableId: string, method: string) => run((a) => setPlannedMethod(a, receivableId, method));

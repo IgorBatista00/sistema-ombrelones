@@ -1348,6 +1348,7 @@ model Expense {
   id           String            @id @default(cuid())
   description  String
   category     String // categorias em Setting "finance.expenseCategories"
+  nature       String? // FIXA | VARIAVEL (vazio = o tipo padrão da categoria)
   payee        String? // fornecedor / favorecido
   amountCents  Int
   dueDate      DateTime

@@ -5,7 +5,7 @@ import { useRef, useState, useTransition } from "react";
 import { createExpensesAction, deleteExpenseAction, payExpenseAction, removeExpenseDocumentAction, reverseExpenseAction, saveExpenseCategoriesAction, updateExpenseAction } from "@/modules/admin/finance-actions";
 import { RECEIPT_METHODS } from "@/modules/finance/receivables";
 import { ACCEPT, DOC_TYPES, type DocTypeKey } from "@/modules/finance/document-rules";
-import { buildExpenseSeries } from "@/modules/finance/expense-rules";
+import { buildExpenseSeries, NATURE_LABEL, type ExpenseNature } from "@/modules/finance/expense-rules";
 import { formatBRL } from "@/lib/money";
 
 const todayBR = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -32,19 +32,30 @@ function useAct() {
   return { err, pending, go, setErr };
 }
 
-export function ExpenseToolbar({ categories, payees }: { categories: string[]; payees: string[] }) {
+type Natures = Record<string, ExpenseNature>;
+/** Campo "Tipo": fixa ou variável. Padrão = tipo da categoria. */
+function NatureSelect({ value, onChange, hint }: { value: ExpenseNature; onChange: (v: ExpenseNature) => void; hint?: string }) {
+  return (
+    <label>Tipo de despesa<select className={input} value={value} onChange={(e) => onChange(e.target.value as ExpenseNature)} data-expense-nature>
+      <option value="FIXA">Fixa</option><option value="VARIAVEL">Variável</option></select>
+      {hint && <span className="mt-0.5 block text-[11px] text-muted">{hint}</span>}</label>
+  );
+}
+
+export function ExpenseToolbar({ categories, payees, natures }: { categories: string[]; payees: string[]; natures: Natures }) {
   const [open, setOpen] = useState<null | "new" | "cats">(null);
   return (
     <div className="flex gap-2">
       <button className="inline-flex h-10 items-center rounded border border-ink/70 px-4 text-sm hover:bg-ink hover:text-canvas" onClick={() => setOpen("cats")}>Categorias</button>
       <button className="inline-flex h-10 items-center rounded bg-accent px-5 text-sm text-accent-ink" onClick={() => setOpen("new")} data-new-expense>Nova saída</button>
-      {open === "new" && <NewExpense categories={categories} payees={payees} onClose={() => setOpen(null)} />}
-      {open === "cats" && <Categories categories={categories} onClose={() => setOpen(null)} />}
+      {open === "new" && <NewExpense categories={categories} payees={payees} natures={natures} onClose={() => setOpen(null)} />}
+      {open === "cats" && <Categories categories={categories} natures={natures} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
-function NewExpense({ categories, payees, onClose }: { categories: string[]; payees: string[]; onClose: () => void }) {
+function NewExpense({ categories, payees, natures, onClose }: { categories: string[]; payees: string[]; natures: Natures; onClose: () => void }) {
+  const [nature, setNature] = useState<ExpenseNature>(natures[categories[0]] ?? "VARIAVEL");
   const [f, setF] = useState({ description: "", category: categories[0], payee: "", amount: "", dueDate: todayBR(), repeat: "none", times: "2", paidNow: false, paidAt: todayBR(), method: "Pix", note: "" });
   const a = useAct();
   const set = (k: keyof typeof f, v: string | boolean) => setF((s) => ({ ...s, [k]: v }));
@@ -54,8 +65,9 @@ function NewExpense({ categories, payees, onClose }: { categories: string[]; pay
     <Modal title="Nova saída" onClose={onClose} wide>
       <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
         <label className="col-span-2">Descrição<input className={input} value={f.description} onChange={(e) => set("description", e.target.value)} placeholder="Ex.: Frete da coleta de 14/11, Aluguel do galpão" autoFocus /></label>
-        <label>Categoria<select className={input} value={f.category} onChange={(e) => set("category", e.target.value)}>{categories.map((c) => <option key={c}>{c}</option>)}</select></label>
-        <label>Fornecedor / favorecido<input className={input} list="exp-payees" value={f.payee} onChange={(e) => set("payee", e.target.value)} placeholder="Opcional" /><datalist id="exp-payees">{payees.map((p) => <option key={p} value={p} />)}</datalist></label>
+        <label>Categoria<select className={input} value={f.category} onChange={(e) => { set("category", e.target.value); setNature(natures[e.target.value] ?? "VARIAVEL"); }}>{categories.map((c) => <option key={c}>{c}</option>)}</select></label>
+        <NatureSelect value={nature} onChange={setNature} hint={`Padrão da categoria: ${NATURE_LABEL[natures[f.category] ?? "VARIAVEL"]}`} />
+        <label className="col-span-2">Fornecedor / favorecido<input className={input} list="exp-payees" value={f.payee} onChange={(e) => set("payee", e.target.value)} placeholder="Opcional" /><datalist id="exp-payees">{payees.map((p) => <option key={p} value={p} />)}</datalist></label>
         <label>{f.repeat === "installments" ? "Valor total (R$)" : "Valor (R$)"}<input className={input} inputMode="decimal" value={f.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0,00" /></label>
         <label>{f.repeat === "none" ? "Vencimento" : "1º vencimento"}<input type="date" className={input} value={f.dueDate} onChange={(e) => set("dueDate", e.target.value)} /></label>
         <label>Repetição<select className={input} value={f.repeat} onChange={(e) => set("repeat", e.target.value)}><option value="none">Não repetir</option><option value="installments">Parcelar o valor (mensal)</option><option value="monthly">Repetir todo mês (mesmo valor)</option></select></label>
@@ -66,26 +78,33 @@ function NewExpense({ categories, payees, onClose }: { categories: string[]; pay
           <label>Forma<select className={input} value={f.method} onChange={(e) => set("method", e.target.value)}>{RECEIPT_METHODS.map((m) => <option key={m}>{m}</option>)}</select></label></>}
         <label className="col-span-2">Observação<input className={input} value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="Opcional (ex.: nº do boleto, NF)" /></label>
       </div>
-      <Footer err={a.err} pending={a.pending} onClose={onClose} ok="Salvar" onOk={() => a.go(() => createExpensesAction({ ...f, times: Number(f.times) || 1 }), onClose)} />
+      <Footer err={a.err} pending={a.pending} onClose={onClose} ok="Salvar" onOk={() => a.go(() => createExpensesAction({ ...f, times: Number(f.times) || 1, nature: nature === (natures[f.category] ?? "VARIAVEL") ? null : nature }), onClose)} />
     </Modal>
   );
 }
 
-function Categories({ categories, onClose }: { categories: string[]; onClose: () => void }) {
-  const [list, setList] = useState(categories); const [novo, setNovo] = useState(""); const a = useAct();
+function Categories({ categories, natures, onClose }: { categories: string[]; natures: Natures; onClose: () => void }) {
+  const [list, setList] = useState(categories.map((c) => ({ name: c, nature: natures[c] ?? "VARIAVEL" as ExpenseNature })));
+  const [novo, setNovo] = useState(""); const a = useAct();
+  const add = () => { if (!novo.trim()) return; setList([...list, { name: novo, nature: "VARIAVEL" }]); setNovo(""); };
   return (
-    <Modal title="Categorias de saídas" onClose={onClose}>
-      <p className="mt-1 text-sm text-muted">Renomear ou excluir não altera saídas já lançadas.</p>
-      <ul className="mt-3 space-y-2">{list.map((c, i) => <li key={i} className="flex gap-2"><input className="h-9 flex-1 rounded border border-line px-2 text-sm" value={c} onChange={(e) => setList(list.map((x, j) => (j === i ? e.target.value : x)))} aria-label={`Categoria ${i + 1}`} /><button className="text-xs text-danger" onClick={() => setList(list.filter((_, j) => j !== i))}>Excluir</button></li>)}</ul>
-      <div className="mt-3 flex gap-2"><input className="h-9 flex-1 rounded border border-line px-2 text-sm" placeholder="Nova categoria" value={novo} onChange={(e) => setNovo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && novo.trim()) { setList([...list, novo]); setNovo(""); } }} /><button className="link text-sm" disabled={!novo.trim()} onClick={() => { setList([...list, novo]); setNovo(""); }}>Adicionar</button></div>
-      <Footer err={a.err} pending={a.pending} onClose={onClose} ok="Salvar categorias" onOk={() => a.go(() => saveExpenseCategoriesAction(list), onClose)} />
+    <Modal title="Categorias de saídas" onClose={onClose} wide>
+      <p className="mt-1 text-sm text-muted">Defina se cada categoria é despesa <b>fixa</b> (se repete todo mês, independe das vendas: aluguel, salários, internet) ou <b>variável</b> (acompanha as vendas e compras: frete, comissões, impostos). Cada saída pode trocar o tipo na hora de lançar. Renomear ou excluir não altera saídas já lançadas.</p>
+      <ul className="mt-3 space-y-2">{list.map((c, i) => (
+        <li key={i} className="flex gap-2" data-cat-row={i}>
+          <input className="h-9 flex-1 rounded border border-line px-2 text-sm" value={c.name} onChange={(e) => setList(list.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} aria-label={`Categoria ${i + 1}`} />
+          <select className="h-9 w-28 rounded border border-line px-2 text-sm" value={c.nature} onChange={(e) => setList(list.map((x, j) => (j === i ? { ...x, nature: e.target.value as ExpenseNature } : x)))} aria-label={`Tipo da categoria ${i + 1}`}><option value="FIXA">Fixa</option><option value="VARIAVEL">Variável</option></select>
+          <button className="text-xs text-danger" onClick={() => setList(list.filter((_, j) => j !== i))}>Excluir</button>
+        </li>))}</ul>
+      <div className="mt-3 flex gap-2"><input className="h-9 flex-1 rounded border border-line px-2 text-sm" placeholder="Nova categoria" value={novo} onChange={(e) => setNovo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} /><button className="link text-sm" disabled={!novo.trim()} onClick={add}>Adicionar</button></div>
+      <Footer err={a.err} pending={a.pending} onClose={onClose} ok="Salvar categorias" onOk={() => a.go(() => saveExpenseCategoriesAction(list.map((c) => c.name), Object.fromEntries(list.map((c) => [c.name.trim().replace(/\s+/g, " "), c.nature]))), onClose)} />
     </Modal>
   );
 }
 
-export type ExpenseRow = { id: string; description: string; category: string; payee: string | null; amountCents: number; dueDay: string; status: "A_PAGAR" | "PAGA"; paidDay: string | null; paidCents: number | null; method: string | null; note: string | null; seriesId: string | null; seriesLabel: string | null; documents: { id: string; type: DocTypeKey; fileName: string }[] };
+export type ExpenseRow = { id: string; description: string; category: string; nature: ExpenseNature; natureOverride: boolean; payee: string | null; amountCents: number; dueDay: string; status: "A_PAGAR" | "PAGA"; paidDay: string | null; paidCents: number | null; method: string | null; note: string | null; seriesId: string | null; seriesLabel: string | null; documents: { id: string; type: DocTypeKey; fileName: string }[] };
 
-export function ExpenseActions({ e, categories }: { e: ExpenseRow; categories: string[] }) {
+export function ExpenseActions({ e, categories, natures }: { e: ExpenseRow; categories: string[]; natures: Natures }) {
   const [mode, setMode] = useState<null | "pay" | "edit" | "attach">(null);
   const a = useAct();
   const del = () => {
@@ -102,7 +121,7 @@ export function ExpenseActions({ e, categories }: { e: ExpenseRow; categories: s
       <button className="link text-danger" onClick={del}>Excluir</button>
       {a.err && !mode && <span className="text-danger">{a.err}</span>}
       {mode === "pay" && <PayForm e={e} onClose={() => setMode(null)} />}
-      {mode === "edit" && <EditForm e={e} categories={categories} onClose={() => setMode(null)} />}
+      {mode === "edit" && <EditForm e={e} categories={categories} natures={natures} onClose={() => setMode(null)} />}
       {mode === "attach" && <AttachForm e={e} onClose={() => setMode(null)} />}
     </span>
   );
@@ -123,21 +142,23 @@ function PayForm({ e, onClose }: { e: ExpenseRow; onClose: () => void }) {
     </Modal>
   );
 }
-function EditForm({ e, categories, onClose }: { e: ExpenseRow; categories: string[]; onClose: () => void }) {
+function EditForm({ e, categories, natures, onClose }: { e: ExpenseRow; categories: string[]; natures: Natures; onClose: () => void }) {
   const cats = categories.includes(e.category) ? categories : [e.category, ...categories];
+  const [nature, setNature] = useState<ExpenseNature>(e.nature);
   const [f, setF] = useState({ description: e.description, category: e.category, payee: e.payee ?? "", amount: inBR(e.amountCents), dueDate: e.dueDay, note: e.note ?? "" }); const a = useAct();
   return (
     <Modal title={`Editar saída${e.seriesLabel ? ` ${e.seriesLabel}` : ""}`} onClose={onClose} wide>
       <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
         <label className="col-span-2">Descrição<input className={input} value={f.description} onChange={(x) => setF({ ...f, description: x.target.value })} /></label>
-        <label>Categoria<select className={input} value={f.category} onChange={(x) => setF({ ...f, category: x.target.value })}>{cats.map((c) => <option key={c}>{c}</option>)}</select></label>
-        <label>Fornecedor / favorecido<input className={input} value={f.payee} onChange={(x) => setF({ ...f, payee: x.target.value })} /></label>
+        <label>Categoria<select className={input} value={f.category} onChange={(x) => { setF({ ...f, category: x.target.value }); if (!e.natureOverride) setNature(natures[x.target.value] ?? "VARIAVEL"); }}>{cats.map((c) => <option key={c}>{c}</option>)}</select></label>
+        <NatureSelect value={nature} onChange={setNature} hint={`Padrão da categoria: ${NATURE_LABEL[natures[f.category] ?? "VARIAVEL"]}`} />
+        <label className="col-span-2">Fornecedor / favorecido<input className={input} value={f.payee} onChange={(x) => setF({ ...f, payee: x.target.value })} /></label>
         <label>Valor (R$)<input className={input} inputMode="decimal" value={f.amount} onChange={(x) => setF({ ...f, amount: x.target.value })} /></label>
         <label>Vencimento<input type="date" className={input} value={f.dueDate} onChange={(x) => setF({ ...f, dueDate: x.target.value })} /></label>
         <label className="col-span-2">Observação<input className={input} value={f.note} onChange={(x) => setF({ ...f, note: x.target.value })} /></label>
       </div>
       {e.seriesId && <p className="mt-2 text-xs text-muted">A alteração vale só para esta saída da série.</p>}
-      <Footer err={a.err} pending={a.pending} onClose={onClose} ok="Salvar" onOk={() => a.go(() => updateExpenseAction(e.id, f), onClose)} />
+      <Footer err={a.err} pending={a.pending} onClose={onClose} ok="Salvar" onOk={() => a.go(() => updateExpenseAction(e.id, { ...f, nature: nature === (natures[f.category] ?? "VARIAVEL") ? null : nature }), onClose)} />
     </Modal>
   );
 }

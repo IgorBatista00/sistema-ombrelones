@@ -84,7 +84,7 @@ function Filters({ f, dateLabel, children }: { f: FinanceFilters; dateLabel: str
         <div className="mt-1.5 flex gap-3">{periods().map(([l, a, b]) => <Link key={l} className="link" href={href(f, { de: a, ate: b })}>{l}</Link>)}</div>
       </fieldset>
       {children}
-      <div className="flex gap-2"><Button type="submit" className="h-10">Filtrar</Button>{(f.q || f.de || f.ate || f.situacao || f.venda || f.categoria || f.liberacao || f.pedido) && <Link href={`/admin/financeiro?aba=${f.aba}`} className="inline-flex h-10 items-center rounded px-3 text-sm hover:bg-ink/5">Limpar</Link>}</div>
+      <div className="flex gap-2"><Button type="submit" className="h-10">Filtrar</Button>{(f.q || f.de || f.ate || f.situacao || f.venda || f.categoria || f.liberacao || f.pedido || f.tipo) && <Link href={`/admin/financeiro?aba=${f.aba}`} className="inline-flex h-10 items-center rounded px-3 text-sm hover:bg-ink/5">Limpar</Link>}</div>
     </form>
   );
 }
@@ -317,24 +317,34 @@ async function Billing({ sp }: { sp: Record<string, string | undefined> }) {
 const EXP_TONE = { paga: "success", vencida: "danger", vence_hoje: "warning", a_pagar: "neutral" } as const;
 async function Expenses({ f }: { f: FinanceFilters }) {
   const situacao = f.situacao === "abertas" || f.situacao === "vencidas" || f.situacao === "pagas" ? f.situacao : undefined;
-  const { rows, categories, summary: s, payees } = await expensesView({ q: f.q, de: f.de, ate: f.ate, categoria: f.categoria, situacao });
+  const { rows, categories, natures, byNature: bn, summary: s, payees } = await expensesView({ q: f.q, de: f.de, ate: f.ate, categoria: f.categoria, situacao, tipo: f.tipo });
   const cats = [...new Set([...categories, ...rows.map((r) => r.category)])];
   const day = (x: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(x);
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted">Custos e contas do dia a dia: lance o que vai pagar (ou já pagou), parcele ou repita todo mês, dê baixa e anexe boleto, NF ou comprovante.</p>
-        <ExpenseToolbar categories={categories} payees={payees} />
+        <ExpenseToolbar categories={categories} payees={payees} natures={natures} />
       </div>
       <Filters f={f} dateLabel={situacao === "pagas" ? "Data do pagamento" : "Vencimento / pagamento"}>
         <label className="block text-xs text-muted">Categoria<Select name="categoria" defaultValue={f.categoria ?? ""} className="mt-1 h-10"><option value="">Todas</option>{cats.map((c) => <option key={c}>{c}</option>)}</Select></label>
         <label className="block text-xs text-muted">Situação<Select name="situacao" defaultValue={situacao ?? ""} className="mt-1 h-10"><option value="">Todas</option><option value="abertas">A pagar</option><option value="vencidas">Vencidas</option><option value="pagas">Pagas</option></Select></label>
+        <label className="block text-xs text-muted">Tipo<Select name="tipo" defaultValue={f.tipo ?? ""} className="mt-1 h-10"><option value="">Fixas e variáveis</option><option value="FIXA">Fixas</option><option value="VARIAVEL">Variáveis</option></Select></label>
       </Filters>
       <div className="kpis mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="A pagar" value={formatBRL(s.open)} hint={`${s.openCount} conta(s) em aberto`} />
         <Kpi label="Vencidas" value={formatBRL(s.overdue)} hint={`${s.overdueCount} conta(s)`} tone={s.overdue ? "danger" : undefined} />
         <Kpi label="Próximos 7 dias" value={formatBRL(s.next7)} />
         <Kpi label={f.de || f.ate ? "Pago no período" : "Pago"} value={formatBRL(s.paid)} hint={`${s.paidCount} pagamento(s)`} />
+      </div>
+      <div className="card mb-4 grid gap-4 p-4 sm:grid-cols-2" data-expense-nature-summary>
+        {(["FIXA", "VARIAVEL"] as const).map((k) => { const v = bn[k], all = bn.FIXA.paid + bn.VARIAVEL.paid; return (
+          <div key={k} className="min-w-0">
+            <div className="flex items-baseline justify-between gap-2"><p className="label">Despesas {k === "FIXA" ? "fixas" : "variáveis"}</p>{all > 0 && <span className="text-xs text-muted">{((v.paid / all) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% do pago</span>}</div>
+            <p className="mt-1 text-xl font-medium">{formatBRL(v.paid)} <span className="text-xs font-normal text-muted">pago{f.de || f.ate ? " no período" : ""}</span></p>
+            <p className="text-xs text-muted">{formatBRL(v.open)} a pagar · {v.count} lançamento(s)</p>
+            {all > 0 && <div className="mt-2 h-1.5 overflow-hidden rounded bg-ink/[0.06]"><div className="h-full rounded" style={{ width: `${(v.paid / all) * 100}%`, background: k === "FIXA" ? "#112750" : "#FF6B2B" }} /></div>}
+          </div>); })}
       </div>
       {s.byCategory.length > 0 && (
         <div className="card mb-4 p-4"><p className="label mb-2">Pago por categoria{f.de || f.ate ? " (no período)" : ""}</p>
@@ -345,12 +355,12 @@ async function Expenses({ f }: { f: FinanceFilters }) {
           <tr key={r.id} data-expense={r.description + (r.seriesLabel ? ` ${r.seriesLabel}` : "")}>
             <Td className={r.state === "vencida" ? "font-medium text-danger" : ""}>{d(r.dueDate)}</Td>
             <Td className="max-w-72"><span className="block truncate font-medium">{r.description}{r.seriesLabel && <span className="ml-1 font-normal text-muted">{r.seriesLabel}</span>}</span><span className="block truncate text-xs text-muted">{[r.payee, r.note].filter(Boolean).join(" · ") || "\u00a0"}</span></Td>
-            <Td className="text-xs">{r.category}</Td>
+            <Td className="text-xs">{r.category}<span className={`mt-0.5 block w-fit rounded px-1.5 text-[10px] ${r.natureType === "FIXA" ? "bg-ink/[0.07] text-ink" : "bg-brand/10 text-[#9a3d0f]"}`}>{r.natureType === "FIXA" ? "Fixa" : "Variável"}</span></Td>
             <Td className="whitespace-nowrap">{formatBRL(r.amountCents)}</Td>
             <Td><Badge tone={EXP_TONE[r.state]}>{EXPENSE_STATE_LABEL[r.state]}</Badge></Td>
             <Td className="text-xs">{r.status === "PAGA" ? <>{d(r.paidAt)} · {formatBRL(r.paidCents ?? r.amountCents)}<br /><span className="text-muted">{r.method}</span></> : "—"}</Td>
             <Td className="text-xs">{r.documents.length ? r.documents.map((x) => <div key={x.id} className="max-w-[160px] truncate"><a className="link" href={`/api/admin/financeiro/saidas/documentos/${x.id}`} target="_blank" rel="noopener">{DOC_TYPES[x.type].split(" ")[0]}</a></div>) : "—"}</Td>
-            <Td className="text-right"><ExpenseActions categories={categories} e={{ id: r.id, description: r.description, category: r.category, payee: r.payee, amountCents: r.amountCents, dueDay: r.dueDay, status: r.status, paidDay: r.paidAt ? day(r.paidAt) : null, paidCents: r.paidCents, method: r.method, note: r.note, seriesId: r.seriesId, seriesLabel: r.seriesLabel, documents: r.documents }} /></Td>
+            <Td className="text-right"><ExpenseActions categories={categories} natures={natures} e={{ id: r.id, description: r.description, category: r.category, nature: r.natureType, natureOverride: r.nature != null, payee: r.payee, amountCents: r.amountCents, dueDay: r.dueDay, status: r.status, paidDay: r.paidAt ? day(r.paidAt) : null, paidCents: r.paidCents, method: r.method, note: r.note, seriesId: r.seriesId, seriesLabel: r.seriesLabel, documents: r.documents }} /></Td>
           </tr>
         ))}
       </Table>
