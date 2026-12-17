@@ -42,14 +42,14 @@ export type Viewer = Awaited<ReturnType<typeof getViewer>>;
  */
 export const getViewer = cache(async () => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!token) return { user: null, company: null, role: null, admin: null, canSeePrices: true, canBuy: false } as const;
+  if (!token) return { user: null, company: null, role: null, admin: null, canSeePrices: true, canBuy: false, needsCompany: false } as const;
 
   const session = await db.session.findUnique({
     where: { id: sha256(token) },
     include: { user: { include: { adminRole: true, memberships: { include: { company: true } } } } },
   });
   if (!session || session.expiresAt < new Date() || !session.user.isActive) {
-    return { user: null, company: null, role: null, admin: null, canSeePrices: true, canBuy: false } as const;
+    return { user: null, company: null, role: null, admin: null, canSeePrices: true, canBuy: false, needsCompany: false } as const;
   }
   const { user } = session;
   const membership =
@@ -64,6 +64,8 @@ export const getViewer = cache(async () => {
     admin: user.adminRole,
     canSeePrices: true,
     canBuy,
+    /** entrou (ex.: com o Google) mas ainda não informou o CNPJ da empresa */
+    needsCompany: !membership && !user.adminRole,
   } as const;
 });
 

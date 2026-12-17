@@ -32,6 +32,9 @@ export default async function AccountPage() {
         <LogoutButton />
       </div>
 
+      {viewer.needsCompany && (
+        <div className="mb-10"><Notice tone="warning" title="Falta o CNPJ da sua empresa">Sua conta foi criada, mas as compras só são liberadas depois de informar a empresa. <Link href="/cadastro/empresa" className="link text-ink">Completar cadastro</Link></Notice></div>
+      )}
       {viewer.admin && !company && (
         <div className="mb-10"><Notice tone="warning" title="Você está na conta de administrador">Esta conta não tem empresa cadastrada, por isso os dados aparecem vazios. Para testar como cliente, saia e entre com uma conta de cliente (ou use outro navegador). <Link href="/admin" className="link text-ink">Ir para o painel</Link></Notice></div>
       )}

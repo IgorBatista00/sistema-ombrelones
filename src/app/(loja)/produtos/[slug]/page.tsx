@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { getViewer } from "@/modules/auth/session";
 import { getProductBySlug, listCompatible, listRelated, toCompatItem as toCompat } from "@/modules/catalog/queries";
 import { CompatibleList } from "@/components/product/compatible-list";
+import { getPaymentDisplayConfig } from "@/modules/orders/service";
+import { isPaymentConfigured } from "@/modules/integrations/payments";
 import { formatKg, formatMm } from "@/lib/money";
 import { Gallery } from "@/components/product/gallery";
 import { BuyBox } from "@/components/product/buy-box";
@@ -31,7 +33,7 @@ export default async function ProductPage({ params }: Props) {
   const viewer = await getViewer();
   const product = await getProductBySlug((await params).slug, viewer.canSeePrices);
   if (!product) notFound();
-  const compatible = await listCompatible([product.id], viewer.canSeePrices);
+  const [compatible, payment] = await Promise.all([listCompatible([product.id], viewer.canSeePrices), getPaymentDisplayConfig()]);
   // "Relacionados" não repete o que já aparece como compatível
   const related = (await listRelated(product.id, product.categoryId, viewer.canSeePrices)).filter((r) => !compatible.some((c) => c.id === r.id));
 
@@ -86,6 +88,10 @@ export default async function ProductPage({ params }: Props) {
             locked={!viewer.canSeePrices}
             loggedIn={!!viewer.user}
             canBuy={viewer.canBuy && viewer.role !== "VIEWER"}
+            path={`/produtos/${product.slug}`}
+            needsCompany={viewer.needsCompany}
+            payment={payment}
+            onlinePayment={isPaymentConfigured()}
           />
           <CompatibleList
             className="mt-10"

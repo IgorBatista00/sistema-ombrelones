@@ -7,6 +7,7 @@ import type { PricedCart } from "@/modules/cart/service";
 import type { ShippingOption } from "@/modules/integrations/shipping";
 import { api } from "@/lib/api-client";
 import { formatBRL } from "@/lib/money";
+import { paymentDisplay, type PaymentDisplayConfig } from "@/modules/pricing/payment-display";
 import { VOLUME_MIN_QTY } from "@/modules/pricing/volume";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
@@ -14,7 +15,7 @@ import { ImagePlaceholder, Notice } from "@/components/ui/misc";
 
 type Address = { id: string; label: string | null; line: string };
 
-export function Checkout({ initialCart, addresses: initialAddresses, autoShipping }: { initialCart: PricedCart; addresses: Address[]; autoShipping: boolean }) {
+export function Checkout({ initialCart, addresses: initialAddresses, autoShipping, payment = null }: { initialCart: PricedCart; addresses: Address[]; autoShipping: boolean; payment?: PaymentDisplayConfig | null }) {
   const [cart, setCart] = useState(initialCart);
   // Item adicionado fora daqui (ex.: sugestão de compatíveis) → o servidor manda o carrinho novo
   const serverSig = initialCart.lines.map((l) => `${l.variantId}:${l.quantity}`).join("|");
@@ -141,6 +142,17 @@ export function Checkout({ initialCart, addresses: initialAddresses, autoShippin
             <Row k="Frete" v={mode === "MANUAL_QUOTE" ? "A cotar" : shipping ? formatBRL(shipping.priceCents) : "Consulte"} />
             <div className="border-t border-line pt-3"><Row k="Total" v={mode === "MANUAL_QUOTE" ? "Após cotação" : total != null ? formatBRL(total) : "—"} strong /></div>
           </dl>
+          {cart.subtotalCents != null && (() => {
+            const d = paymentDisplay(cart.subtotalCents, payment);
+            if (!d.pix && !d.card) return null;
+            return (
+              <div className="mt-4 space-y-1 rounded bg-tint/70 p-3 text-sm" data-cart-payment>
+                {d.pix && d.pix.pct > 0 && <p><b>{formatBRL(d.pix.cents)}</b> no Pix <span className="text-xs text-[#0f8a5f]">({d.pix.pct.toLocaleString("pt-BR")}% de desconto nos produtos)</span></p>}
+                {d.card && d.card.n > 1 && <p>ou até <b>{d.card.n}x de {formatBRL(d.card.perCents)}</b>{d.card.interestFree ? " sem juros" : " no cartão"}</p>}
+                <p className="text-xs text-muted">Valores dos produtos; o frete é somado depois.</p>
+              </div>
+            );
+          })()}
           {error && <div className="mt-5"><Notice tone="danger">{error}</Notice></div>}
           <Button className="mt-6 w-full" disabled={!ready || pending} onClick={placeOrder}>
             {pending ? "Processando…" : mode === "MANUAL_QUOTE" ? "Solicitar cotação" : "Continuar para pagamento"}

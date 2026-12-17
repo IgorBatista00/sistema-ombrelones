@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AuthShell } from "@/components/account/auth-shell";
 import { ResendVerification } from "@/components/account/simple-forms";
 import { ButtonLink } from "@/components/ui/button";
+import { ResumePurchaseButton } from "@/components/account/resume-purchase";
 import { Notice } from "@/components/ui/misc";
 import { consumeToken } from "@/modules/auth/tokens";
 import { activateAfterEmailVerification } from "@/modules/companies/register";
@@ -25,7 +26,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
           {review
             ? <Notice tone="warning" title="Cadastro em análise">Seu e-mail foi confirmado. Para sua segurança, o cadastro passará por uma verificação adicional da nossa equipe. Avisaremos por e-mail.</Notice>
             : <Notice tone="success">Seu e-mail foi confirmado e as compras pelo site estão liberadas.</Notice>}
-          <ButtonLink href="/produtos" className="mt-8 w-full">Ver produtos</ButtonLink>
+          {review ? <ButtonLink href="/produtos" className="mt-8 w-full">Ver produtos</ButtonLink> : <ResumePurchaseButton />}
         </AuthShell>
       );
     } catch (e) {

@@ -13,6 +13,7 @@ import { consumeReservations, extendReservations, releaseReservations, reserveSt
 import { transition } from "./transition";
 import { docCode, nextDocNumber } from "@/lib/doc-code";
 import { appUrl } from "@/lib/app-url";
+import type { PaymentDisplayConfig } from "@/modules/pricing/payment-display";
 
 type BuyerCtx = { user: { id: string; name: string; email: string }; company: { id: string; cnpj: string; legalName: string; tradeName: string | null } };
 
@@ -22,6 +23,17 @@ export interface CommercialSettings {
   enabledMethods: PaymentMethodKey[];
   maxInstallments: number;
   boletoDueDays: number;
+  pixDiscountPct?: number;
+  interestFree?: boolean;
+  minInstallmentCents?: number;
+}
+
+/** Condições para exibir na loja (null se as condições comerciais ainda não foram configuradas). */
+export async function getPaymentDisplayConfig(): Promise<PaymentDisplayConfig | null> {
+  const s = await db.setting.findUnique({ where: { key: "commercial" } }).catch(() => null);
+  if (!s) return null;
+  const c = s.value as unknown as CommercialSettings;
+  return { methods: c.enabledMethods ?? [], pixDiscountPct: c.pixDiscountPct ?? 0, maxInstallments: c.maxInstallments ?? 1, interestFree: !!c.interestFree, minInstallmentCents: c.minInstallmentCents ?? 0, boletoDueDays: c.boletoDueDays ?? 3 };
 }
 
 export async function getCommercialSettings(): Promise<CommercialSettings> {

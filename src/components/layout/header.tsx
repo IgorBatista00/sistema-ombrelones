@@ -89,7 +89,9 @@ export async function Header({ s, categories }: { s: SiteSettings; categories: C
         </nav>
         {viewer.user && !viewer.canBuy && !viewer.admin && (
           <div className="border-t border-line/70 bg-warning/5 py-2 text-center text-xs text-muted">
-            {!viewer.user.emailVerified
+            {viewer.needsCompany
+              ? <>Falta informar o CNPJ da sua empresa para liberar as compras. <Link href="/cadastro/empresa" className="link text-ink">Completar cadastro</Link></>
+              : !viewer.user.emailVerified
               ? "Confirme seu e-mail para liberar as compras."
               : viewer.company?.status === "UNDER_REVIEW"
                 ? "Seu cadastro está em análise. Nossa equipe retornará em breve."

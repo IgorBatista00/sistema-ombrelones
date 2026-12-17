@@ -200,6 +200,12 @@ export async function saveSettingAction(_: ActionState, fd: FormData): Promise<A
           boletoDueDays: Number(fd.get("boletoDueDays")),
         };
         if (Object.values(value as Record<string, unknown>).some((x) => typeof x === "number" && !(x > 0))) throw new AppError("VALIDATION", "Valores numéricos devem ser positivos.");
+        // condições exibidas na loja (podem ser zero)
+        const pix = Number(String(fd.get("pixDiscountPct") ?? "0").replace(",", ".") || 0);
+        if (!(pix >= 0 && pix <= 30)) throw new AppError("VALIDATION", "Desconto no Pix deve ficar entre 0% e 30%.");
+        const minInst = Number(String(fd.get("minInstallment") ?? "0").replace(/\./g, "").replace(",", ".") || 0);
+        if (!(minInst >= 0)) throw new AppError("VALIDATION", "Parcela mínima inválida.");
+        value = { ...(value as Record<string, unknown>), pixDiscountPct: Math.round(pix * 100) / 100, interestFree: fd.get("interestFree") === "on", minInstallmentCents: Math.round(minInst * 100) } as Prisma.InputJsonValue;
       } else if (key === "promo") {
         // destaque comercial do site: barra do topo + item em destaque no menu (liga/desliga)
         const txt = (k: string, max: number) => String(fd.get(k) ?? "").trim().slice(0, max);

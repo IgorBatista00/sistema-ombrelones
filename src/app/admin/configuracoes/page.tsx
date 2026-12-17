@@ -92,6 +92,15 @@ export default async function Settings() {
             <Field label="Vencimento boleto (dias)" htmlFor="boletoDueDays"><Input id="boletoDueDays" name="boletoDueDays" type="number" min={1} defaultValue={commercial.boletoDueDays ?? 3} className="h-10" /></Field>
             <Field label="Parcelas máx. cartão" htmlFor="maxInstallments"><Input id="maxInstallments" name="maxInstallments" type="number" min={1} max={12} defaultValue={commercial.maxInstallments ?? 1} className="h-10" /></Field>
           </div>
+          <div className="border-t border-line pt-4">
+            <p className="mb-3 text-sm font-medium">Como aparece para o cliente (página do produto e carrinho)</p>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Desconto no Pix (%)" htmlFor="pixDiscountPct"><Input id="pixDiscountPct" name="pixDiscountPct" inputMode="decimal" defaultValue={commercial.pixDiscountPct ?? 0} className="h-10" /></Field>
+              <Field label="Parcela mínima (R$)" htmlFor="minInstallment"><Input id="minInstallment" name="minInstallment" inputMode="decimal" defaultValue={commercial.minInstallmentCents ? (commercial.minInstallmentCents / 100).toFixed(2).replace(".", ",") : ""} placeholder="Ex.: 50,00" className="h-10" /></Field>
+              <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="interestFree" defaultChecked={!!commercial.interestFree} /> Parcelas sem juros</label>
+            </div>
+            <p className="mt-2 text-xs text-muted">Só aparece na loja o que estiver marcado acima: Pix (com o desconto, se houver), cartão em até “Parcelas máx. cartão” respeitando a parcela mínima, e boleto. Só marque “sem juros” e o desconto no Pix se o comercial for honrar essas condições ao cobrar o pedido.</p>
+          </div>
           <p className="text-xs text-muted">Taxas e juros de parcelamento são definidos no contrato com o gateway (PENDENTE de homologação).</p>
         </ActionForm>
 

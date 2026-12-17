@@ -30,7 +30,7 @@ export function LoginForm() {
       <Button type="submit" className="w-full" disabled={pending}>{pending ? "Entrando…" : "Entrar"}</Button>
       <div className="flex justify-between text-sm">
         <Link href="/recuperar-senha" className="link">Esqueci minha senha</Link>
-        <Link href="/cadastro" className="link">Cadastrar empresa</Link>
+        <Link href={next ? `/cadastro?next=${encodeURIComponent(next)}&motivo=compra` : "/cadastro"} className="link">Cadastrar empresa</Link>
       </div>
     </form>
   );

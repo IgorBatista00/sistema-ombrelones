@@ -8,10 +8,22 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Price } from "@/components/catalog/price";
 import { VOLUME_MIN_QTY, effectiveUnitPrice, volumeOffPct } from "@/modules/pricing/volume";
 import { api } from "@/lib/api-client";
+import { PaymentInfo } from "./payment-info";
+import type { PaymentDisplayConfig } from "@/modules/pricing/payment-display";
 
 type Variant = ProductDetail["variants"][number];
 
-export function BuyBox({ variants, locked, loggedIn, canBuy }: { variants: Variant[]; locked: boolean; loggedIn: boolean; canBuy: boolean }) {
+type Props = {
+  variants: Variant[]; locked: boolean; loggedIn: boolean; canBuy: boolean;
+  /** caminho da página do produto (para voltar depois de entrar) */
+  path: string;
+  /** usuário logado sem empresa (entrou com o Google e ainda não informou o CNPJ) */
+  needsCompany?: boolean;
+  payment?: PaymentDisplayConfig | null;
+  onlinePayment?: boolean;
+};
+
+export function BuyBox({ variants, locked, loggedIn, canBuy, path, needsCompany = false, payment = null, onlinePayment = false }: Props) {
   const [vid, setVid] = useState(variants[0]?.id);
   const v = variants.find((x) => x.id === vid) ?? variants[0];
   const [qty, setQty] = useState(v?.saleUnit ?? 1);
@@ -28,6 +40,38 @@ export function BuyBox({ variants, locked, loggedIn, canBuy }: { variants: Varia
     return () => window.removeEventListener("keydown", onKey);
   }, [offer]);
   const router = useRouter();
+
+  // Volta do login/cadastro: "?comprar=<variação>~<qtd>~<carrinho|ficar>" coloca o item no carrinho sozinho
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current || !canBuy) return;
+    const p = new URLSearchParams(window.location.search).get("comprar");
+    if (!p) return;
+    resumed.current = true;
+    const [rid, rq, go] = p.split("~");
+    const target = variants.find((x) => x.id === rid);
+    // tira o pedido do endereço ANTES de adicionar (recarregar a página não soma o item de novo)
+    const url = new URL(window.location.href); url.searchParams.delete("comprar");
+    const clean = `${url.pathname}${url.search}${url.hash}`;
+    router.replace(clean, { scroll: false }); window.history.replaceState(window.history.state, "", clean);
+    if (!target) return;
+    if (target.id !== vid) { setVid(target.id); window.dispatchEvent(new CustomEvent("variant-change", { detail: target.id })); }
+    const q = Math.max(target.saleUnit, Number(rq) || target.saleUnit);
+    setQty(q);
+    start(async () => {
+      const r = await api("/api/cart", { method: "POST", body: { variantId: target.id, quantity: q } });
+      if (!r.ok) { setMsg({ ok: false, text: r.error.message }); return; }
+      if (go === "carrinho") { router.push("/carrinho"); router.refresh(); return; }
+      setMsg({ ok: true, text: "Pronto: o item que você escolheu já está no carrinho." }); router.refresh();
+      window.dispatchEvent(new Event("cart-changed"));
+    });
+  }, [canBuy]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Sem conta: leva para entrar/criar conta e volta para cá com o item escolhido. */
+  const loginUrl = (go: "carrinho" | "ficar", to: "entrar" | "cadastro" = "entrar") => {
+    const back = `${path}?comprar=${encodeURIComponent(`${vid}~${qty}~${go}`)}`;
+    return `/${to}?next=${encodeURIComponent(back)}&motivo=compra`;
+  };
   if (!v) return <p className="mt-6 text-sm text-muted">Produto indisponível no momento.</p>;
 
   const maxQty = v.availability.state === "in_stock" ? v.availability.available : 100_000;
@@ -54,6 +98,13 @@ export function BuyBox({ variants, locked, loggedIn, canBuy }: { variants: Varia
     }
   });
 
+  const buyNow = () => start(async () => {
+    setMsg(null);
+    const r = await api("/api/cart", { method: "POST", body: { variantId: v.id, quantity: qty } });
+    if (!r.ok) { setMsg({ ok: false, text: r.error.message }); return; }
+    router.push("/carrinho"); router.refresh();
+  });
+
   const takeOffer = () => start(async () => {
     if (!offer) return;
     const r = await api("/api/cart", { method: "PATCH", body: { variantId: v.id, quantity: offer.target } });
@@ -66,6 +117,7 @@ export function BuyBox({ variants, locked, loggedIn, canBuy }: { variants: Varia
     <div className="mt-6">
       <p className="text-xs text-muted">SKU {v.sku}{v.sizeLabel && <> · {v.sizeLabel}</>}</p>
       <div className="mt-6"><Price cents={v.priceCents} locked={locked} size="lg" /></div>
+      {v.priceCents != null && !locked && <PaymentInfo priceCents={v.priceCents} cfg={payment} onlinePayment={onlinePayment} />}
       {v.priceCents != null && v.volumePriceCents != null && (
         <p className="mt-2 inline-flex flex-wrap items-baseline gap-x-2 rounded bg-brand-soft px-3 py-1.5 text-sm text-ink" data-volume-offer>
           <span>A partir de <b>{VOLUME_MIN_QTY} unidades</b>:</span>
@@ -90,8 +142,8 @@ export function BuyBox({ variants, locked, loggedIn, canBuy }: { variants: Varia
 
       <p className={`mt-6 text-sm ${v.availability.state === "in_stock" ? "text-success" : "text-muted"}`}>{v.stockLabel}</p>
 
-      {canBuy ? (
-        <div className="mt-6 space-y-4">
+      {canBuy || !loggedIn ? (
+        <div className="mt-6 space-y-3" data-buy-actions>
           <div className="flex items-stretch gap-3">
             <div className="flex h-12 items-center rounded border border-line" role="group" aria-label="Quantidade">
               <button className="h-full w-11 text-lg disabled:opacity-30" onClick={() => setQty((q) => Math.max(step, q - step))} disabled={qty <= step} aria-label="Diminuir">−</button>
@@ -100,18 +152,22 @@ export function BuyBox({ variants, locked, loggedIn, canBuy }: { variants: Varia
                 className="h-full w-14 bg-transparent text-center text-sm outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" aria-label="Quantidade" />
               <button className="h-full w-11 text-lg disabled:opacity-30" onClick={() => setQty((q) => Math.min(maxQty, q + step))} disabled={qty + step > maxQty} aria-label="Aumentar">+</button>
             </div>
-            <Button variant="brand" className="flex-1" onClick={add} disabled={!sellable || pending || v.priceCents == null}>{pending ? "Adicionando…" : "Adicionar ao carrinho"}</Button>
+            {canBuy
+              ? <Button variant="brand" className="flex-1" onClick={buyNow} disabled={!sellable || pending || v.priceCents == null} data-buy-now>{pending ? "Aguarde…" : "Comprar agora"}</Button>
+              : <ButtonLink href={loginUrl("carrinho")} variant="brand" className={`flex-1 ${!sellable || v.priceCents == null ? "pointer-events-none opacity-50" : ""}`} data-buy-now>Comprar agora</ButtonLink>}
           </div>
+          {canBuy
+            ? <Button variant="secondary" className="w-full" onClick={add} disabled={!sellable || pending || v.priceCents == null} data-buy-add>{pending ? "Adicionando…" : "Adicionar ao carrinho"}</Button>
+            : <ButtonLink href={loginUrl("ficar")} variant="secondary" className={`w-full ${!sellable || v.priceCents == null ? "pointer-events-none opacity-50" : ""}`} data-buy-add>Adicionar ao carrinho</ButtonLink>}
+          {!loggedIn && <p className="text-xs text-muted" data-buy-login-hint>Para comprar, entre na sua conta ou crie o cadastro da empresa (leva 1 minuto). Depois voltamos para cá com o item no carrinho.</p>}
           {v.priceCents != null && <p className="text-sm text-muted">Subtotal: <span className="text-ink">{formatBRL((effectiveUnitPrice(v.priceCents, v.volumePriceCents, qty).unitCents ?? v.priceCents) * qty)}</span>{effectiveUnitPrice(v.priceCents, v.volumePriceCents, qty).volume && <span className="ml-1 text-xs text-success">com desconto por quantidade</span>}{step > 1 && <> · vendido em múltiplos de {step}</>}</p>}
           {msg && <p role="status" className={`text-sm ${msg.ok ? "text-success" : "text-danger"}`}>{msg.text} {msg.ok && <Link href="/carrinho" className="link text-ink">Ver carrinho</Link>}</p>}
         </div>
-      ) : !loggedIn ? (
-        <div className="mt-8" data-buy-signup>
-          <p className="mb-3 text-sm text-muted">Para comprar pelo site, faça seu cadastro. É rápido e sem pedido mínimo.</p>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <ButtonLink href="/cadastro" variant="brand" className="flex-1">Fazer cadastro</ButtonLink>
-            <ButtonLink href="/entrar" variant="secondary" className="flex-1">Já tenho cadastro</ButtonLink>
-          </div>
+      ) : needsCompany ? (
+        <div className="mt-8 rounded-md border border-line bg-tint/60 p-4 text-sm" data-buy-needs-company>
+          <p className="font-medium">Falta só o CNPJ da sua empresa</p>
+          <p className="mt-1 text-muted">Informe o CNPJ para liberar as compras pela sua conta.</p>
+          <ButtonLink href={`/cadastro/empresa?next=${encodeURIComponent(path)}`} variant="brand" className="mt-3 w-full">Completar cadastro</ButtonLink>
         </div>
       ) : (
         <p className="mt-8 text-sm text-muted">As compras pelo site são liberadas assim que o seu cadastro for confirmado.</p>

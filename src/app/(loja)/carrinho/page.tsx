@@ -5,6 +5,7 @@ import { isAutomaticShippingConfigured } from "@/modules/integrations/shipping";
 import { db } from "@/lib/db";
 import { ButtonLink } from "@/components/ui/button";
 import { Checkout } from "@/components/cart/checkout";
+import { getPaymentDisplayConfig } from "@/modules/orders/service";
 import { listCompatible, toCompatItem } from "@/modules/catalog/queries";
 import { CompatibleList } from "@/components/product/compatible-list";
 
@@ -51,6 +52,7 @@ export default async function CartPage() {
           initialCart={JSON.parse(JSON.stringify(cart))}
           addresses={addresses.map((a) => ({ id: a.id, label: a.label, line: `${a.street}, ${a.number}${a.complement ? ` – ${a.complement}` : ""} · ${a.district} · ${a.city}/${a.state} · CEP ${a.zipCode.replace(/(\d{5})(\d{3})/, "$1-$2")}` }))}
           autoShipping={isAutomaticShippingConfigured()}
+          payment={await getPaymentDisplayConfig()}
         />
       )}
       <CompatibleList

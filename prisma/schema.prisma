@@ -76,6 +76,7 @@ model User {
   lockedUntil     DateTime?
   lastLoginAt     DateTime?
   mustChangePassword Boolean @default(false) // senha provisória criada pelo Adm: trocar no primeiro acesso
+  googleSub       String?   @unique // conta Google vinculada ("Continuar com o Google"); nunca usada por administradores
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
