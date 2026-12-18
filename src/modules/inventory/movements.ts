@@ -178,3 +178,69 @@ export async function updatePurchase(actorId: string, id: string, raw: unknown) 
     return { id, totalCents, items: results };
   }, { timeout: 30_000 });
 }
+
+// =====================================================================
+// Desfazer uma movimentação (botão "Desfazer" no histórico)
+// =====================================================================
+const MANUAL = new Set(["ENTRADA", "SAIDA", "AJUSTE"]);
+export const SUPERSEDED = "Esta compra foi alterada depois: desfaça pela entrada corrigida ou altere a compra.";
+export const isPurchaseMove = (m: { type: string; reason: string; reference: string | null }) => m.type === "ENTRADA" && /^Compra( corrigida)? · /.test(m.reason) && !!m.reference?.startsWith("NF ");
+
+/** Por que uma movimentação não pode ser desfeita (null = pode). Vendas e estornos têm caminho próprio. */
+export function undoBlock(m: { type: string; reason: string; reversedAt: Date | null; reversalOfId: string | null }) {
+  if (m.reversedAt) return "Já desfeita.";
+  if (m.reversalOfId) return "É o desfazimento de outra movimentação.";
+  if (!MANUAL.has(m.type)) return "Saída por venda: cancele o pedido ou a venda para devolver ao estoque.";
+  if (m.reason.startsWith("Correção de compra")) return "Faz parte da alteração de uma compra: altere a compra de novo.";
+  return null;
+}
+
+/**
+ * Desfaz uma movimentação lançando o movimento contrário (o original fica no histórico, marcado como desfeito).
+ * Entrada de compra: retira as unidades, volta o custo médio de antes da nota e tira o produto da compra
+ * (a compra some se ficar sem itens).
+ */
+export async function undoMovement(actorId: string, movementId: string) {
+  return db.$transaction(async (tx) => {
+    const [locked] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "StockMovement" WHERE id = ${movementId} FOR UPDATE`;
+    const m = locked && await tx.stockMovement.findUnique({ where: { id: movementId } });
+    if (!m) throw new AppError("NOT_FOUND", "Movimentação não encontrada.", 404);
+    const block = undoBlock(m) ?? (isPurchaseMove(m) && await tx.stockMovement.count({ where: { variantId: m.variantId, reference: m.reference, reason: { startsWith: "Correção de compra" }, createdAt: { gt: m.createdAt } } }) ? SUPERSEDED : null);
+    if (block) throw new AppError("UNDO_BLOCKED", block, 409);
+    await tx.stockLevel.upsert({ where: { variantId: m.variantId }, update: {}, create: { variantId: m.variantId } });
+    const [cur] = await tx.$queryRaw<{ onHand: number; reserved: number; avgCostCents: number | null }[]>`SELECT "onHand", "reserved", "avgCostCents" FROM "StockLevel" WHERE "variantId" = ${m.variantId} FOR UPDATE`;
+    const after = cur.onHand - m.delta;
+    if (after < 0) throw new AppError("NEGATIVE_STOCK", `Não dá para desfazer: o saldo físico é ${cur.onHand} e ficaria ${after} (essas unidades já saíram do estoque).`, 409);
+    if (m.delta > 0 && after < cur.reserved) throw new AppError("RESERVED", `Não dá para desfazer: ${cur.reserved} un. estão reservadas para pedidos e o saldo ficaria ${after}.`, 409);
+
+    let avg = cur.avgCostCents;
+    let note = "";
+    if (isPurchaseMove(m)) {
+      const invoice = m.reference!.slice(3);
+      const item = await tx.purchaseItem.findFirst({ where: { variantId: m.variantId, quantity: m.delta, purchase: { invoiceNumber: invoice } }, include: { purchase: { include: { items: { select: { id: true } } } } }, orderBy: { purchase: { createdAt: "desc" } } });
+      if (item) {
+        const back = reverseAverageCost(cur.onHand, cur.avgCostCents, item.quantity, item.unitTotalCents, item.avgBeforeCents);
+        avg = back.avgCents;
+        await tx.purchaseItem.delete({ where: { id: item.id } });
+        if (item.purchase.items.length <= 1) { await tx.purchase.delete({ where: { id: item.purchaseId } }); note = ` · compra NF ${invoice} excluída (não tinha outros produtos)`; }
+        else {
+          const gross = (item.unitCostCents + Math.round((item.unitCostCents * item.ipiBps) / 10_000)) * item.quantity;
+          await tx.purchase.update({ where: { id: item.purchaseId }, data: { totalCents: { decrement: gross } } });
+          note = ` · produto retirado da compra NF ${invoice}`;
+        }
+        const last = await tx.purchaseItem.findFirst({ where: { variantId: m.variantId }, orderBy: { purchase: { issuedAt: "desc" } }, select: { unitTotalCents: true } });
+        await tx.stockLevel.update({ where: { variantId: m.variantId }, data: { lastCostCents: last?.unitTotalCents ?? null } });
+        note = `médio ${cur.avgCostCents == null ? "—" : brl(cur.avgCostCents)} → ${avg == null ? "—" : brl(avg)}${note}`;
+      }
+    }
+    await tx.stockLevel.update({ where: { variantId: m.variantId }, data: { onHand: after, avgCostCents: avg, version: { increment: 1 } } });
+    const when = m.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
+    const rev = await tx.stockMovement.create({ data: {
+      variantId: m.variantId, type: "AJUSTE", delta: -m.delta, balanceAfter: after, unitCostCents: m.unitCostCents, reversalOfId: m.id, actorId,
+      reason: `Desfeito: ${m.reason}`, reference: m.reference, notes: `Movimento de ${when} (${m.delta > 0 ? "+" : ""}${m.delta}) desfeito${note ? ` · ${note}` : ""}`,
+    } });
+    await tx.stockMovement.update({ where: { id: m.id }, data: { reversedAt: new Date(), reversedById: actorId } });
+    await tx.auditLog.create({ data: { actorId, action: "stock.undo", entity: "StockMovement", entityId: m.id, before: { onHand: cur.onHand, avgCostCents: cur.avgCostCents }, after: { onHand: after, avgCostCents: avg, reversalId: rev.id } } });
+    return { onHand: after, delta: -m.delta };
+  }, { timeout: 30_000 });
+}

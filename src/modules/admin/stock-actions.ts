@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { requireAdmin } from "@/modules/auth/session";
-import { registerMovement, registerPurchase, setMinQty, updatePurchase } from "@/modules/inventory/movements";
+import { registerMovement, registerPurchase, setMinQty, undoMovement, updatePurchase } from "@/modules/inventory/movements";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
@@ -36,4 +36,8 @@ export async function registerPurchaseAction(payload: unknown) {
 
 export async function updatePurchaseAction(id: string, payload: unknown) {
   return run(async () => { const { user } = await requireAdmin("STOCK"); const r = await updatePurchase(user.id, String(id), payload); refresh(); revalidatePath("/admin/estoque/compras"); revalidatePath(`/admin/estoque/compras/${id}`); return r; });
+}
+
+export async function undoMovementAction(movementId: string) {
+  return run(async () => { const { user } = await requireAdmin("STOCK"); const r = await undoMovement(user.id, String(movementId)); refresh(); revalidatePath("/admin/estoque/compras"); return r; });
 }

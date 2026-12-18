@@ -549,6 +549,9 @@ model StockMovement {
   unitCostCents Int? // compra: custo final unit.; venda: custo médio (CMV unitário)
   actorId       String?
   createdAt     DateTime          @default(now())
+  reversedAt    DateTime? // movimento desfeito ("Desfazer" no histórico)
+  reversedById  String?
+  reversalOfId  String? // este movimento desfaz o movimento indicado
 
   @@index([variantId, createdAt])
   @@index([createdAt])

@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { stockState, stockText, type StockDisplay, type StockState } from "./movements-rules";
+import { isPurchaseMove, SUPERSEDED, undoBlock } from "./movements";
 
 export interface StockFilters { q?: string; categoria?: string; situacao?: StockState | "" }
 
@@ -49,5 +50,6 @@ export async function recentMovements(variantId?: string, take = 15) {
   return moves.map((m) => ({
     ...m, sku: variants.find((v) => v.id === m.variantId)?.sku ?? "—", productName: variants.find((v) => v.id === m.variantId)?.product.name ?? "",
     actor: m.actorId ? users.find((u) => u.id === m.actorId)?.name ?? "—" : "Sistema",
+    undoBlocked: undoBlock(m) ?? (isPurchaseMove(m) && moves.some((x) => x.variantId === m.variantId && x.reference === m.reference && x.reason.startsWith("Correção de compra") && x.createdAt > m.createdAt) ? SUPERSEDED : null),
   }));
 }
