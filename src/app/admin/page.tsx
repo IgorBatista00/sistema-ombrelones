@@ -12,6 +12,7 @@ import { channelSales, dashboardPeriod, MONTH_OPTIONS, monthlyRevenue, PERIODS }
 import { RevenueEvolution } from "@/components/admin/revenue-evolution";
 import { range } from "@/modules/mercadolivre/service";
 import { listStock } from "@/modules/inventory/admin-queries";
+import { db } from "@/lib/db";
 import { getStockDisplay } from "@/modules/inventory/movements";
 
 const CH_COLOR = { direto: "#112750", site: "#FF6B2B", ml: "#6E8BC0" } as const;
@@ -35,6 +36,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const canStock = admin.permissions.includes("STOCK") || canFinance;
   const stockRows = canStock ? (await listStock({}, await getStockDisplay())).filter((r) => !r.madeToOrder) : [];
   const stock = { value: stockRows.reduce((a, r) => a + (r.valueCents ?? 0), 0), units: stockRows.reduce((a, r) => a + r.onHand, 0), skus: stockRows.filter((r) => r.onHand > 0).length, noCost: stockRows.filter((r) => r.onHand > 0 && r.valueCents == null).length };
+  // caixa: saldos informados na aba Caixa (só para quem tem Financeiro)
+  const cash = canFinance ? await db.bankAccount.findMany({ where: { active: true }, select: { balanceCents: true, balanceAt: true } }) : null;
+  const cashTotal = cash?.reduce((a, c) => a + c.balanceCents, 0) ?? 0;
+  const cashOldest = cash?.length ? cash.reduce((o, c) => (c.balanceAt < o ? c.balanceAt : o), cash[0].balanceAt) : null;
+  const cashAge = cashOldest ? Math.floor((Date.now() - cashOldest.getTime()) / 86_400_000) : 0;
   const d = (x: Date | null) => (x ? x.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—");
 
   return (
@@ -86,9 +92,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
         <RevenueEvolution rows={monthly} />
       </section>
-      <div className={`mt-4 grid gap-4 sm:grid-cols-2 ${canStock ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
+      {(canStock || cash) && <div className="mt-4 grid gap-4 sm:grid-cols-2" data-dash-assets>
         {canStock && <Link href="/admin/estoque" data-dash-stock className="[&_.card]:border-l-4 [&_.card]:border-l-brand"><Stat label="Mercadoria em estoque (custo médio)" value={formatBRL(stock.value)}
           hint={`${stock.units.toLocaleString("pt-BR")} unidades · ${stock.skus} produto(s) em estoque${stock.noCost ? ` · ${stock.noCost} sem custo` : ""} · valor de hoje`} /></Link>}
+        {cash && <Link href="/admin/caixa" data-dash-cash className="[&_.card]:border-l-4 [&_.card]:border-l-ink"><Stat label="Caixa (contas bancárias)" value={<span className={cashTotal < 0 ? "text-danger" : ""}>{formatBRL(cashTotal)}</span>}
+          hint={cash.length ? `${cash.length} conta(s) · ${cashAge <= 0 ? "saldos de hoje" : `saldo mais antigo de ${cashAge} dia(s) atrás`}` : "Nenhuma conta cadastrada · cadastre na aba Caixa"} /></Link>}
+      </div>}
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
         <Link href="/admin/pedidos?financeiro=AWAITING_PAYMENT"><Stat label="Aguardando pagamento" value={m.awaitingPayment} /></Link>
         <Link href="/admin/logistica"><Stat label="Cotações de frete pendentes" value={m.quoteRequests} /></Link>
         <Link href="/admin/pedidos?logistico=NOT_RELEASED&financeiro=PAID"><Stat label="Aguardando expedição" value={m.awaitingShipment} /></Link>
