@@ -1623,3 +1623,39 @@ model ProductKitItem {
   @@unique([productId, variantId])
   @@index([variantId])
 }
+
+// ---------------------------------------------------------------------
+// CAIXA (saldos das contas bancárias, informados à mão)
+// ---------------------------------------------------------------------
+
+model BankAccount {
+  id            String        @id @default(cuid())
+  name          String // apelido da conta: "Itaú PJ", "Caixa da loja"…
+  bank          String?
+  agency        String?
+  accountNumber String?
+  kind          String        @default("corrente") // corrente | poupanca | investimento | dinheiro | outra
+  balanceCents  Int           @default(0)
+  balanceAt     DateTime      @default(now()) // quando o saldo foi informado
+  notes         String?
+  active        Boolean       @default(true)
+  position      Int           @default(0)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  history       BankBalance[]
+
+  @@index([active, position])
+}
+
+/// Cada saldo informado para a conta (o mais recente é o saldo atual).
+model BankBalance {
+  id           String      @id @default(cuid())
+  accountId    String
+  balanceCents Int
+  note         String?
+  actorId      String?
+  createdAt    DateTime    @default(now())
+  account      BankAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt])
+}

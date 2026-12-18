@@ -6,7 +6,7 @@ export type MenuGroup = (typeof MENU_GROUPS)[number];
 
 export type MenuIcon =
   | "sun" | "dashboard" | "bag" | "file" | "funnel" | "users" | "store" | "package" | "tag" | "percent"
-  | "chart" | "chat" | "image" | "boxes" | "clipboard" | "factory" | "calculator" | "truck" | "pin" | "wallet" | "userCog" | "gear";
+  | "chart" | "chat" | "image" | "boxes" | "clipboard" | "factory" | "calculator" | "truck" | "pin" | "wallet" | "bank" | "userCog" | "gear";
 
 /** Itens do menu do painel: setor, ícone e a(s) permissão(ões) que liberam cada um. */
 export const MENU: { href: string; label: string; group: MenuGroup; icon: MenuIcon; perm: AdminPermission | AdminPermission[] }[] = [
@@ -37,6 +37,7 @@ export const MENU: { href: string; label: string; group: MenuGroup; icon: MenuIc
   { href: "/admin/entregas", label: "Entregas", group: "Logística", icon: "pin", perm: "LOGISTICS" },
 
   { href: "/admin/financeiro", label: "Financeiro", group: "Gestão", icon: "wallet", perm: "FINANCE" },
+  { href: "/admin/caixa", label: "Caixa", group: "Gestão", icon: "bank", perm: "FINANCE" },
   { href: "/admin/usuarios", label: "Usuários", group: "Gestão", icon: "userCog", perm: "ADMIN_USERS" },
   { href: "/admin/configuracoes", label: "Configurações", group: "Gestão", icon: "gear", perm: "SETTINGS" },
 ];

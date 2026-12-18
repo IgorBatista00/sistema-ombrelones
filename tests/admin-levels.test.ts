@@ -45,7 +45,7 @@ describe("níveis de acesso", () => {
     const com = allowedMenu(permissionsFor("COMERCIAL", DEFAULT_MATRIX)).map((m) => m.label);
     expect(com).toEqual(["Meu dia", "Pedidos", "Orçamentos", "Funil de orçamentos", "Clientes", "Mercado Livre"]);
     expect(allowedMenu(permissionsFor("EXPEDICAO", DEFAULT_MATRIX)).map((m) => m.label)).toEqual(["Meu dia", "Mercado Livre", "Estoque", "Ordens de compra", "Logística", "Entregas"]);
-    expect(allowedMenu(permissionsFor("FINANCEIRO", DEFAULT_MATRIX)).map((m) => m.label)).toEqual(["Meu dia", "Dashboard", "Mercado Livre", "Marketing", "Financeiro"]);
+    expect(allowedMenu(permissionsFor("FINANCEIRO", DEFAULT_MATRIX)).map((m) => m.label)).toEqual(["Meu dia", "Dashboard", "Mercado Livre", "Marketing", "Financeiro", "Caixa"]);
     expect(allowedMenu(permissionsFor("ADM", DEFAULT_MATRIX)).map((m) => m.label)).toContain("Usuários");
     // agrupado por setor, sem setor vazio
     expect(allowedMenuGroups(permissionsFor("EXPEDICAO", DEFAULT_MATRIX)).map((g) => g.label)).toEqual(["Visão geral", "Vendas", "Compras e estoque", "Logística"]);
