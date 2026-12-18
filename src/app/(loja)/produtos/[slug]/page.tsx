@@ -13,6 +13,9 @@ import { BuyBox } from "@/components/product/buy-box";
 import { formatBRL } from "@/lib/money";
 import { ProductCard } from "@/components/catalog/product-card";
 import { SectionTitle } from "@/components/ui/misc";
+import { productOffers, productProperties } from "@/modules/catalog/structured-data";
+import { getSiteSettings } from "@/modules/companies/site-settings";
+import { VOLUME_MIN_QTY } from "@/modules/pricing/volume";
 import { absUrl, breadcrumbLd, displayTitle, ldJson, productMetaDescription } from "@/lib/seo";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -57,18 +60,24 @@ export default async function ProductPage({ params }: Props) {
   ];
   const filledSpecs = specs.filter(([, v]) => v);
 
-  // Dados estruturados SEM preço (preço é restrito a empresas validadas) — só dados reais do cadastro.
+  // Dados estruturados para buscadores e assistentes de IA — só dados reais do cadastro (preço, estoque, ficha técnica).
+  const site = await getSiteSettings();
+  const pageUrl = absUrl(`/produtos/${product.slug}`);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: displayTitle(product.name),
-    url: absUrl(`/produtos/${product.slug}`),
+    url: pageUrl,
     sku: product.variants[0]?.sku,
     category: product.category.name,
     image: product.images.map((i) => absUrl(i.url)),
     description: product.description ?? undefined,
     color: product.color ?? undefined,
     material: product.frameMaterial ?? undefined,
+    ...(product.code ? { mpn: product.code } : {}),
+    ...(filledSpecs.length ? { additionalProperty: productProperties(filledSpecs) } : {}),
+    ...(product.kit ? { isRelatedTo: product.kit.items.filter((i) => i.slug).map((i) => ({ "@type": "Product", name: i.name, url: absUrl(`/produtos/${i.slug}`) })) } : {}),
+    ...productOffers(product.variants, pageUrl, site.brandName, VOLUME_MIN_QTY),
   };
   const crumbs = breadcrumbLd([{ name: "Início", path: "/" }, { name: product.category.name, path: `/categorias/${product.category.slug}` }, { name: displayTitle(product.name), path: `/produtos/${product.slug}` }]);
 

@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { getViewer } from "@/modules/auth/session";
 import { listCategories, listFeatured } from "@/modules/catalog/queries";
-import { getSiteSettings } from "@/modules/companies/site-settings";
+import { getSiteSettings, instagramUrl } from "@/modules/companies/site-settings";
 import { ProductCard } from "@/components/catalog/product-card";
 import { ButtonLink } from "@/components/ui/button";
 import { ImagePlaceholder, SectionTitle } from "@/components/ui/misc";
@@ -22,7 +22,7 @@ function orgLd(s: Awaited<ReturnType<typeof getSiteSettings>>) {
   if (isPlaceholder(s.brandName)) return null;
   const contact = s.phone || s.email ? [{ "@type": "ContactPoint", contactType: "sales", areaServed: "BR", availableLanguage: "Portuguese", ...(s.phone ? { telephone: s.phone } : {}), ...(s.email ? { email: s.email } : {}) }] : undefined;
   return [
-    { "@context": "https://schema.org", "@type": "Organization", name: s.brandName, url: siteUrl(), logo: `${siteUrl()}/marca/logo-ombrelar.svg`, ...(s.legalName ? { legalName: s.legalName } : {}), ...(s.cnpj ? { taxID: s.cnpj } : {}), ...(s.address ? { address: s.address } : {}), ...(contact ? { contactPoint: contact } : {}) },
+    { "@context": "https://schema.org", "@type": "Organization", name: s.brandName, url: siteUrl(), logo: `${siteUrl()}/marca/logo-ombrelar.svg`, ...(s.legalName ? { legalName: s.legalName } : {}), ...(s.cnpj ? { taxID: s.cnpj } : {}), ...(s.address ? { address: s.address } : {}), ...(contact ? { contactPoint: contact } : {}), ...(instagramUrl(s.instagram) ? { sameAs: [instagramUrl(s.instagram)] } : {}), description: "Empresa especializada em soluções para sombreamento: ombrelones, guarda-sóis, bases e acessórios importados." },
     { "@context": "https://schema.org", "@type": "WebSite", name: s.brandName, url: siteUrl(), inLanguage: "pt-BR" },
   ];
 }
