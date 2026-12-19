@@ -140,7 +140,7 @@
     padding: .25rem .875rem !important; white-space: normal !important; text-align: right; min-width: 0; overflow-wrap: break-word; border: 0;
   }
   .admin-main table:not([data-keep-table]) td::before {
-    content: attr(data-label); flex-shrink: 0; max-width: 45%; text-align: left;
+    content: attr(data-label); flex-shrink: 0; max-width: 45%; text-align: left; overflow-wrap: normal; word-break: normal;
     font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: rgb(var(--muted));
   }
   .admin-main table:not([data-keep-table]) td:is([data-label=""], :not([data-label])) { justify-content: flex-start; text-align: left; }
@@ -184,11 +184,11 @@ select[data-searchable="1"] { pointer-events: none; }
   .qs-lbl { font-size: 11.5px; padding: 4px 8px; }
   .qs-in, .qs-val { padding: 8px; min-height: 40px; }
   /* produtos: cada item vira um cartão (foto + descrição, depois quantidade e valores) */
-  .qs-table thead { display: none; }
-  .admin-main table.qs-table, .qs-table tbody { display: block; min-width: 0 !important; width: 100%; }
-  .qs-table tr.qs-item { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 6px solid #f3f5f9; }
-  .admin-main .qs-table td { display: block; border: 0; border-bottom: 1px solid #e2e6ed; padding-left: 0; padding-right: 0; }
-  .admin-main .qs-table td.qs-photo { padding: 10px; grid-column: 1 / -1; width: auto; display: grid; grid-template-columns: 104px 1fr; gap: 4px 12px; align-items: center; text-align: left; }
+  .qsheet .qs-table thead { display: none; }
+  .qsheet table.qs-table, .qsheet .qs-table tbody { display: block; min-width: 0 !important; width: 100%; }
+  .qsheet .qs-table tr.qs-item { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 6px solid #f3f5f9; }
+  .qsheet .qs-table td { display: block; border: 0; border-bottom: 1px solid #e2e6ed; padding-left: 0; padding-right: 0; }
+  .qsheet .qs-table td.qs-photo { padding: 10px; grid-column: 1 / -1; width: auto; display: grid; grid-template-columns: 104px 1fr; gap: 4px 12px; align-items: center; text-align: left; }
   .qs-photo .qs-imgbox { grid-row: span 3; }
   .qs-photo .qs-chip, .qs-photo .qs-link, .qs-photo .qs-itemno { margin-top: 0; justify-self: start; }
   .qs-chip { padding: 7px 12px; font-size: 13px; }
@@ -198,12 +198,14 @@ select[data-searchable="1"] { pointer-events: none; }
   .qs-btn { padding: 9px 14px; font-size: 14px; }
   .qs-sub2 { grid-template-columns: 1fr; }
   .qs-sub2 > div + div { border-left: 0; border-top: 1px solid #e2e6ed; }
-  .admin-main .qs-table td.qs-num { width: auto; text-align: left; padding: 0; }
+  .qsheet .qs-table td.qs-num { width: auto; text-align: left; padding: 0 8px 8px; }
+  .qsheet .qs-table td.qs-num::before { margin: 0 -8px 6px; }
+  .qsheet .qs-table td.qs-num > .qs-in { margin: -6px -8px -8px; width: calc(100% + 16px); }
   .qs-num + .qs-num:not(.qs-tot) { border-left: 1px solid #e2e6ed; }
   .qs-num::before { content: attr(data-label); display: block; background: #f3f5f9; font-size: 11.5px; font-weight: 600; color: #2c3f66; padding: 4px 8px; }
   .qs-num .qs-in { text-align: left; }
-  .admin-main .qs-table td.qs-tot { grid-column: 1 / -1; display: flex !important; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 0 0 0 0 !important; }
-  .qs-tot::before { flex: 1 1 100%; }
+  .qsheet .qs-table td.qs-tot { grid-column: 1 / -1; display: flex !important; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 0 0 0 0 !important; }
+  .qsheet .qs-table td.qs-tot::before { flex: 1 1 100%; margin: 0; }
   .qs-tot > b { padding: 10px 8px; font-size: 16px; }
   .qs-trash { margin: 0 8px; padding: 8px 0; font-size: 14px; }
   .qs-add { padding: 14px; font-size: 15px; }
@@ -212,4 +214,12 @@ select[data-searchable="1"] { pointer-events: none; }
   .qs-bottom { grid-template-columns: 1fr; }
   .qs-bottom > div + div { border-left: 0; border-top: 1px solid #d9dfe8; }
   .qs-sign { gap: 16px; padding-top: 36px; }
+  /* documento da ordem de compra: itens viram blocos (descrição em cima, números embaixo com rótulo) */
+  .po-doc-table thead { display: none; }
+  .po-doc-table, .po-doc-table tbody { display: block; min-width: 0 !important; }
+  .po-doc-table tr { display: grid; grid-template-columns: 1.5rem repeat(4, minmax(0, 1fr)); gap: 0 .5rem; padding: .5rem 0; }
+  .po-doc-table td { display: block; padding: 0 !important; text-align: left !important; white-space: normal !important; }
+  .po-doc-table td:nth-child(2) { grid-column: 2 / -1; padding-bottom: .5rem !important; }
+  .po-doc-table td:nth-child(3) { grid-column: 2; }
+  .po-doc-table td[data-label]::before { content: attr(data-label); display: block; font-size: 10px; letter-spacing: .05em; text-transform: uppercase; color: rgb(var(--muted)); }
 }

@@ -74,7 +74,7 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
           <p className="label">{d.isToday ? "Hoje" : "Dia selecionado"}</p>
           <h1 className="mt-1 font-sans text-2xl font-medium first-letter:uppercase">Meu dia · {title}</h1>
         </div>
-        <nav className="flex items-center gap-1 text-sm" aria-label="Escolher dia">
+        <nav className="flex flex-wrap items-center gap-1 whitespace-nowrap text-sm" aria-label="Escolher dia">
           <Link href={`/admin/meu-dia?data=${d.prev}`} className="rounded px-3 py-2 hover:bg-ink/5" aria-label="Dia anterior">‹ Anterior</Link>
           {!d.isToday && <Link href="/admin/meu-dia" className="rounded bg-ink px-3 py-2 text-canvas">Hoje</Link>}
           <form className="flex items-center"><input type="date" name="data" defaultValue={d.day} className="h-9 rounded border border-line bg-white px-2" aria-label="Data" /><button className="ml-1 rounded px-2 py-2 hover:bg-ink/5">Ir</button></form>

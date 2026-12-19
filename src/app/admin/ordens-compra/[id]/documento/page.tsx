@@ -63,7 +63,7 @@ export default async function PurchaseOrderDocument({ params }: { params: Promis
           </div>
         </section>
 
-        <table className="mt-6 w-full border-collapse text-left" data-keep-table>
+        <table className="po-doc-table mt-6 w-full border-collapse text-left" data-keep-table>
           <thead>
             <tr className="border-b border-ink text-[11px] uppercase tracking-wider text-muted">
               <th className="py-2 pr-2 font-normal">#</th><th className="py-2 pr-2 font-normal">Item</th>
@@ -82,10 +82,10 @@ export default async function PurchaseOrderDocument({ params }: { params: Promis
                     <div><p className="font-medium">{i.description}</p>{i.notes && <p className="whitespace-pre-line text-muted">{i.notes}</p>}</div>
                   </div>
                 </td>
-                <td className="whitespace-nowrap py-3 pr-2 text-right">{fmtQty(i.quantity)} {i.unit}</td>
-                <td className="whitespace-nowrap py-3 pr-2 text-right">{i.unitCostCents == null ? "—" : formatBRL(i.unitCostCents)}</td>
-                <td className="whitespace-nowrap py-3 pr-2 text-right">{pctFmt(i.ipiPct)}{i.ipiCents ? <><br /><span className="text-muted">{formatBRL(i.ipiCents)}</span></> : null}</td>
-                <td className="whitespace-nowrap py-3 text-right font-medium">{i.totalCents == null ? "—" : formatBRL(i.totalCents)}</td>
+                <td className="whitespace-nowrap py-3 pr-2 text-right" data-label="Qtd.">{fmtQty(i.quantity)} {i.unit}</td>
+                <td className="whitespace-nowrap py-3 pr-2 text-right" data-label="Valor unit.">{i.unitCostCents == null ? "—" : formatBRL(i.unitCostCents)}</td>
+                <td className="whitespace-nowrap py-3 pr-2 text-right" data-label="IPI">{pctFmt(i.ipiPct)}{i.ipiCents ? <><br /><span className="text-muted">{formatBRL(i.ipiCents)}</span></> : null}</td>
+                <td className="whitespace-nowrap py-3 text-right font-medium" data-label="Total">{i.totalCents == null ? "—" : formatBRL(i.totalCents)}</td>
               </tr>
             ))}
           </tbody>

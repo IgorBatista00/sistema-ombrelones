@@ -58,7 +58,7 @@ export function QuoteKanban({ initial, closedFilter }: { initial: FunnelCard[]; 
             <section key={s.key} data-stage={s.key} aria-label={`Coluna ${s.label}`}
               onDragOver={(e) => { e.preventDefault(); setOver(s.key); }} onDragLeave={() => setOver((o) => (o === s.key ? null : o))}
               onDrop={(e) => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData("text/plain") || drag; if (id) move(id, s.key); setDrag(null); }}
-              className={`flex min-h-[420px] flex-col rounded-lg border border-line border-t-4 bg-[#faf9f6] ${TONE[s.key]} ${over === s.key ? "ring-2 ring-ink/30" : ""}`}>
+              className={`flex flex-col md:min-h-[420px] rounded-lg border border-line border-t-4 bg-[#faf9f6] ${TONE[s.key]} ${over === s.key ? "ring-2 ring-ink/30" : ""}`}>
               <header className="border-b border-line px-4 py-3">
                 <div className="flex items-baseline justify-between gap-2"><h2 className="font-sans text-base font-medium">{s.label} <span className="text-sm font-normal text-muted">· {list.length}</span></h2><span className="text-sm font-medium">{formatBRL(list.reduce((a, c) => a + c.totalCents, 0))}</span></div>
                 <p className="mt-0.5 text-xs text-muted">{s.hint}</p>

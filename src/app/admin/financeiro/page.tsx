@@ -131,7 +131,7 @@ async function Sales({ f }: { f: FinanceFilters }) {
             <Td>{d(s.closedAt)}</Td>
             <Td><Link className="link font-medium" href={`/admin/financeiro/venda/${s.id}`}>{s.code}</Link></Td>
             <Td className="max-w-52 truncate">{s.clientName}<div className="text-xs text-muted">{[s.category, s.seller && `Vendedor: ${s.seller}`].filter(Boolean).join(" · ") || "\u00a0"}</div></Td>
-            <Td className="max-w-44 truncate">{s.paymentTerms}<div className="text-xs text-muted">{s.receivables.filter((r) => r.status !== "CANCELADO").length || s.receivables.length} parcela(s)</div></Td>
+            <Td><div className="max-w-44"><div className="truncate">{s.paymentTerms}</div><div className="text-xs text-muted">{s.receivables.filter((r) => r.status !== "CANCELADO").length || s.receivables.length} parcela(s)</div></div></Td>
             <Td>{formatBRL(s.totalCents)}</Td>
             <Td>{formatBRL(s.sum.received)}</Td>
             <Td className={s.sum.overdue ? "text-danger" : ""}>{formatBRL(s.sum.open)}</Td>
