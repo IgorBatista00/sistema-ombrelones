@@ -1,4 +1,5 @@
 "use client";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { appendFiles } from "@/lib/upload-client";
 import { useRef, useState, useTransition } from "react";
@@ -8,11 +9,13 @@ import { ACCEPT } from "@/modules/finance/document-rules";
 
 const todayBR = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 
+/** Janela aberta fora da tabela (portal no body): não herda alinhamento, fonte nem quebra de linha da célula onde fica o botão. */
 function Dialog({ title, sub, children, onClose }: { title: string; sub?: string; children: React.ReactNode; onClose: () => void }) {
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4 text-left" role="dialog" aria-modal="true" aria-label={title} onKeyDown={(e) => e.key === "Escape" && onClose()} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+  return createPortal(
+    <div className="fixed inset-0 z-50 grid place-items-center whitespace-normal bg-black/40 p-4 text-left text-base font-normal normal-case tracking-normal text-ink" role="dialog" aria-modal="true" aria-label={title} onKeyDown={(e) => e.key === "Escape" && onClose()} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl"><h2 className="font-sans text-lg font-medium">{title}</h2>{sub && <p className="mt-1 text-sm text-muted">{sub}</p>}{children}</div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 function FilePick({ files, setFiles, hint }: { files: File[]; setFiles: (f: File[]) => void; hint: string }) {
@@ -53,10 +56,10 @@ export function InvoiceButton({ saleId, code, client, current, compact }: { sale
       <button className={current ? "link text-xs" : compact ? "inline-flex h-8 items-center whitespace-nowrap rounded bg-accent px-3 text-xs text-accent-ink" : "inline-flex h-9 items-center rounded bg-accent px-4 text-sm text-accent-ink"} onClick={() => setOpen(true)} data-invoice={code}>{current ? "Corrigir NF" : "Informar NF"}</button>
       {open && (
         <Dialog title={current ? "Corrigir a NF" : "Informar a NF"} sub={`${code} · ${client}`} onClose={() => setOpen(false)}>
-          <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-            <label>Número da NF<input className="mt-1 h-10 w-full rounded border border-line px-2" inputMode="numeric" value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} autoFocus placeholder="Ex.: 1234" /></label>
-            <label>Data de emissão<input type="date" className="mt-1 h-10 w-full rounded border border-line px-2" max={todayBR()} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
-            <div className="col-span-2">PDF (DANFE) e/ou XML da NF<FilePick files={files} setFiles={setFiles} hint="PDF ou XML · até 15 MB" /></div>
+          <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+            <label className="block">Número da NF<input className="mt-1 h-10 w-full rounded border border-line px-2" inputMode="numeric" value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} autoFocus placeholder="Ex.: 1234" /></label>
+            <label className="block">Data de emissão<input type="date" className="mt-1 h-10 w-full rounded border border-line px-2" max={todayBR()} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+            <div className="sm:col-span-2">PDF (DANFE) e/ou XML da NF<FilePick files={files} setFiles={setFiles} hint="PDF ou XML · até 15 MB" /></div>
           </div>
           {err && <p className="mt-3 text-sm text-danger" role="alert">{err}</p>}
           <div className="mt-5 flex justify-end gap-2"><button className="h-10 rounded px-4 text-sm hover:bg-ink/5" onClick={() => setOpen(false)}>Cancelar</button>
