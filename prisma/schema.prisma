@@ -163,6 +163,7 @@ model AdminUser {
   userId      String            @unique
   level       AdminLevel? // vazio = usuário antigo, ainda sem nível escolhido
   permissions AdminPermission[]
+  commissionBps Int? // comissão sobre o valor total das vendas do usuário (100 = 1%)
   createdById String?
   createdAt   DateTime          @default(now())
 

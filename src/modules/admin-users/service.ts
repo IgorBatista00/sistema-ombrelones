@@ -4,6 +4,7 @@ import type { AdminPermission, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { hashPassword, passwordSchema, verifyPassword } from "@/modules/auth/password";
+import { commissionField, commissionOf, saleBelongsTo } from "./commission";
 import { DEFAULT_MATRIX, LEVELS, guardChange, levelLabel, matrixError, normalizeMatrix, permissionsFor, type LevelKey, type LevelMatrix } from "./levels";
 
 type Tx = Prisma.TransactionClient;
@@ -41,6 +42,7 @@ export const createUserSchema = z.object({
   phone: z.string().trim().max(30).optional().transform((v) => v || null),
   level: levelEnum,
   password: passwordSchema,
+  commission: commissionField,
 });
 
 export async function createAdminUser(actorId: string, input: unknown) {
@@ -54,7 +56,7 @@ export async function createAdminUser(actorId: string, input: unknown) {
     const m = await getLevelMatrix(tx);
     const user = await tx.user.create({
       data: { email: f.email, name: f.name, phone: f.phone, passwordHash: await hashPassword(f.password), emailVerifiedAt: new Date(), mustChangePassword: true,
-        adminRole: { create: { level: f.level, permissions: permissionsFor(f.level, m) as AdminPermission[], createdById: actorId } } },
+        adminRole: { create: { level: f.level, permissions: permissionsFor(f.level, m) as AdminPermission[], commissionBps: f.commission, createdById: actorId } } },
     });
     await tx.auditLog.create({ data: { actorId, action: "admin_user.create", entity: "User", entityId: user.id, after: { email: f.email, name: f.name, level: f.level } } });
     return { id: user.id };
@@ -65,6 +67,7 @@ export const updateUserSchema = z.object({
   name: z.string().trim().min(2, "Informe o nome.").max(80),
   phone: z.string().trim().max(30).optional().transform((v) => v || null),
   level: levelEnum,
+  commission: commissionField,
 });
 
 export async function updateAdminUser(actorId: string, userId: string, input: unknown) {
@@ -78,8 +81,8 @@ export async function updateAdminUser(actorId: string, userId: string, input: un
     if (err) throw new AppError("FORBIDDEN", err, 409);
     const m = await getLevelMatrix(tx);
     await tx.user.update({ where: { id: userId }, data: { name: f.name, phone: f.phone } });
-    await tx.adminUser.update({ where: { userId }, data: { level: f.level, permissions: permissionsFor(f.level, m) as AdminPermission[] } });
-    await tx.auditLog.create({ data: { actorId, action: "admin_user.update", entity: "User", entityId: userId, before: { name: u.name, level: u.adminRole.level }, after: { name: f.name, level: f.level } } });
+    await tx.adminUser.update({ where: { userId }, data: { level: f.level, permissions: permissionsFor(f.level, m) as AdminPermission[], commissionBps: f.commission } });
+    await tx.auditLog.create({ data: { actorId, action: "admin_user.update", entity: "User", entityId: userId, before: { name: u.name, level: u.adminRole.level, commissionBps: u.adminRole.commissionBps }, after: { name: f.name, level: f.level, commissionBps: f.commission } } });
   });
 }
 
@@ -135,6 +138,21 @@ export async function adminUsersView() {
   const order = (r: (typeof rows)[number]) => (r.user.isActive ? 0 : 1);
   return rows.sort((a, b) => order(a) - order(b) || a.user.name.localeCompare(b.user.name, "pt-BR")).map((r) => ({
     id: r.user.id, name: r.user.name, email: r.user.email, phone: r.user.phone, active: r.user.isActive, lastLoginAt: r.user.lastLoginAt, createdAt: r.user.createdAt,
-    pendingPassword: r.user.mustChangePassword, level: r.level, levelLabel: levelLabel(r.level),
+    pendingPassword: r.user.mustChangePassword, level: r.level, levelLabel: levelLabel(r.level), commissionBps: r.commissionBps,
   }));
+}
+
+/** Comissões do período: vendas fechadas (ativas) de cada usuário com comissão configurada × percentual dele. */
+export async function commissionReport(from: Date, to: Date) {
+  const [users, sales] = await Promise.all([
+    db.adminUser.findMany({ where: { commissionBps: { not: null } }, include: { user: { select: { id: true, name: true, isActive: true } } } }),
+    db.sale.findMany({ where: { status: "ATIVA", closedAt: { gte: from, lt: to } }, select: { id: true, code: true, clientName: true, seller: true, totalCents: true, closedAt: true, quote: { select: { createdById: true } } }, orderBy: { closedAt: "asc" } }),
+  ]);
+  const rows = users.map((u) => {
+    const mine = sales.filter((s) => saleBelongsTo({ seller: s.seller, quoteCreatedById: s.quote?.createdById ?? null }, u.user));
+    const total = mine.reduce((a, s) => a + s.totalCents, 0);
+    return { id: u.user.id, name: u.user.name, active: u.user.isActive, bps: u.commissionBps!, count: mine.length, totalCents: total, commissionCents: commissionOf(total, u.commissionBps!),
+      sales: mine.map((s) => ({ code: s.code, client: s.clientName, closedAt: s.closedAt, totalCents: s.totalCents, commissionCents: commissionOf(s.totalCents, u.commissionBps!) })) };
+  }).sort((a, b) => b.commissionCents - a.commissionCents || a.name.localeCompare(b.name, "pt-BR"));
+  return { rows, totalCommission: rows.reduce((a, r) => a + r.commissionCents, 0) };
 }
