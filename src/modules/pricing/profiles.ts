@@ -75,3 +75,6 @@ export async function profilesFor(admin: { level: string | null; markupIds: stri
   if (admin.level === "ADM" || !admin.markupIds.length) return all;
   return all.filter((p) => admin.markupIds.includes(p.id) || p.id === keep);
 }
+
+/** Markups liberados para a pessoa: null = todos (Adm ou sem restrição). */
+export const allowedMarkupIds = (admin: { level: string | null; markupIds: string[] }) => (admin.level === "ADM" || !admin.markupIds.length ? null : admin.markupIds);

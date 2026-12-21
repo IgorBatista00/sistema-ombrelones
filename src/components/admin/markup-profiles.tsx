@@ -18,22 +18,22 @@ const toRule = (d: Draft): MarkupProfileRule | null => {
 const div = (bps: number) => (bps / 10_000).toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const mult = (bps: number | null) => (bps == null ? "—" : `${(bps / 10_000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}×`);
 
-export function MarkupProfiles({ initial }: { initial: ProfileView[] }) {
+export function MarkupProfiles({ initial, restricted = false }: { initial: ProfileView[]; restricted?: boolean }) {
   const [list, setList] = useState<(ProfileView | { id: null; key: string })[]>(initial);
   useEffect(() => setList((l) => [...l.filter((x) => x.id === null), ...initial]), [initial]);
   const add = () => setList((l) => [{ id: null, key: String(Date.now()) }, ...l]);
   return (
     <div>
-      <div className="mb-4 flex justify-end"><button className="inline-flex h-10 items-center gap-2 rounded bg-accent px-4 text-sm text-accent-ink" onClick={add} data-new-markup>+ Novo markup</button></div>
+      {restricted ? <p className="mb-4 text-sm text-muted">Você vê só os markups liberados para você. Criar ou excluir markup é com o administrador.</p> : <div className="mb-4 flex justify-end"><button className="inline-flex h-10 items-center gap-2 rounded bg-accent px-4 text-sm text-accent-ink" onClick={add} data-new-markup>+ Novo markup</button></div>}
       {list.length === 0 && <div className="card p-8 text-center text-sm text-muted">Nenhum markup cadastrado. Clique em “Novo markup” para criar o primeiro (ex.: Consumidor Final 6x, Revenda à vista).</div>}
       <div className="grid gap-4 lg:grid-cols-2">
-        {list.map((p) => <ProfileCard key={p.id ?? (p as { key: string }).key} profile={p.id ? (p as ProfileView) : undefined} onCancelNew={() => setList((l) => l.filter((x) => x !== p))} />)}
+        {list.map((p) => <ProfileCard key={p.id ?? (p as { key: string }).key} profile={p.id ? (p as ProfileView) : undefined} onCancelNew={() => setList((l) => l.filter((x) => x !== p))} restricted={restricted} />)}
       </div>
     </div>
   );
 }
 
-function ProfileCard({ profile, onCancelNew }: { profile?: ProfileView; onCancelNew: () => void }) {
+function ProfileCard({ profile, onCancelNew, restricted = false }: { profile?: ProfileView; onCancelNew: () => void; restricted?: boolean }) {
   const [d, setD] = useState<Draft>(() => toDraft(profile));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -63,9 +63,9 @@ function ProfileCard({ profile, onCancelNew }: { profile?: ProfileView; onCancel
     <section className="card p-5" data-profile={profile?.name ?? "novo"}>
       <div className="flex items-start gap-3">
         <input className="h-11 flex-1 rounded border border-line px-3 font-medium" placeholder="Nome do markup (ex.: Consumidor Final 6x)" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} aria-label="Nome do markup" />
-        <button className="grid h-11 w-11 place-items-center rounded hover:bg-ink/5" onClick={remove} aria-label="Excluir markup" title="Excluir markup">
+        {!restricted && <button className="grid h-11 w-11 place-items-center rounded hover:bg-ink/5" onClick={remove} aria-label="Excluir markup" title="Excluir markup">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>
-        </button>
+        </button>}
       </div>
       {profile && <p className="mt-1 text-xs text-muted">{profile.products ? `Usado em ${profile.products} produto(s)` : "Ainda não está em nenhum produto"}</p>}
       <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">

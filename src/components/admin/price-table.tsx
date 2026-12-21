@@ -15,7 +15,9 @@ const pct = (bps: number | null) => (bps == null ? "—" : `${(bps / 100).toLoca
 const MANUAL = "__manual";
 const divTxt = (p: ProfileOpt) => `÷ ${(divisorBps(p, "ideal") / 10_000).toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
 
-export function PriceTable({ initial, profiles }: { initial: Row[]; profiles: ProfileOpt[] }) {
+export function PriceTable({ initial, profiles, allowed = null }: { initial: Row[]; profiles: ProfileOpt[]; allowed?: string[] | null }) {
+  const can = (id: string | null) => !allowed || (!!id && allowed.includes(id));
+  const usable = allowed ? profiles.filter((p) => allowed.includes(p.id)) : profiles;
   const byId = useMemo(() => new Map(profiles.map((p) => [p.id, p])), [profiles]);
   const [manualOpen, setManualOpen] = useState<Set<string>>(new Set());
   const [bulkProfile, setBulkProfile] = useState("");
@@ -84,7 +86,7 @@ export function PriceTable({ initial, profiles }: { initial: Row[]; profiles: Pr
         <span className="text-sm">{sel.size ? `${sel.size} selecionado(s)` : "Selecione produtos para alterar em massa"}</span>
         <span className="flex items-center gap-2 text-sm">Markup
           <select className="h-9 rounded border border-line px-2" value={bulkProfile} onChange={(e) => setBulkProfile(e.target.value)} aria-label="Markup para os selecionados" data-bulk-profile>
-            <option value="">Escolha…</option>{profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}<option value={MANUAL}>Manual (multiplicador)</option>
+            <option value="">Escolha…</option>{usable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}{!allowed && <option value={MANUAL}>Manual (multiplicador)</option>}
           </select>
           {bulkProfile === MANUAL && <input className="h-9 w-20 rounded border border-line px-2 text-right" placeholder="2,50" value={bulk} onChange={(e) => setBulk(e.target.value)} aria-label="Multiplicador para os selecionados" />}
         </span>
@@ -114,10 +116,11 @@ export function PriceTable({ initial, profiles }: { initial: Row[]; profiles: Pr
                 </td>
                 <td className="whitespace-nowrap px-3 py-3">{r.costCents != null ? formatBRL(r.costCents) : <Link className="text-xs text-danger underline" href={`/admin/produtos/${r.id}`}>cadastrar custo</Link>}</td>
                 <td className="px-3 py-3">
-                  <select className="h-9 max-w-[190px] rounded border border-line px-2 text-sm" aria-label={`Markup de ${r.name}`} data-profile-select
+                  <select className="h-9 max-w-[190px] rounded border border-line px-2 text-sm disabled:bg-ink/[0.03] disabled:text-muted" aria-label={`Markup de ${r.name}`} data-profile-select disabled={!can(r.profileId)} title={!can(r.profileId) ? "Markup não liberado para você" : undefined}
                     value={r.profileId ?? (r.markup != null || manualOpen.has(r.id) ? MANUAL : "")}
                     onChange={(e) => { const v = e.target.value; if (v === MANUAL) { setManualOpen((s) => new Set(s).add(r.id)); if (r.profileId) { if (r.markup != null) saveMarkup([r.id], formatMarkup(r.markup)); else saveProfile([r.id], null); } } else saveProfile([r.id], v || null); }}>
-                    <option value="">— sem markup —</option>{profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}<option value={MANUAL}>Manual (multiplicador)</option>
+                    {!allowed && <option value="">— sem markup —</option>}{allowed && !can(r.profileId) && <option value={r.profileId ?? (r.markup != null ? MANUAL : "")}>{r.profileId ? byId.get(r.profileId)?.name ?? "Outro markup" : r.markup != null ? "Manual" : "— sem markup —"}</option>}
+                    {usable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}{!allowed && <option value={MANUAL}>Manual (multiplicador)</option>}
                   </select>
                   {r.profile ? <p className="mt-1 text-xs text-muted">{divTxt(r.profile)}</p> : (r.markup != null || manualOpen.has(r.id)) && (
                     <input className={`mt-1 h-9 w-20 rounded border px-2 text-right ${r.invalid ? "border-danger" : r.editing ? "border-ink" : "border-line"}`} inputMode="decimal" placeholder="2,50"

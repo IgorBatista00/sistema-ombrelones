@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireAdminPage } from "@/modules/auth/session";
+import { allowedMarkupIds } from "@/modules/pricing/profiles";
 import { PageHead } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
@@ -10,7 +11,8 @@ import { PriceTable } from "@/components/admin/price-table";
 export const metadata = { title: "Tabela de preços" };
 
 export default async function PriceTablePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await requireAdminPage("PRODUCTS");
+  const { admin } = await requireAdminPage("PRODUCTS");
+  const allowed = allowedMarkupIds(admin);
   const f = tableFilterSchema.parse(await searchParams);
   const { rows, categories, counts, profiles } = await priceTable(f);
   const chip = (k: keyof typeof PRICING_LABEL | "", label: string, n?: number) => {
@@ -42,7 +44,7 @@ export default async function PriceTablePage({ searchParams }: { searchParams: P
         <Button type="submit" variant="secondary" className="h-9">Baixar PDF</Button>
         <span className="w-full text-xs text-muted">O PDF segue a busca, a categoria e a ordem escolhidas acima. A versão para clientes leva os produtos ativos que têm o preço escolhido: “preço atual do site” é o que o cliente vê hoje; “calculado pelo markup” usa o preço da coluna Preço calculado, mesmo antes de você atualizar o site.</span>
       </form>
-      <PriceTable profiles={profiles} initial={rows.map((r) => ({ id: r.id, code: r.code, name: r.name, description: r.description, category: r.category, image: r.image, isActive: r.isActive, archived: r.archived, variants: r.variants, mixedSitePrices: r.mixedSitePrices, costCents: r.costCents, markup: r.markup, profileId: r.profileId, sitePriceCents: r.sitePriceCents, state: r.state }))} />
+      <PriceTable profiles={profiles} allowed={allowed} initial={rows.map((r) => ({ id: r.id, code: r.code, name: r.name, description: r.description, category: r.category, image: r.image, isActive: r.isActive, archived: r.archived, variants: r.variants, mixedSitePrices: r.mixedSitePrices, costCents: r.costCents, markup: r.markup, profileId: r.profileId, sitePriceCents: r.sitePriceCents, state: r.state }))} />
       <p className="mt-3 text-xs text-muted">O custo final vem do cadastro do produto (custo do fornecedor principal + IPI + custos adicionais). Com um markup da aba Markup, o preço = custo final ÷ divisor (margem ideal); no modo manual, preço = custo final × multiplicador. Mudou o custo? A linha passa para “Preço do site diferente” até você atualizar. O preço só muda no site quando você clica em “Atualizar”; o histórico de preços é mantido. Desconto por quantidade: com markup da aba Markup, o “Atualizar” também publica o preço mínimo, que vale automaticamente no carrinho a partir de 3 unidades do mesmo produto.</p>
     </>
   );
