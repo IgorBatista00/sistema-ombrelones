@@ -6,6 +6,7 @@ import { getOrderCategories } from "@/modules/quotes/categories";
 import { QuoteEditor } from "@/components/admin/quote-editor";
 import { profilesFor } from "@/modules/pricing/profiles";
 import { scopeOf } from "@/modules/admin-users/scope";
+import { tablePricesFor } from "@/modules/pricing/sales-tables";
 import { OrderCategoriesButton } from "@/components/admin/order-categories";
 import { PageHead } from "@/components/admin/ui";
 
@@ -33,6 +34,6 @@ export default async function NewQuote({ searchParams }: { searchParams: Promise
       </>
     );
   }
-  const [products, clients, company] = await Promise.all([quoteProductOptions(), clientOptions(scopeOf(v)), companyHeader()]);
+  const [products, clients, company] = await Promise.all([tablePricesFor(v.admin.salesTableId).then(quoteProductOptions), clientOptions(scopeOf(v)), companyHeader()]);
   return <QuoteEditor profiles={await profilesFor(v.admin)} products={products} clients={clients} company={company} categories={categories} initial={newSheet(user.name, chosen)} />;
 }

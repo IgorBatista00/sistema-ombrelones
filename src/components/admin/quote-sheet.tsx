@@ -107,8 +107,10 @@ function ClientPicker({ clients, value, onPick }: { clients: ClientOption[]; val
 
 export function QuoteSheet({ data, onChange, edit, company, products = [], clients = [], onUpload }: {
   data: SheetData; onChange?: (d: SheetData) => void; edit: boolean; company: CompanyHeader;
+  /* com tabela de venda (products[].fromTable), o valor unitário vem travado da tabela */
   products?: QuoteProductOption[]; clients?: ClientOption[]; onUpload?: (file: File) => Promise<string | null>;
 }) {
+  const tableLocked = products.some((p) => p.fromTable);
   const [searchIdx, setSearchIdx] = useState<number | null>(edit && data.items.length === 1 && !data.items[0].variantId ? 0 : null);
   const [search, setSearch] = useState("");
   const t = useMemo(() => sheetTotals(data), [data]);
@@ -226,7 +228,7 @@ export function QuoteSheet({ data, onChange, edit, company, products = [], clien
                   <Field edit={edit} label="Observações" value={it.itemNotes} onEdit={(v) => setItem(i, { itemNotes: v })} area />
                 </td>
                 <td className="qs-num" data-label="Qtd">{edit ? <input className="qs-in text-center" inputMode="numeric" value={it.quantity} onChange={(e) => setItem(i, { quantity: e.target.value.replace(/\D/g, "") })} aria-label="Quantidade" /> : it.quantity}</td>
-                <td className="qs-num" data-label="Valor unit.">{edit ? <input className="qs-in text-center" inputMode="decimal" value={it.unitPrice} onChange={(e) => setItem(i, { unitPrice: e.target.value })} aria-label="Valor unitário" /> : num(cents(it.unitPrice))}</td>
+                <td className="qs-num" data-label="Valor unit.">{edit ? <input className="qs-in text-center" inputMode="decimal" value={it.unitPrice} readOnly={tableLocked} title={tableLocked ? "Valor da sua tabela de venda" : undefined} onChange={(e) => setItem(i, { unitPrice: e.target.value })} aria-label="Valor unitário" data-unit-price /> : num(cents(it.unitPrice))}</td>
                 <td className="qs-num" data-label="Desconto unit.">{edit ? <input className="qs-in text-center" inputMode="decimal" placeholder="0,00" value={it.unitDiscount} onChange={(e) => setItem(i, { unitDiscount: e.target.value })} aria-label="Desconto unitário" /> : num(cents(it.unitDiscount))}</td>
                 <td className="qs-num qs-tot" data-label="Valor total"><b>{formatBRL(row?.total ?? 0)}</b>{edit && <button type="button" className="qs-trash" onClick={() => set({ items: data.items.filter((_, j) => j !== i) })} aria-label={`Remover item ${i + 1}`}>Remover</button>}</td>
               </tr>

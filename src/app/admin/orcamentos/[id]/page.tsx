@@ -5,6 +5,7 @@ import { companyHeader, loadSheet } from "@/modules/quotes/sheet-data";
 import { QuoteEditor } from "@/components/admin/quote-editor";
 import { profilesFor } from "@/modules/pricing/profiles";
 import { assertQuote, scopeOf } from "@/modules/admin-users/scope";
+import { tablePricesFor } from "@/modules/pricing/sales-tables";
 import { getOrderCategories } from "@/modules/quotes/categories";
 
 export default async function EditQuote({ params }: { params: Promise<{ id: string }> }) {
@@ -12,7 +13,7 @@ export default async function EditQuote({ params }: { params: Promise<{ id: stri
   const scope = scopeOf(v);
   const { id } = await params;
   try { await assertQuote(scope, id); } catch { notFound(); }
-  const [products, clients, company, categories] = await Promise.all([quoteProductOptions(), clientOptions(scope), companyHeader(), getOrderCategories()]);
+  const [products, clients, company, categories] = await Promise.all([tablePricesFor(v.admin.salesTableId).then(quoteProductOptions), clientOptions(scope), companyHeader(), getOrderCategories()]);
   const sheet = await loadSheet(id, products);
   if (!sheet) notFound();
   return <QuoteEditor profiles={await profilesFor(v.admin, sheet.markupProfileId)} key={sheet.id} products={products} clients={clients} company={company} initial={sheet} categories={categories} />;

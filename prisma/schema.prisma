@@ -167,6 +167,7 @@ model AdminUser {
   customAccess Boolean  @default(false) // true = áreas escolhidas só para esta pessoa (não segue o nível)
   hiddenTabs   String[] @default([]) // abas do menu escondidas para esta pessoa (href)
   markupIds    String[] @default([]) // perfis de markup que pode usar nos orçamentos (vazio = todos)
+  salesTableId String? // tabela de venda do usuário: só orça os produtos dela, com o valor dela
   createdById String?
   createdAt   DateTime          @default(now())
 
@@ -1664,4 +1665,31 @@ model BankBalance {
   account      BankAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@index([accountId, createdAt])
+}
+
+// ---------------------------------------------------------------------
+// TABELAS DE VENDA POR USUÁRIO (Lojista Tabela › Nova tabela)
+// ---------------------------------------------------------------------
+
+/// Tabela de preços salva; quem tem a tabela só orça os produtos dela, pelo valor dela (venda + IPI).
+model SalesTable {
+  id          String           @id @default(cuid())
+  name        String
+  notes       String?
+  createdById String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  items       SalesTableItem[]
+}
+
+model SalesTableItem {
+  id         String     @id @default(cuid())
+  tableId    String
+  variantId  String
+  priceCents Int // valor de venda (sem IPI)
+  ipiBps     Int        @default(0) // IPI do item (325 = 3,25%) — somado ao valor para o cliente
+  table      SalesTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
+
+  @@unique([tableId, variantId])
+  @@index([variantId])
 }

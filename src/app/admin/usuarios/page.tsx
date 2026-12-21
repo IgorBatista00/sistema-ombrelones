@@ -26,6 +26,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const mes = /^\d{4}-\d{2}$/.test(sp.mes ?? "") && sp.mes! <= current ? sp.mes! : current;
   const report = aba === "comissoes" ? await commissionReport(new Date(`${mes}-01T00:00:00-03:00`), new Date(`${shiftMonth(mes, 1)}-01T00:00:00-03:00`)) : null;
   const [users, matrix, markups] = await Promise.all([adminUsersView(), getLevelMatrix(), db.markupProfile.findMany({ orderBy: [{ position: "asc" }, { name: "asc" }], select: { id: true, name: true } })]);
+  const tableNames = new Map((await db.salesTable.findMany({ select: { id: true, name: true } })).map((t) => [t.id, t.name]));
   const tabLabel = (h: string) => MENU.find((m) => m.href === h)?.label ?? h;
   const counts = Object.fromEntries(LEVELS.map((l) => [l.key, users.filter((u) => u.active && u.level === l.key).length]));
   const areasOf = (lv: string | null) => (lv === "ADM" ? "Acesso total ao painel" : lv ? permissionsFor(lv as LevelKey, matrix).map((a) => AREAS.find((x) => x.key === a)?.label).filter(Boolean).join(" · ") : "Escolha um nível em Editar");
@@ -77,7 +78,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               <tbody className="divide-y divide-line">{users.map((u) => (
                 <tr key={u.id} className={u.active ? "" : "text-muted"} data-user={u.email}>
                   <td className="px-4 py-3"><span className="font-medium">{u.name}</span>{u.id === me.id && <span className="ml-1 text-xs text-muted">(você)</span>}<span className="block text-xs text-muted">{u.email}{u.phone ? ` · ${u.phone}` : ""}</span></td>
-                  <td className="px-4 py-3">{u.level ? <strong className="font-medium">{u.levelLabel}</strong> : <Badge tone="warning">Sem nível</Badge>}<span className="block max-w-xs text-xs text-muted">{u.customAccess && u.level !== "ADM" ? u.permissions.map((a) => AREAS.find((x) => x.key === a)?.label).filter(Boolean).join(" · ") : areasOf(u.level)}</span>{u.commissionBps != null && <span className="mt-1 block text-xs">Comissão: <strong className="font-medium">{fmtCommission(u.commissionBps)}</strong> sobre vendas</span>}
+                  <td className="px-4 py-3">{u.level ? <strong className="font-medium">{u.levelLabel}</strong> : <Badge tone="warning">Sem nível</Badge>}<span className="block max-w-xs text-xs text-muted">{u.customAccess && u.level !== "ADM" ? u.permissions.map((a) => AREAS.find((x) => x.key === a)?.label).filter(Boolean).join(" · ") : areasOf(u.level)}</span>{u.salesTableId && <span className="mt-1 block text-xs">Tabela de venda: <Link className="link" href={`/admin/lojista-tabela/tabelas/${u.salesTableId}`}>{tableNames.get(u.salesTableId) ?? "—"}</Link></span>}
+                    {u.commissionBps != null && <span className="mt-1 block text-xs">Comissão: <strong className="font-medium">{fmtCommission(u.commissionBps)}</strong> sobre vendas</span>}
                     {u.level !== "ADM" && (u.customAccess || u.hiddenTabs.length > 0 || u.markupIds.length > 0) && <span className="mt-1 block max-w-xs text-xs text-muted">
                       {u.customAccess && <Badge tone="warning">Acesso personalizado</Badge>}
                       {u.hiddenTabs.length > 0 && <span className="block">Abas escondidas: {u.hiddenTabs.map(tabLabel).join(", ")}</span>}

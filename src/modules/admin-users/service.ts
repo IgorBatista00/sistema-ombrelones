@@ -154,7 +154,7 @@ export async function adminUsersView() {
   return rows.sort((a, b) => order(a) - order(b) || a.user.name.localeCompare(b.user.name, "pt-BR")).map((r) => ({
     id: r.user.id, name: r.user.name, email: r.user.email, phone: r.user.phone, active: r.user.isActive, lastLoginAt: r.user.lastLoginAt, createdAt: r.user.createdAt,
     pendingPassword: r.user.mustChangePassword, level: r.level, levelLabel: levelLabel(r.level), commissionBps: r.commissionBps,
-    customAccess: r.customAccess, permissions: r.permissions as string[], hiddenTabs: r.hiddenTabs, markupIds: r.markupIds,
+    customAccess: r.customAccess, permissions: r.permissions as string[], hiddenTabs: r.hiddenTabs, markupIds: r.markupIds, salesTableId: r.salesTableId,
   }));
 }
 

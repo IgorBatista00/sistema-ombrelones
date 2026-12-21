@@ -63,9 +63,10 @@ export const quoteSchema = z.object({
 });
 
 /** Produtos para o orçamento: tudo vem do cadastro (nome, medidas, acabamento, observações, fotos, peso, cubagem, preço). */
-export async function quoteProductOptions() {
+export async function quoteProductOptions(tablePrices: Map<string, number> | null = null) {
   const variants = await db.productVariant.findMany({
-    where: { isActive: true, product: { deletedAt: null } },
+    // com tabela de venda: só os produtos que têm valor na tabela da pessoa
+    where: { isActive: true, product: { deletedAt: null }, ...(tablePrices ? { id: { in: [...tablePrices.keys()] } } : {}) },
     include: { stock: true, packages: true, product: { select: { markupProfileId: true, name: true, code: true, color: true, description: true, measureUnit: true, heightMm: true, diameterMm: true, lengthMm: true, depthMm: true, weightG: true, frameMaterial: true, costFinalCents: true, images: { orderBy: { position: "asc" }, select: { url: true } }, packages: true } } },
     orderBy: { sku: "asc" },
   });
@@ -81,7 +82,7 @@ export async function quoteProductOptions() {
       variantId: v.id, code: v.sku, name: (p.name + (v.name && v.name !== p.color && v.name !== v.color ? ` — ${v.name}` : "")).toUpperCase(),
       images: p.images.map((i) => i.url), measures: [L != null && `L ${L}`, P != null && `P ${P}`, A != null && `A ${A}`].filter(Boolean).join(" × ") || null,
       finish: [p.frameMaterial, v.color ?? p.color].filter(Boolean).join(" · ") || null, notes: p.description,
-      priceCents: prices.get(v.id) ?? null, stockText: availabilityLabel(a),
+      priceCents: tablePrices ? tablePrices.get(v.id) ?? null : prices.get(v.id) ?? null, stockText: availabilityLabel(a), fromTable: !!tablePrices,
       weightG: p.weightG ?? (pkgWeight || null), cubageM3: cubicMeters(pk) || null,
       unitCostCents: kits.has(v.id) ? kitCost.get(v.productId) ?? p.costFinalCents : v.stock?.avgCostCents ?? p.costFinalCents, markupProfileId: p.markupProfileId,
     };
@@ -89,7 +90,7 @@ export async function quoteProductOptions() {
 }
 export type QuoteProductOption = Awaited<ReturnType<typeof quoteProductOptions>>[number];
 
-export async function saveQuote(actorId: string, raw: unknown, generate: boolean, access: { scope?: SalesScope; markupIds?: string[] } = {}) {
+export async function saveQuote(actorId: string, raw: unknown, generate: boolean, access: { scope?: SalesScope; markupIds?: string[]; tablePrices?: Map<string, number> | null } = {}) {
   const r = quoteSchema.safeParse(raw);
   if (!r.success) throw new AppError("VALIDATION", r.error.issues[0]?.message ?? "Dados inválidos.", 422);
   const q = r.data;
@@ -101,7 +102,12 @@ export async function saveQuote(actorId: string, raw: unknown, generate: boolean
   if (q.markupProfileId && access.markupIds?.length && !access.markupIds.includes(q.markupProfileId) && q.markupProfileId !== existing?.markupProfileId)
     throw new AppError("FORBIDDEN", "Você não tem acesso a este markup. Escolha um dos markups liberados para você.", 403);
 
-  const opts = await quoteProductOptions();
+  const opts = await quoteProductOptions(access.tablePrices ?? null);
+  if (access.tablePrices) for (const it of q.items) {
+    const tp = access.tablePrices.get(it.variantId);
+    if (tp == null) throw new AppError("VALIDATION", `“${it.name}” não está na sua tabela de venda. Remova o item ou peça ao administrador para incluí-lo.`, 422);
+    if (it.unitPrice !== tp) throw new AppError("VALIDATION", `O valor unitário de “${it.name}” precisa ser o da sua tabela (${(tp / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}). Use o desconto unitário se precisar.`, 422);
+  }
   const items = q.items.map((it, position) => {
     const o = opts.find((x) => x.variantId === it.variantId);
     if (!o) throw new AppError("VALIDATION", "Produto do orçamento não encontrado ou inativo.", 422);
