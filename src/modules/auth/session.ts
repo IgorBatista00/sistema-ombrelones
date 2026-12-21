@@ -7,6 +7,7 @@ import { randomToken, sha256 } from "@/lib/crypto";
 import { AppError } from "@/lib/errors";
 import type { AdminPermission } from "@prisma/client";
 import { isHiddenPath } from "@/modules/admin/menu";
+import { effectiveAccess } from "@/modules/admin-users/levels";
 
 export const SESSION_COOKIE = "b2b_session";
 const ttlDays = () => Number(process.env.SESSION_TTL_DAYS ?? 30);
@@ -62,7 +63,7 @@ export const getViewer = cache(async () => {
     user: { id: user.id, name: user.name, email: user.email, emailVerified: !!user.emailVerifiedAt, mustChangePassword: user.mustChangePassword },
     company,
     role: membership?.role ?? null,
-    admin: user.adminRole,
+    admin: user.adminRole ? { ...user.adminRole, ...effectiveAccess(user.adminRole) } as typeof user.adminRole : null,
     canSeePrices: true,
     canBuy,
     /** entrou (ex.: com o Google) mas ainda não informou o CNPJ da empresa */

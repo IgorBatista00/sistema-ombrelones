@@ -20,7 +20,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!v.admin) redirect("/");
   if (v.user.mustChangePassword) redirect("/trocar-senha");
   const s = await getSiteSettings();
-  const groups = allowedMenuGroups(v.admin.permissions, v.admin.hiddenTabs);
+  const groups = allowedMenuGroups(v.admin.permissions, v.admin.hiddenTabs, v.admin.level);
   return (
     <div className="flex min-h-dvh bg-[#f4f2ee] print:block print:bg-white">
       <aside className="sticky top-0 hidden print:!hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto border-r border-line bg-surface md:flex">

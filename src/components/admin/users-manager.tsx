@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { createAdminUserAction, resetAdminUserPasswordAction, saveLevelMatrixAction, setAdminUserActiveAction, updateAdminUserAction } from "@/modules/admin/user-actions";
-import { ADM_ONLY, AREAS, LEVELS, generateTempPassword, permissionsFor, type AreaKey, type LevelKey, type LevelMatrix } from "@/modules/admin-users/levels";
+import { ADM_ONLY, AREAS, COMERCIAL_DENIED_AREAS, COMERCIAL_DENIED_TABS, LEVELS, generateTempPassword, permissionsFor, type AreaKey, type LevelKey, type LevelMatrix } from "@/modules/admin-users/levels";
 import { MENU, MENU_GROUPS } from "@/modules/admin/menu";
 import { parseCommission } from "@/modules/admin-users/commission";
 
@@ -34,7 +34,8 @@ function AccessEditor({ level, matrix, markups, value, onChange }: { level: stri
   if (!level || level === "ADM") return <p className="mt-3 rounded border border-line bg-ink/[0.02] p-3 text-xs text-muted">O Adm sempre acessa todas as abas e todos os markups.</p>;
   const perms = value.customAccess ? value.permissions : permissionsFor(level as LevelKey, matrix);
   const can = (m: (typeof MENU)[number]) => (Array.isArray(m.perm) ? m.perm : [m.perm]).some((p) => perms.includes(p));
-  const tabs = MENU.filter(can).filter((m) => m.href !== "/admin/usuarios");
+  const com = level === "COMERCIAL";
+  const tabs = MENU.filter(can).filter((m) => m.href !== "/admin/usuarios" && (!m.levels || m.levels.includes(level)) && !(com && COMERCIAL_DENIED_TABS.includes(m.href)));
   const tog = (list: string[], k: string) => (list.includes(k) ? list.filter((x) => x !== k) : [...list, k]);
   const box = "flex items-start gap-2 rounded px-2 py-1.5 text-sm hover:bg-ink/[0.03]";
   return (
@@ -44,8 +45,9 @@ function AccessEditor({ level, matrix, markups, value, onChange }: { level: stri
       <p className="ml-6 text-xs text-muted">{value.customAccess ? "Mudanças no nível de acesso não alteram mais esta pessoa." : `Segue as áreas do nível ${LEVELS.find((l) => l.key === level)?.label}.`}</p>
       {value.customAccess && (
         <div className="mt-2 grid gap-0.5 sm:grid-cols-2">{AREAS.filter((a) => !ADM_ONLY.includes(a.key)).map((a) => (
-          <label key={a.key} className={box}><input type="checkbox" className="mt-0.5" checked={value.permissions.includes(a.key)} onChange={() => onChange({ ...value, permissions: tog(value.permissions, a.key) })} data-area-check={a.key} /><span>{a.label}</span></label>))}</div>
+          <label key={a.key} className={box}><input type="checkbox" className="mt-0.5" disabled={com && COMERCIAL_DENIED_AREAS.includes(a.key)} checked={value.permissions.includes(a.key) && !(com && COMERCIAL_DENIED_AREAS.includes(a.key))} onChange={() => onChange({ ...value, permissions: tog(value.permissions, a.key) })} data-area-check={a.key} /><span>{a.label}</span></label>))}</div>
       )}
+      {com && <p className="mt-2 rounded bg-ink/[0.03] p-2 text-xs text-muted">Comercial nunca acessa Dashboard, Financeiro, Marketing nem Mercado Livre (números da empresa inteira). Ele vê só as próprias vendas e a comissão dele em “Minhas vendas”.</p>}
       <p className="mt-3 text-xs font-medium uppercase tracking-label text-muted">Abas no menu</p>
       {tabs.length ? (
         <div className="mt-1 grid gap-0.5 sm:grid-cols-2">{MENU_GROUPS.flatMap((g) => tabs.filter((t) => t.group === g)).map((t) => (
@@ -209,12 +211,12 @@ export function LevelMatrixEditor({ initial, counts }: { initial: LevelMatrix; c
               <td className="px-4 py-3 text-center"><input type="checkbox" checked disabled aria-label={`Adm · ${a.label}`} /></td>
               {levels.map((l) => (
                 <td key={l.key} className="px-4 py-3 text-center">
-                  <input type="checkbox" checked={m[l.key].includes(a.key)} disabled={ADM_ONLY.includes(a.key)} onChange={() => toggle(l.key, a.key)} aria-label={`${l.label} · ${a.label}`} data-cell={`${l.key}:${a.key}`} />
+                  <input type="checkbox" checked={m[l.key].includes(a.key) && !(l.key === "COMERCIAL" && COMERCIAL_DENIED_AREAS.includes(a.key))} disabled={ADM_ONLY.includes(a.key) || (l.key === "COMERCIAL" && COMERCIAL_DENIED_AREAS.includes(a.key))} onChange={() => toggle(l.key, a.key)} aria-label={`${l.label} · ${a.label}`} data-cell={`${l.key}:${a.key}`} />
                 </td>))}
             </tr>))}</tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-muted">O Adm sempre tem acesso a tudo. “Usuários e níveis de acesso” é exclusivo do Adm. Ao salvar, o acesso de quem já está em cada nível muda na hora (o menu da pessoa se ajusta no próximo clique).</p>
+      <p className="mt-3 text-xs text-muted">O Adm sempre tem acesso a tudo. “Usuários e níveis de acesso” é exclusivo do Adm. O Comercial nunca vê Dashboard, Financeiro, Marketing nem Mercado Livre (só as próprias vendas, em “Minhas vendas”). Ao salvar, o acesso de quem já está em cada nível muda na hora (o menu da pessoa se ajusta no próximo clique).</p>
       <Err e={err} />
       {msg && <p className="mt-3 rounded border border-success/40 bg-success/5 p-2 text-sm text-success" role="status">{msg}</p>}
       <div className="mt-4 flex justify-end gap-2">

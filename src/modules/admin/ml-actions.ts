@@ -8,7 +8,8 @@ import { applyPendingStock, deleteListing, markShipped, recalcSaleCosts, saveLis
 type R<T> = { ok: true; data: T } | { ok: false; error: string };
 async function run<T>(perms: AdminPermission[], fn: (actorId: string) => Promise<T>): Promise<R<T>> {
   try {
-    const { user } = await requireAdminAny(perms);
+    const { user, admin } = await requireAdminAny(perms);
+    if (admin.level === "COMERCIAL") throw new AppError("FORBIDDEN", "Mercado Livre não está disponível para o Comercial.", 403);
     const data = await fn(user.id);
     for (const p of ["/admin/mercadolivre", "/admin/meu-dia", "/admin/estoque"]) revalidatePath(p);
     return { ok: true, data };

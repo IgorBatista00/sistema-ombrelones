@@ -31,7 +31,7 @@ export async function changeOwnPasswordAction(input: { current?: string; passwor
     if (!v.user) throw new AppError("UNAUTHENTICATED", "Sua sessão expirou. Entre novamente.", 401);
     await changeOwnPassword(v.user.id, await currentSessionId(), input);
     revalidatePath("/", "layout");
-    return { ok: true, data: { next: v.admin ? homeFor(v.admin.permissions, v.admin.hiddenTabs) : "/minha-conta" } };
+    return { ok: true, data: { next: v.admin ? homeFor(v.admin.permissions, v.admin.hiddenTabs, v.admin.level) : "/minha-conta" } };
   } catch (e) {
     if (e instanceof AppError) return { ok: false, error: e.message };
     console.error(e); return { ok: false, error: "Erro inesperado. Tente novamente." };

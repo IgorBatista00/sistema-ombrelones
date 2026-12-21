@@ -21,7 +21,7 @@ const pct = (bps: number) => `${(bps / 100).toLocaleString("pt-BR", { minimumFra
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ dias?: string; de?: string; ate?: string; rde?: string; rate?: string; meses?: string }> }) {
   const v = await getViewer();
-  if (v.admin && (!v.admin.permissions.includes("DASHBOARD") || v.admin.hiddenTabs.includes("/admin"))) redirect(homeFor(v.admin.permissions, v.admin.hiddenTabs)); // quem não tem Dashboard cai na primeira área liberada
+  if (v.admin && (!v.admin.permissions.includes("DASHBOARD") || v.admin.hiddenTabs.includes("/admin"))) redirect(homeFor(v.admin.permissions, v.admin.hiddenTabs, v.admin.level)); // quem não tem Dashboard cai na primeira área liberada
   const { admin } = await requireAdminPage("DASHBOARD");
   const canFinance = admin.permissions.includes("FINANCE"); // valores financeiros só para quem tem acesso ao Financeiro
   const sp = await searchParams;

@@ -7,7 +7,8 @@ import { commitMlSheet, previewMlSheet } from "@/modules/integrations/mercadoliv
 
 /** POST — planilha de vendas do Mercado Livre (multipart: file + mode=preview|commit). A prévia não grava nada. */
 export const POST = route(async (req) => {
-  const { user } = await requireAdminAny(["FINANCE", "ORDERS"]);
+  const { user, admin } = await requireAdminAny(["FINANCE", "ORDERS"]);
+  if (admin.level === "COMERCIAL") throw new AppError("FORBIDDEN", "Mercado Livre não está disponível para o Comercial.", 403);
   await rateLimit(`ml-sheet:${user.id}`, 30, 600);
   const form = await req.formData().catch(() => { throw new AppError("BAD_FORM", "Envio inválido."); });
   const file = form.get("file");

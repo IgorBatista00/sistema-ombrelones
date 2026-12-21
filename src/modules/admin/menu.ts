@@ -9,7 +9,7 @@ export type MenuIcon =
   | "chart" | "chat" | "image" | "boxes" | "clipboard" | "factory" | "calculator" | "truck" | "pin" | "wallet" | "bank" | "userCog" | "gear";
 
 /** Itens do menu do painel: setor, ícone e a(s) permissão(ões) que liberam cada um. */
-export const MENU: { href: string; label: string; group: MenuGroup; icon: MenuIcon; perm: AdminPermission | AdminPermission[] }[] = [
+export const MENU: { href: string; label: string; group: MenuGroup; icon: MenuIcon; perm: AdminPermission | AdminPermission[]; levels?: string[] }[] = [
   { href: "/admin/meu-dia", label: "Meu dia", group: "Visão geral", icon: "sun", perm: ["DASHBOARD", "ORDERS", "LOGISTICS", "FINANCE", "STOCK"] },
   { href: "/admin", label: "Dashboard", group: "Visão geral", icon: "dashboard", perm: "DASHBOARD" },
 
@@ -17,6 +17,7 @@ export const MENU: { href: string; label: string; group: MenuGroup; icon: MenuIc
   { href: "/admin/orcamentos", label: "Orçamentos", group: "Vendas", icon: "file", perm: "ORDERS" },
   { href: "/admin/funil", label: "Funil de orçamentos", group: "Vendas", icon: "funnel", perm: "ORDERS" },
   { href: "/admin/clientes", label: "Clientes", group: "Vendas", icon: "users", perm: "CUSTOMERS" },
+  { href: "/admin/minhas-vendas", label: "Minhas vendas", group: "Vendas", icon: "chart", perm: "ORDERS", levels: ["COMERCIAL"] },
   { href: "/admin/mercadolivre", label: "Mercado Livre", group: "Vendas", icon: "store", perm: ["ORDERS", "FINANCE", "LOGISTICS"] },
 
   { href: "/admin/produtos", label: "Produtos", group: "Produtos e preços", icon: "package", perm: "PRODUCTS" },
@@ -47,17 +48,17 @@ export type MenuItem = { href: string; label: string; group: MenuGroup; icon: Me
 const can = (perms: readonly string[]) => (m: (typeof MENU)[number]) => (Array.isArray(m.perm) ? m.perm : [m.perm]).some((p) => perms.includes(p));
 
 /** Itens liberados, na ordem do menu (setor por setor). */
-export const allowedMenu = (perms: readonly string[], hidden: readonly string[] = []): MenuItem[] =>
-  MENU.filter(can(perms)).filter((m) => !hidden.includes(m.href)).map(({ href, label, group, icon }) => ({ href, label, group, icon }));
+export const allowedMenu = (perms: readonly string[], hidden: readonly string[] = [], level: string | null = null): MenuItem[] =>
+  MENU.filter(can(perms)).filter((m) => !hidden.includes(m.href) && (!m.levels || (level != null && m.levels.includes(level)))).map(({ href, label, group, icon }) => ({ href, label, group, icon }));
 
 /** Itens liberados agrupados por setor; setores sem nenhum item liberado não aparecem. */
-export const allowedMenuGroups = (perms: readonly string[], hidden: readonly string[] = []) => {
-  const items = allowedMenu(perms, hidden);
+export const allowedMenuGroups = (perms: readonly string[], hidden: readonly string[] = [], level: string | null = null) => {
+  const items = allowedMenu(perms, hidden, level);
   return MENU_GROUPS.map((g) => ({ label: g, items: items.filter((i) => i.group === g) })).filter((g) => g.items.length > 0);
 };
 
 /** Primeira página que a pessoa pode abrir (destino depois do login). */
-export const homeFor = (perms: readonly string[], hidden: readonly string[] = []) => allowedMenu(perms, hidden)[0]?.href ?? "/admin/sem-acesso";
+export const homeFor = (perms: readonly string[], hidden: readonly string[] = [], level: string | null = null) => allowedMenu(perms, hidden, level)[0]?.href ?? "/admin/sem-acesso";
 
 /** A aba (página) está escondida para a pessoa? "/admin" (Dashboard) só bate exato; as demais valem para as subpáginas. */
 export const isHiddenPath = (path: string, hidden: readonly string[]) =>

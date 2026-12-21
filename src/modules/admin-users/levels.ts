@@ -76,3 +76,14 @@ export function generateTempPassword(rand: (n: number) => number = cryptoRand) {
   for (let i = chars.length - 1; i > 0; i--) { const j = rand(i + 1); [chars[i], chars[j]] = [chars[j], chars[i]]; }
   return chars.join("");
 }
+
+/**
+ * O Comercial nunca vê números da empresa inteira: sem Dashboard e Financeiro (mesmo marcados),
+ * e sem Mercado Livre. As vendas e a comissão dele ficam em "Minhas vendas".
+ */
+export const COMERCIAL_DENIED_AREAS: AreaKey[] = ["DASHBOARD", "FINANCE"];
+export const COMERCIAL_DENIED_TABS = ["/admin/mercadolivre", "/admin/marketing"];
+export function effectiveAccess(a: { level: string | null; permissions: readonly string[]; hiddenTabs: readonly string[] }) {
+  if (a.level !== "COMERCIAL") return { permissions: [...a.permissions], hiddenTabs: [...a.hiddenTabs] };
+  return { permissions: a.permissions.filter((p) => !COMERCIAL_DENIED_AREAS.includes(p as AreaKey)), hiddenTabs: [...new Set([...a.hiddenTabs, ...COMERCIAL_DENIED_TABS])] };
+}

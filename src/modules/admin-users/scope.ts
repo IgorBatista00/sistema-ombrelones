@@ -20,7 +20,9 @@ async function myCnpjs(s: NonNullable<SalesScope>) {
 }
 export const companyWhere = async (s: SalesScope): Promise<Prisma.CompanyWhereInput> => (s ? { cnpj: { in: await myCnpjs(s) } } : {});
 export const orderWhere = async (s: SalesScope): Promise<Prisma.OrderWhereInput> => (s ? { company: { cnpj: { in: await myCnpjs(s) } } } : {});
-export const saleWhere = (s: SalesScope): Prisma.SaleWhereInput => (s ? { quote: quoteWhere(s) } : {});
+/** Mesma regra da comissão: a venda é de quem está como "Vendedor"; sem vendedor, de quem criou o orçamento. */
+export const saleWhere = (s: SalesScope): Prisma.SaleWhereInput =>
+  s ? { OR: [{ seller: { equals: s.name.trim(), mode: "insensitive" } }, { AND: [{ OR: [{ seller: null }, { seller: "" }] }, { quote: { createdById: s.userId } }] }] } : {};
 
 const deny = () => { throw new AppError("NOT_FOUND", "Registro não encontrado ou de outro vendedor.", 404); };
 export async function assertQuote(s: SalesScope, id: string) { if (s && !(await db.quote.count({ where: { id, ...quoteWhere(s) } }))) deny(); }
