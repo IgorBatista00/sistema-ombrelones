@@ -19,7 +19,7 @@ export default async function MyTable() {
   return (
     <>
       <PageHead title={`Minha tabela · ${data.table!.name}`} subtitle="Os valores que você usa nos orçamentos (somente leitura: só o Adm altera)." />
-      <SalesTableEditor table={data.table} rows={data.rows} categories={data.categories} users={data.users} otherTables={{}} readOnly backHref="/admin/minhas-vendas" />
+      <SalesTableEditor table={data.table} rows={data.rows.map((r) => ({ ...r, sitePriceCents: null }))} categories={data.categories} users={data.users} otherTables={{}} readOnly backHref="/admin/minhas-vendas" />
     </>
   );
 }

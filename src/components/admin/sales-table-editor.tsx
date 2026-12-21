@@ -82,7 +82,7 @@ export function SalesTableEditor({ table, rows: allRows, categories, users, othe
 
       <div className="card mt-4 overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-line text-[11px] uppercase tracking-label text-muted"><tr>{["Foto", "Produto", "Preço do site", "Valor de venda (R$)", "IPI (%)", "Total p/ cliente"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 font-normal">{h}</th>)}</tr></thead>
+          <thead className="border-b border-line text-[11px] uppercase tracking-label text-muted"><tr>{["Foto", "Produto", ...(readOnly ? [] : ["Preço do site"]), "Valor de venda (R$)", "IPI (%)", "Total p/ cliente"].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 font-normal">{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-line">{view.map((r) => {
             const c = parseMoney(price[r.variantId] ?? ""), ip = parsePct(ipi[r.variantId] || "0");
             const bad = c !== null && (Number.isNaN(c) || Number.isNaN(ip));
@@ -94,7 +94,7 @@ export function SalesTableEditor({ table, rows: allRows, categories, users, othe
                   <p className="text-xs text-muted">{r.code || "—"} · {r.sku} · {r.category}</p>
                   {r.description && <p className="mt-1 line-clamp-2 text-xs text-muted" title={r.description}>{r.description}</p>}
                 </td>
-                <td className="whitespace-nowrap px-3 py-3" data-label="Preço do site">{r.sitePriceCents != null ? formatBRL(r.sitePriceCents) : "—"}</td>
+                {!readOnly && <td className="whitespace-nowrap px-3 py-3" data-label="Preço do site">{r.sitePriceCents != null ? formatBRL(r.sitePriceCents) : "—"}</td>}
                 <td className="px-3 py-3" data-label="Valor de venda">{readOnly ? <span className="tabular-nums">{c ? formatBRL(c) : "—"}</span> : <input className={`h-10 w-32 rounded border px-2 text-right tabular-nums text-ink ${bad && Number.isNaN(c) ? "border-danger" : "border-line"}`} inputMode="decimal" placeholder="—" value={price[r.variantId] ?? ""} onChange={(e) => setPrice((p) => ({ ...p, [r.variantId]: e.target.value }))} aria-label={`Valor de venda de ${r.name}`} data-table-price />}</td>
                 <td className="px-3 py-3" data-label="IPI (%)">{readOnly ? <span className="tabular-nums">{String(ip).replace(".", ",")}%</span> : <input className={`h-10 w-20 rounded border px-2 text-right tabular-nums text-ink ${bad && Number.isNaN(ip) ? "border-danger" : "border-line"}`} inputMode="decimal" value={ipi[r.variantId] ?? "0"} onChange={(e) => setIpi((p) => ({ ...p, [r.variantId]: e.target.value }))} aria-label={`IPI de ${r.name}`} />}</td>
                 <td className="whitespace-nowrap px-3 py-3 font-medium tabular-nums text-ink" data-label="Total p/ cliente">{c && !Number.isNaN(c) && !Number.isNaN(ip) ? formatBRL(total(c, ip)) : "—"}</td>

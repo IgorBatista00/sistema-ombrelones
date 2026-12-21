@@ -19,7 +19,7 @@ export default async function SalesTablePage({ params }: { params: Promise<{ id:
   return (
     <>
       <PageHead title={data.table ? `Tabela · ${data.table.name}` : "Nova tabela"} subtitle={isAdm ? "Coloque o valor de venda de cada produto e escolha quem vai usar esta tabela nos orçamentos. Produtos sem valor ficam fora da tabela." : "Valores desta tabela de venda (somente leitura)."} />
-      <SalesTableEditor table={data.table} rows={data.rows} categories={data.categories} users={data.users} otherTables={others} readOnly={!isAdm} />
+      <SalesTableEditor table={data.table} rows={isAdm ? data.rows : data.rows.map((r) => ({ ...r, sitePriceCents: null }))} categories={data.categories} users={data.users} otherTables={others} readOnly={!isAdm} />
     </>
   );
 }
