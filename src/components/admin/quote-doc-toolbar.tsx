@@ -1,10 +1,22 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { setQuoteStatusAction } from "@/modules/admin/quote-actions";
 
-export function QuoteDocToolbar({ id, code, status, statusLabel, whatsapp }: { id: string; code: string; status: string; statusLabel: string; whatsapp: string }) {
+export function QuoteDocToolbar({ id, code, status, statusLabel, whatsapp, client }: { id: string; code: string; status: string; statusLabel: string; whatsapp: string; client?: string }) {
+  // ?pdf=1 (botão "Gerar PDF" do funil) já abre a janela de impressão/PDF
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("pdf") !== "1") return;
+    const imgs = [...document.images].filter((i) => !i.complete);
+    let done = false;
+    const go = () => { if (done) return; done = true; setTimeout(() => window.print(), 300); };
+    if (!imgs.length) return go();
+    let left = imgs.length;
+    imgs.forEach((i) => { const f = () => { if (--left <= 0) go(); }; i.addEventListener("load", f, { once: true }); i.addEventListener("error", f, { once: true }); });
+    const t = setTimeout(go, 4000);
+    return () => clearTimeout(t);
+  }, [code, client]);
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();

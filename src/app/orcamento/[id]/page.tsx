@@ -8,7 +8,12 @@ import { companyHeader, loadSheet } from "@/modules/quotes/sheet-data";
 import { QuoteSheet } from "@/components/admin/quote-sheet";
 import { QuoteDocToolbar } from "@/components/admin/quote-doc-toolbar";
 
-export const metadata: Metadata = { title: "Orçamento", robots: { index: false, follow: false } };
+// o título vira o nome sugerido do arquivo ao "Salvar como PDF"
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const q = await loadSheet((await params).id).catch(() => null);
+  const name = q ? `Orçamento ${q.code ?? ""}${q.client?.name ? ` - ${q.client.name}` : ""}`.trim() : "Orçamento";
+  return { title: { absolute: name }, robots: { index: false, follow: false } };
+}
 const d = (x: Date) => x.toLocaleDateString("pt-BR", { timeZone: "UTC" });
 
 /** Documento padronizado (A4), mesmo layout da edição — imprimir ou "Salvar como PDF" pelo navegador. */
@@ -30,7 +35,7 @@ export default async function QuoteDocument({ params }: { params: Promise<{ id: 
   return (
     <div className="qs-page min-h-dvh bg-[#f3f5f9] py-6">
       <style>{`@page { size: A4; margin: 10mm; } @media print { html, body, .qs-page { background: #fff !important; } .qs-page { min-height: 0 !important; padding: 0 !important; } .no-print { display: none !important; } .qs-doc { box-shadow: none !important; padding: 0 !important; max-width: none !important; } }`}</style>
-      <QuoteDocToolbar id={q.id!} code={q.code!} status={q.status} statusLabel={STATUS_LABEL[q.status]} whatsapp={whatsapp} />
+      <QuoteDocToolbar id={q.id!} code={q.code!} status={q.status} statusLabel={STATUS_LABEL[q.status]} whatsapp={whatsapp} client={q.client.name} />
       <article className="qs-doc mx-auto max-w-[900px] bg-white p-3 shadow-xl sm:p-8">
         <QuoteSheet edit={false} data={q} company={company} />
       </article>

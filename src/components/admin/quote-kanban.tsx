@@ -87,7 +87,8 @@ export function QuoteKanban({ initial, closedFilter }: { initial: FunnelCard[]; 
                       <div className="text-right"><div className="text-sm font-semibold">{formatBRL(c.totalCents)}</div><div className="text-muted">{c.items} {c.items === 1 ? "item" : "itens"}{c.freightTerm === "COTAR" ? " + frete" : ""}</div></div>
                     </div>
                     <div className="mt-2 flex items-center justify-between gap-2 text-xs">
-                      <span className="flex gap-3">{c.status !== "RASCUNHO" && <Link className="link" href={`/orcamento/${c.id}`}>Ver</Link>}<Link className="link" href={`/admin/orcamentos/${c.id}`}>Editar</Link></span>
+                      <span className="flex flex-wrap items-center gap-3">{c.status !== "RASCUNHO" && <Link className="link" href={`/orcamento/${c.id}`}>Ver</Link>}<Link className="link" href={`/admin/orcamentos/${c.id}`}>Editar</Link>
+                        {c.status !== "RASCUNHO" && <a href={`/orcamento/${c.id}?pdf=1`} target="_blank" rel="noopener" className="inline-flex items-center gap-1 rounded border border-ink/60 px-2 py-0.5 text-xs hover:bg-ink hover:text-canvas" data-pdf={c.id} title="Abre o orçamento e a janela para salvar em PDF ou imprimir">Gerar PDF</a>}</span>
                       <select aria-label={`Mover ${c.code}`} className="rounded border border-line bg-white px-1.5 py-1 text-xs" value="" disabled={pending} onChange={(e) => e.target.value && move(c.id, e.target.value as Stage)}>
                         <option value="">Mover para…</option>{STAGES.filter((x) => x.key !== c.stage).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
                       </select>
