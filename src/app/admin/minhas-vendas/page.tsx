@@ -36,6 +36,7 @@ export default async function MySales({ searchParams }: { searchParams: Promise<
   return (
     <>
       <PageHead title="Minhas vendas" subtitle={`Vendas fechadas por você e a sua comissão${bps != null ? ` (${fmtCommission(bps)} sobre o valor total)` : ""}`} />
+      {v.admin.salesTableId && <p className="mb-4 text-sm"><Link className="link" href="/admin/minhas-vendas/tabela" data-my-table>Ver minha tabela de venda</Link> <span className="text-muted">· os valores que você usa nos orçamentos</span></p>}
       <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
         <Link href={`/admin/minhas-vendas?mes=${shift(mes, -1)}`} className="whitespace-nowrap rounded px-3 py-2 hover:bg-ink/5">‹ Mês anterior</Link>
         <strong className="px-2 font-medium first-letter:uppercase">{monthLabel(mes)}{mes === current ? " (até hoje)" : ""}</strong>

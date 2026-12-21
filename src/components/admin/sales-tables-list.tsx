@@ -7,7 +7,7 @@ import { deleteSalesTableAction } from "@/modules/admin/lojista-actions";
 type T = { id: string; name: string; notes: string | null; items: number; updatedAt: string; users: string[] };
 
 /** Tabelas de venda salvas (cada usuário marcado orça só pelos valores da sua tabela). */
-export function SalesTablesList({ tables }: { tables: T[] }) {
+export function SalesTablesList({ tables, manage = true }: { tables: T[]; manage?: boolean }) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -24,8 +24,8 @@ export function SalesTablesList({ tables }: { tables: T[] }) {
           </div>
           <p className="text-sm">{t.users.length ? `Usuários: ${t.users.join(", ")}` : <span className="text-warning">Nenhum usuário usando</span>}</p>
           <span className="flex items-center gap-3 text-sm">
-            <Link href={`/admin/lojista-tabela/tabelas/${t.id}`} className="inline-flex h-9 items-center rounded border border-line px-4 hover:bg-ink/5">Editar</Link>
-            {confirm === t.id ? <>
+            <Link href={`/admin/lojista-tabela/tabelas/${t.id}`} className="inline-flex h-9 items-center rounded border border-line px-4 hover:bg-ink/5">{manage ? "Editar" : "Ver"}</Link>
+            {!manage ? null : confirm === t.id ? <>
               <span className="text-danger">Excluir? {t.users.length ? "Os usuários voltam ao preço normal." : ""}</span>
               <button className="text-danger underline" disabled={pending} onClick={() => start(async () => { const r = await deleteSalesTableAction(t.id); if (!r.ok) setErr(r.error); setConfirm(null); router.refresh(); })}>Sim</button>
               <button className="underline" onClick={() => setConfirm(null)}>Não</button>

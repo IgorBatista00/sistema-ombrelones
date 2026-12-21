@@ -31,7 +31,7 @@ export async function setIpiAction(productId: string, pct: number | null): Promi
 // ---------------------------------------------------------------- tabelas de venda por usuário
 async function tableAdmin() {
   const v = await requireAdmin("PRODUCTS");
-  if (v.admin.level === "COMERCIAL") throw new AppError("FORBIDDEN", "Só o administrador cria e altera as tabelas de venda.", 403);
+  if (v.admin.level !== "ADM") throw new AppError("FORBIDDEN", "Só o Adm cria e altera as tabelas de venda. Os demais usuários só podem ver.", 403);
   return v;
 }
 export async function saveSalesTableAction(input: unknown): Promise<{ ok: true; data: { id: string; items: number } } | { ok: false; error: string }> {

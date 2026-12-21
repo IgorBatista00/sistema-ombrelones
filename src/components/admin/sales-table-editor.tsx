@@ -7,14 +7,15 @@ import { saveSalesTableAction } from "@/modules/admin/lojista-actions";
 
 type Row = { variantId: string; code: string; sku: string; name: string; variant: string | null; category: string; image: string | null; description: string | null; sitePriceCents: number | null; priceCents: number | null; ipiPct: number };
 type U = { id: string; name: string; level: string | null; tableId: string | null };
-type Props = { table: { id: string; name: string; notes: string } | null; rows: Row[]; categories: string[]; users: U[]; otherTables: Record<string, string> };
+type Props = { table: { id: string; name: string; notes: string } | null; rows: Row[]; categories: string[]; users: U[]; otherTables: Record<string, string>; readOnly?: boolean; backHref?: string };
 
 const toInput = (c: number | null) => (c == null ? "" : (c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const parseMoney = (s: string) => { const t = s.replace(/[R$\s]/g, ""); if (!t) return null; const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : NaN; };
 const parsePct = (s: string) => { const n = Number(String(s).replace(",", ".")); return Number.isFinite(n) && n >= 0 && n <= 100 ? n : NaN; };
 const total = (c: number, ipi: number) => c + Math.round((c * ipi) / 100);
 
-export function SalesTableEditor({ table, rows, categories, users, otherTables }: Props) {
+export function SalesTableEditor({ table, rows: allRows, categories, users, otherTables, readOnly = false, backHref = "/admin/lojista-tabela" }: Props) {
+  const rows = readOnly ? allRows.filter((r) => r.priceCents != null) : allRows;
   const router = useRouter();
   const [name, setName] = useState(table?.name ?? "");
   const [notes, setNotes] = useState(table?.notes ?? "");
@@ -42,7 +43,14 @@ export function SalesTableEditor({ table, rows, categories, users, otherTables }
   });
 
   return (
-    <div className="pb-24">
+    <div className={readOnly ? "" : "pb-24"}>
+      {readOnly ? (
+        <section className="card flex flex-wrap items-center gap-x-8 gap-y-2 p-5" data-table-readonly>
+          <div><p className="label">Tabela</p><p className="text-lg font-medium">{table?.name}</p>{table?.notes && <p className="text-xs text-muted">{table.notes}</p>}</div>
+          <div><p className="label">Usada por</p><p className="text-sm">{users.filter((u) => u.tableId === table?.id).map((u) => u.name).join(", ") || "—"}</p></div>
+          <p className="ml-auto max-w-md text-xs text-muted">Somente leitura: só o Adm altera os valores. No orçamento, quem usa a tabela orça só estes produtos, pelo total para o cliente (venda + IPI).</p>
+        </section>
+      ) : <>
       <section className="card grid gap-5 p-5 lg:grid-cols-[1fr_1fr]">
         <div className="grid gap-3">
           <label className="text-xs text-muted">Nome da tabela *<input className="mt-1 h-10 w-full rounded border border-line px-3 text-sm text-ink" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Tabela David – lojistas MG" data-table-name /></label>
@@ -60,13 +68,16 @@ export function SalesTableEditor({ table, rows, categories, users, otherTables }
           <p className="mt-2 text-xs text-muted">Cada usuário tem uma tabela só. Quem usa a tabela só orça os produtos com valor nela, pelo valor para o cliente (venda + IPI), sem poder alterar (o desconto unitário continua liberado).</p>
         </fieldset>
       </section>
+      </>}
 
       <section className="card mt-4 flex flex-wrap items-end gap-3 p-4">
         <label className="min-w-56 flex-1 text-xs text-muted">Buscar<input className="mt-1 h-10 w-full rounded border border-line px-3 text-sm text-ink" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Código, SKU ou nome" /></label>
         <label className="text-xs text-muted">Categoria<select className="mt-1 h-10 rounded border border-line px-3 text-sm text-ink" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">Todas</option>{categories.map((c) => <option key={c}>{c}</option>)}</select></label>
+        {!readOnly && <>
         <label className="flex h-10 items-center gap-2 text-sm"><input type="checkbox" checked={onlyFilled} onChange={(e) => setOnlyFilled(e.target.checked)} /> Só com valor</label>
         <button type="button" className="h-10 rounded border border-ink/60 px-3 text-sm hover:bg-ink/5" onClick={fillSite} data-fill-site>Preencher vazios com o preço do site</button>
         <button type="button" className="h-10 rounded px-3 text-sm text-muted hover:bg-ink/5" onClick={clearView}>Limpar valores dos filtrados</button>
+        </>}
       </section>
 
       <div className="card mt-4 overflow-x-auto">
@@ -84,8 +95,8 @@ export function SalesTableEditor({ table, rows, categories, users, otherTables }
                   {r.description && <p className="mt-1 line-clamp-2 text-xs text-muted" title={r.description}>{r.description}</p>}
                 </td>
                 <td className="whitespace-nowrap px-3 py-3" data-label="Preço do site">{r.sitePriceCents != null ? formatBRL(r.sitePriceCents) : "—"}</td>
-                <td className="px-3 py-3" data-label="Valor de venda"><input className={`h-10 w-32 rounded border px-2 text-right tabular-nums text-ink ${bad && Number.isNaN(c) ? "border-danger" : "border-line"}`} inputMode="decimal" placeholder="—" value={price[r.variantId] ?? ""} onChange={(e) => setPrice((p) => ({ ...p, [r.variantId]: e.target.value }))} aria-label={`Valor de venda de ${r.name}`} data-table-price /></td>
-                <td className="px-3 py-3" data-label="IPI (%)"><input className={`h-10 w-20 rounded border px-2 text-right tabular-nums text-ink ${bad && Number.isNaN(ip) ? "border-danger" : "border-line"}`} inputMode="decimal" value={ipi[r.variantId] ?? "0"} onChange={(e) => setIpi((p) => ({ ...p, [r.variantId]: e.target.value }))} aria-label={`IPI de ${r.name}`} /></td>
+                <td className="px-3 py-3" data-label="Valor de venda">{readOnly ? <span className="tabular-nums">{c ? formatBRL(c) : "—"}</span> : <input className={`h-10 w-32 rounded border px-2 text-right tabular-nums text-ink ${bad && Number.isNaN(c) ? "border-danger" : "border-line"}`} inputMode="decimal" placeholder="—" value={price[r.variantId] ?? ""} onChange={(e) => setPrice((p) => ({ ...p, [r.variantId]: e.target.value }))} aria-label={`Valor de venda de ${r.name}`} data-table-price />}</td>
+                <td className="px-3 py-3" data-label="IPI (%)">{readOnly ? <span className="tabular-nums">{String(ip).replace(".", ",")}%</span> : <input className={`h-10 w-20 rounded border px-2 text-right tabular-nums text-ink ${bad && Number.isNaN(ip) ? "border-danger" : "border-line"}`} inputMode="decimal" value={ipi[r.variantId] ?? "0"} onChange={(e) => setIpi((p) => ({ ...p, [r.variantId]: e.target.value }))} aria-label={`IPI de ${r.name}`} />}</td>
                 <td className="whitespace-nowrap px-3 py-3 font-medium tabular-nums text-ink" data-label="Total p/ cliente">{c && !Number.isNaN(c) && !Number.isNaN(ip) ? formatBRL(total(c, ip)) : "—"}</td>
               </tr>
             );
@@ -94,7 +105,7 @@ export function SalesTableEditor({ table, rows, categories, users, otherTables }
         {view.length === 0 && <p className="p-8 text-center text-sm text-muted">Nenhum produto com esses filtros.</p>}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 backdrop-blur lg:left-[240px]">
+      {readOnly ? <p className="mt-4 text-sm"><Link className="link" href={backHref}>‹ Voltar</Link></p> : <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 backdrop-blur lg:left-[240px]">
         <div className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-8">
           <span className="text-sm">{filled.length} produto(s) com valor · {sel.size} usuário(s)</span>
           {msg && <span className={`text-sm ${msg.ok ? "text-success" : "text-danger"}`} role="status">{msg.text}</span>}
@@ -103,7 +114,7 @@ export function SalesTableEditor({ table, rows, categories, users, otherTables }
             <button type="button" className="h-10 rounded bg-accent px-5 text-sm text-accent-ink disabled:opacity-50" disabled={pending || name.trim().length < 2} onClick={save} data-table-save>{pending ? "Salvando…" : table ? "Salvar tabela" : "Criar tabela"}</button>
           </span>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }
