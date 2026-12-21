@@ -59,6 +59,7 @@ export function InvoiceButton({ saleId, code, client, current, compact }: { sale
           <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
             <label className="block">Número da NF<input className="mt-1 h-10 w-full rounded border border-line px-2" inputMode="numeric" value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} autoFocus placeholder="Ex.: 1234" /></label>
             <label className="block">Data de emissão<input type="date" className="mt-1 h-10 w-full rounded border border-line px-2" max={todayBR()} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+            <p className="text-xs text-muted sm:col-span-2">Juntou pedidos do mesmo cliente numa NF só? Informe o mesmo número em cada venda.</p>
             <div className="sm:col-span-2">PDF (DANFE) e/ou XML da NF<FilePick files={files} setFiles={setFiles} hint="PDF ou XML · até 15 MB" /></div>
           </div>
           {err && <p className="mt-3 text-sm text-danger" role="alert">{err}</p>}

@@ -22,7 +22,13 @@ async function funnelSale(id: string) {
   return s;
 }
 
-/** Informar a NF (uma por venda), com PDF/XML opcional. Pode ser chamado de novo para corrigir. */
+const digits = (v: string | null) => (v ?? "").replace(/\D/g, "");
+const plain = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+/** Mesmo cliente: pelo CNPJ/CPF quando as duas vendas têm; senão, pelo nome. */
+export const sameClient = (a: { clientName: string; clientDoc: string | null }, b: { clientName: string; clientDoc: string | null }) =>
+  digits(a.clientDoc) && digits(b.clientDoc) ? digits(a.clientDoc) === digits(b.clientDoc) : plain(a.clientName) === plain(b.clientName);
+
+/** Informar a NF (uma NF pode cobrir mais de uma venda do mesmo cliente), com PDF/XML opcional. Pode ser chamado de novo para corrigir. */
 export async function setInvoice(actor: { id: string; name: string }, form: FormData) {
   const p = z.object({ saleId: z.string().min(1), number: z.string().trim().min(1, "Informe o número da NF."), date: isoDay })
     .safeParse({ saleId: form.get("saleId"), number: form.get("number"), date: form.get("date") });
@@ -31,8 +37,10 @@ export async function setInvoice(actor: { id: string; name: string }, form: Form
   if (!number) throw new AppError("VALIDATION", "Número da NF inválido (até 9 números).", 422);
   if (p.data.date > brDay(new Date())) throw new AppError("VALIDATION", "A data de emissão não pode ser futura.", 422);
   const sale = await funnelSale(p.data.saleId);
-  const dup = await db.sale.findFirst({ where: { invoiceNumber: number, status: "ATIVA", id: { not: sale.id } }, select: { code: true } });
-  if (dup) throw new AppError("DUPLICATE", `A NF ${number} já está informada na venda ${dup.code}. Confira o número.`, 409);
+  // uma NF pode juntar vários pedidos do MESMO cliente; de outro cliente, é número errado
+  const dups = await db.sale.findMany({ where: { invoiceNumber: number, status: "ATIVA", id: { not: sale.id } }, select: { code: true, clientName: true, clientDoc: true } });
+  const other = dups.find((d) => !sameClient(d, sale));
+  if (other) throw new AppError("DUPLICATE", `A NF ${number} já está na venda ${other.code}, de outro cliente (${other.clientName}). Uma NF só pode juntar pedidos do mesmo cliente: confira o número.`, 409);
   if (filesOf(form).length) {
     const fd = new FormData(); fd.set("saleId", sale.id); fd.set("type", "NOTA_FISCAL"); fd.set("description", `NF ${number}`); appendUploads(fd, filesOf(form));
     await attachDocument(actor, fd);
@@ -41,7 +49,7 @@ export async function setInvoice(actor: { id: string; name: string }, form: Form
     db.sale.update({ where: { id: sale.id }, data: { invoiceNumber: number, invoiceDate: atNoonBR(p.data.date), invoicedAt: new Date(), invoicedBy: actor.name } }),
     db.auditLog.create({ data: { actorId: actor.id, action: "sale.invoice", entity: "Sale", entityId: sale.id, before: { invoiceNumber: sale.invoiceNumber }, after: { invoiceNumber: number, date: p.data.date } } }),
   ]);
-  return { number };
+  return { number, sharedWith: dups.map((d) => d.code) };
 }
 export async function clearInvoice(actorId: string, saleId: string) {
   const sale = await funnelSale(saleId);
