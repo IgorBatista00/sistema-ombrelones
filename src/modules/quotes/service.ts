@@ -1,4 +1,5 @@
 import "server-only";
+import { assertClient, assertQuote, clientWhere, companyWhere, quoteWhere, type SalesScope } from "@/modules/admin-users/scope";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -88,12 +89,17 @@ export async function quoteProductOptions() {
 }
 export type QuoteProductOption = Awaited<ReturnType<typeof quoteProductOptions>>[number];
 
-export async function saveQuote(actorId: string, raw: unknown, generate: boolean) {
+export async function saveQuote(actorId: string, raw: unknown, generate: boolean, access: { scope?: SalesScope; markupIds?: string[] } = {}) {
   const r = quoteSchema.safeParse(raw);
   if (!r.success) throw new AppError("VALIDATION", r.error.issues[0]?.message ?? "Dados inválidos.", 422);
   const q = r.data;
   const existing = q.id ? await db.quote.findUnique({ where: { id: q.id } }) : null;
   if (q.id && !existing) throw new AppError("NOT_FOUND", "Orçamento não encontrado.", 404);
+  if (existing) await assertQuote(access.scope ?? null, existing.id);
+  if (q.clientId && access.scope) await assertClient(access.scope, q.clientId);
+  if (q.companyId && access.scope && !(await db.company.count({ where: { id: q.companyId, ...(await companyWhere(access.scope)) } }))) throw new AppError("FORBIDDEN", "Este cliente é de outro vendedor.", 403);
+  if (q.markupProfileId && access.markupIds?.length && !access.markupIds.includes(q.markupProfileId) && q.markupProfileId !== existing?.markupProfileId)
+    throw new AppError("FORBIDDEN", "Você não tem acesso a este markup. Escolha um dos markups liberados para você.", 403);
 
   const opts = await quoteProductOptions();
   const items = q.items.map((it, position) => {
@@ -198,8 +204,8 @@ export async function duplicateQuote(actorId: string, id: string) {
 const fmtPhone = (p: string) => { const d = p.replace(/\D/g, ""); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : p; };
 
 /** Clientes cadastrados (empresas do site) para preencher "Dados do Cliente". */
-export async function clientOptions() {
-  const companies = await db.company.findMany({ where: { status: { not: "BLOCKED" } }, orderBy: { legalName: "asc" }, take: 500, include: { members: { take: 1, include: { user: { select: { name: true, email: true, phone: true } } } }, addresses: { orderBy: { isDefault: "desc" }, take: 1 } } });
+export async function clientOptions(scope: SalesScope = null) {
+  const companies = await db.company.findMany({ where: { status: { not: "BLOCKED" }, ...(await companyWhere(scope)) }, orderBy: { legalName: "asc" }, take: 500, include: { members: { take: 1, include: { user: { select: { name: true, email: true, phone: true } } } }, addresses: { orderBy: { isDefault: "desc" }, take: 1 } } });
   const fromCompanies = companies.map((c) => {
     const a = c.addresses[0];
     return { key: `co:${c.id}`, kind: "company" as const, id: c.id, code: "", tradeName: c.tradeName ?? "", name: c.legalName, cpf: "", cnpj: c.cnpj, ie: c.stateRegistration ?? "", address: a ? `${a.street}, ${a.number}${a.complement ? ` – ${a.complement}` : ""} · ${a.district}` : "",
@@ -207,7 +213,7 @@ export async function clientOptions() {
       email: c.members[0]?.user.email ?? "", site: "", birthday: "", delivery: "" };
   });
   // + cadastro comercial (importado por planilha) — PF ou PJ, sem conta no site
-  const registry = await db.client.findMany({ orderBy: { name: "asc" }, take: 5000 });
+  const registry = await db.client.findMany({ where: clientWhere(scope), orderBy: { name: "asc" }, take: 5000 });
   const fromRegistry = registry.map((c) => ({ key: `cl:${c.id}`, kind: "client" as const, id: c.id, code: c.code ?? "", tradeName: c.tradeName ?? "", ...clientToQuoteFields(c) }));
   return [...fromRegistry, ...fromCompanies].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
@@ -224,8 +230,8 @@ export const funnelFilterSchema = z.object({
 export type FunnelFilters = z.infer<typeof funnelFilterSchema>;
 
 /** Todos os orçamentos salvos, organizados por coluna do funil, com filtros de datas e busca por cliente ou número. */
-export async function funnelCards(f: FunnelFilters) {
-  const where: Prisma.QuoteWhereInput = {};
+export async function funnelCards(f: FunnelFilters, scope: SalesScope = null) {
+  const where: Prisma.QuoteWhereInput = { AND: [quoteWhere(scope)] };
   const created = dayRange(f.criadoDe, f.criadoAte), closed = dayRange(f.fechadoDe, f.fechadoAte);
   if (created) where.createdAt = created;
   if (closed) where.closedAt = closed;
@@ -234,11 +240,11 @@ export async function funnelCards(f: FunnelFilters) {
   const period = pr ? dayRange(pr.from, pr.to)! : null;
   if (period) {
     // em aberto: criados no período · decididos (fechados/perdidos): decididos no período
-    where.AND = [{ OR: [
+    (where.AND as Prisma.QuoteWhereInput[]).push({ OR: [
       { status: { in: ["RASCUNHO", "EMITIDO", "ENVIADO"] }, createdAt: period },
       { status: { in: ["APROVADO", "RECUSADO", "EXPIRADO"] }, closedAt: period },
       { status: { in: ["APROVADO", "RECUSADO", "EXPIRADO"] }, closedAt: null, createdAt: period },
-    ] }];
+    ] });
   }
   if (f.q) {
     const n = parseDocNumber(f.q), up = f.q.toUpperCase();

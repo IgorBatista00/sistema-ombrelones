@@ -164,6 +164,9 @@ model AdminUser {
   level       AdminLevel? // vazio = usuário antigo, ainda sem nível escolhido
   permissions AdminPermission[]
   commissionBps Int? // comissão sobre o valor total das vendas do usuário (100 = 1%)
+  customAccess Boolean  @default(false) // true = áreas escolhidas só para esta pessoa (não segue o nível)
+  hiddenTabs   String[] @default([]) // abas do menu escondidas para esta pessoa (href)
+  markupIds    String[] @default([]) // perfis de markup que pode usar nos orçamentos (vazio = todos)
   createdById String?
   createdAt   DateTime          @default(now())
 
@@ -1425,11 +1428,13 @@ model Client {
   notes             String?
   source            String     @default("IMPORT") // IMPORT | MANUAL
   createdById       String
+  ownerId           String? // vendedor responsável (usuário do painel); o Comercial só vê os clientes dele
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
   quotes            Quote[]
 
   @@index([name])
+  @@index([ownerId])
 }
 
 // ---------------------------------------------------------------------

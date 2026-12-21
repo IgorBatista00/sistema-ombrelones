@@ -1,4 +1,5 @@
 import "server-only";
+import { assertClient, clientWhere, type SalesScope } from "@/modules/admin-users/scope";
 import ExcelJS from "exceljs";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -67,10 +68,11 @@ export async function readClientSheet(buf: Buffer, filename: string): Promise<Ra
 export type ClientImportRow = { line: number; name: string; doc: string; action: "criar" | "atualizar" | "ignorar"; errors: string[]; warnings: string[] };
 type Planned = ClientImportRow & { data: ParsedClient | null; existingId: string | null };
 
-async function plan(rows: RawClientRow[]): Promise<Planned[]> {
+async function plan(rows: RawClientRow[], scope: SalesScope = null): Promise<Planned[]> {
   const parsed = rows.map((r) => ({ r, p: parseClientRow(r) }));
   const cnpjs = parsed.map((x) => x.p.data?.cnpj).filter(Boolean) as string[], cpfs = parsed.map((x) => x.p.data?.cpf).filter(Boolean) as string[];
-  const existing = await db.client.findMany({ where: { OR: [{ cnpj: { in: cnpjs } }, { cpf: { in: cpfs } }] }, select: { id: true, cnpj: true, cpf: true } });
+  const existing = await db.client.findMany({ where: { OR: [{ cnpj: { in: cnpjs } }, { cpf: { in: cpfs } }] }, select: { id: true, cnpj: true, cpf: true, ownerId: true } });
+  const notMine = new Set(scope ? existing.filter((e) => e.ownerId !== scope.userId).map((e) => e.id) : []);
   const codes = parsed.map((x) => x.p.data?.code).filter(Boolean) as string[];
   const codeOwners = new Map((await db.client.findMany({ where: { code: { in: codes } }, select: { id: true, code: true, name: true } })).map((c) => [c.code!, c]));
   const seenCode = new Map<string, number>();
@@ -82,6 +84,7 @@ async function plan(rows: RawClientRow[]): Promise<Planned[]> {
     if (key && seen.has(key)) errors.push(`Mesmo ${key.startsWith("cnpj") ? "CNPJ" : "CPF"} da linha ${seen.get(key)} — deixe uma linha por cliente.`);
     if (key && !seen.has(key)) seen.set(key, r.__line);
     const existingId = key ? byKey.get(key) ?? null : null;
+    if (existingId && notMine.has(existingId)) errors.push("Este cliente já está cadastrado para outro vendedor.");
     const code = p.data?.code;
     if (code) {
       const owner = codeOwners.get(code);
@@ -95,13 +98,13 @@ async function plan(rows: RawClientRow[]): Promise<Planned[]> {
 }
 
 /** Prévia: nada é gravado. */
-export async function previewClientImport(rows: RawClientRow[]): Promise<ClientImportRow[]> {
-  return (await plan(rows)).map(({ data: _d, existingId: _e, ...rest }) => rest); // eslint-disable-line @typescript-eslint/no-unused-vars
+export async function previewClientImport(rows: RawClientRow[], scope: SalesScope = null): Promise<ClientImportRow[]> {
+  return (await plan(rows, scope)).map(({ data: _d, existingId: _e, ...rest }) => rest); // eslint-disable-line @typescript-eslint/no-unused-vars
 }
 
 /** Grava: cria os novos e atualiza os existentes (só os campos preenchidos). Linhas com erro são ignoradas. */
-export async function commitClientImport(actorId: string, rows: RawClientRow[]) {
-  const planned = await plan(rows);
+export async function commitClientImport(actorId: string, rows: RawClientRow[], scope: SalesScope = null) {
+  const planned = await plan(rows, scope);
   const todo = planned.filter((p) => p.data);
   if (!todo.length) throw new AppError("NOTHING", "Nenhuma linha válida para importar. Corrija os erros da prévia.", 422);
   let created = 0, updated = 0;
@@ -115,7 +118,7 @@ export async function commitClientImport(actorId: string, rows: RawClientRow[]) 
         await tx.client.update({ where: { id: p.existingId }, data: patch }); updated++;
       } else {
         const code = d.code ?? nextClientCode(used); used.push(code);
-        await tx.client.create({ data: { ...d, code, source: "IMPORT", createdById: actorId } }); created++;
+        await tx.client.create({ data: { ...d, code, source: "IMPORT", createdById: actorId, ownerId: actorId } }); created++;
       }
     }
     await tx.auditLog.create({ data: { actorId, action: "client.import", entity: "Client", entityId: "import", after: { created, updated, ignored: planned.length - todo.length } } });
@@ -123,23 +126,25 @@ export async function commitClientImport(actorId: string, rows: RawClientRow[]) 
   return { created, updated, ignored: planned.length - todo.length, failed: planned.filter((p) => !p.data).map((p) => ({ line: p.line, error: p.errors[0] ?? p.warnings[0] ?? "Ignorada" })) };
 }
 
-export async function clientsView(q?: string, page = 1) {
+export async function clientsView(q?: string, page = 1, scope: SalesScope = null) {
   const t = q?.trim(); const d = t?.replace(/\D/g, "");
   const where: Prisma.ClientWhereInput = t ? { OR: [
     { code: { contains: t, mode: "insensitive" } }, { name: { contains: t, mode: "insensitive" } }, { tradeName: { contains: t, mode: "insensitive" } }, { contactName: { contains: t, mode: "insensitive" } },
     { email: { contains: t, mode: "insensitive" } }, { city: { contains: t, mode: "insensitive" } },
     ...(d && d.length >= 3 ? [{ cnpj: { contains: d } }, { cpf: { contains: d } }] : []),
   ] } : {};
+  where.AND = [clientWhere(scope)];
   const per = 50;
   const [rows, total, all] = await Promise.all([
     db.client.findMany({ where, orderBy: { name: "asc" }, skip: (page - 1) * per, take: per, include: { _count: { select: { quotes: true } } } }),
-    db.client.count({ where }), db.client.count(),
+    db.client.count({ where }), db.client.count({ where: clientWhere(scope) }),
   ]);
   const siteCnpjs = new Set((await db.company.findMany({ where: { cnpj: { in: rows.map((r) => r.cnpj).filter(Boolean) as string[] } }, select: { cnpj: true } })).map((c) => c.cnpj));
   return { rows: rows.map((r) => ({ ...r, hasSiteAccount: !!r.cnpj && siteCnpjs.has(r.cnpj) })), total, all, page, pages: Math.max(1, Math.ceil(total / per)) };
 }
 
-export async function deleteClient(actorId: string, id: string) {
+export async function deleteClient(actorId: string, id: string, scope: SalesScope = null) {
+  await assertClient(scope, id);
   const c = await db.client.findUnique({ where: { id } });
   if (!c) throw new AppError("NOT_FOUND", "Cliente não encontrado.", 404);
   await db.$transaction([db.client.delete({ where: { id } }), db.auditLog.create({ data: { actorId, action: "client.delete", entity: "Client", entityId: id, before: { name: c.name, cnpj: c.cnpj, cpf: c.cpf } } })]);
@@ -155,7 +160,8 @@ export function clientToQuoteFields(c: { name: string; cnpj: string | null; cpf:
 }
 
 /** Cadastro manual (tela "Novo cliente" / "Editar"): mesmas regras da planilha. Na edição, campo vazio apaga o valor. */
-export async function saveClientManual(actorId: string, id: string | null, input: Partial<Record<ClientCol, string>>) {
+export async function saveClientManual(actorId: string, id: string | null, input: Partial<Record<ClientCol, string>>, opts: { scope?: SalesScope; ownerId?: string | null } = {}) {
+  if (id) await assertClient(opts.scope ?? null, id);
   const p = parseClientRow({ ...input, __line: 0 });
   if (p.example) throw new AppError("VALIDATION", "Troque o nome de exemplo pelo nome do cliente.", 422);
   if (!p.data) throw new AppError("VALIDATION", p.errors.join(" "), 422);
@@ -163,7 +169,8 @@ export async function saveClientManual(actorId: string, id: string | null, input
   const current = id ? await db.client.findUnique({ where: { id } }) : null;
   if (id && !current) throw new AppError("NOT_FOUND", "Cliente não encontrado.", 404);
   const others = { NOT: id ? { id } : undefined };
-  const dup = await db.client.findFirst({ where: { ...others, OR: [...(d.cnpj ? [{ cnpj: d.cnpj }] : []), ...(d.cpf ? [{ cpf: d.cpf }] : []), ...(d.code ? [{ code: d.code }] : [])] }, select: { name: true, code: true, cnpj: true, cpf: true } });
+  const dup = await db.client.findFirst({ where: { ...others, OR: [...(d.cnpj ? [{ cnpj: d.cnpj }] : []), ...(d.cpf ? [{ cpf: d.cpf }] : []), ...(d.code ? [{ code: d.code }] : [])] }, select: { name: true, code: true, cnpj: true, cpf: true, ownerId: true } });
+  if (dup && (d.cnpj || d.cpf || d.code) && opts.scope && dup.ownerId !== opts.scope.userId) throw new AppError("DUPLICATE", "Este cliente já está cadastrado para outro vendedor. Fale com o administrador.", 409);
   if (dup && (d.cnpj || d.cpf || d.code)) {
     const what = d.cnpj && dup.cnpj === d.cnpj ? "Este CNPJ" : d.cpf && dup.cpf === d.cpf ? "Este CPF" : `O código ${d.code}`;
     throw new AppError("DUPLICATE", `${what} já está no cadastro: ${dup.code ? `${dup.code} · ` : ""}${dup.name}.`, 409);
@@ -172,10 +179,10 @@ export async function saveClientManual(actorId: string, id: string | null, input
     let saved;
     if (current) {
       const code = d.code ?? current.code ?? nextClientCode((await tx.client.findMany({ where: { code: { not: null } }, select: { code: true } })).map((c) => c.code));
-      saved = await tx.client.update({ where: { id: current.id }, data: { ...d, code } });
+      saved = await tx.client.update({ where: { id: current.id }, data: { ...d, code, ...(opts.ownerId !== undefined ? { ownerId: opts.ownerId } : {}) } });
     } else {
       const code = d.code ?? nextClientCode((await tx.client.findMany({ where: { code: { not: null } }, select: { code: true } })).map((c) => c.code));
-      saved = await tx.client.create({ data: { ...d, code, source: "MANUAL", createdById: actorId } });
+      saved = await tx.client.create({ data: { ...d, code, source: "MANUAL", createdById: actorId, ownerId: opts.ownerId ?? actorId } });
     }
     await tx.auditLog.create({ data: { actorId, action: current ? "client.update" : "client.create", entity: "Client", entityId: saved.id, before: current ? { name: current.name, cnpj: current.cnpj, cpf: current.cpf } : undefined, after: { name: saved.name, code: saved.code } } });
     return { id: saved.id, code: saved.code, name: saved.name, warnings: p.warnings.filter((w) => !w.startsWith("Sem CNPJ/CPF")) };

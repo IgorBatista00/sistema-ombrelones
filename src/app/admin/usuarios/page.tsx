@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/misc";
 import { adminUsersView, commissionReport, getLevelMatrix } from "@/modules/admin-users/service";
 import { fmtCommission } from "@/modules/admin-users/commission";
 import { formatBRL } from "@/lib/money";
+import { db } from "@/lib/db";
+import { MENU } from "@/modules/admin/menu";
 import { AREAS, LEVELS, permissionsFor, type LevelKey } from "@/modules/admin-users/levels";
 import { LevelMatrixEditor, NewUserButton, UserRowActions } from "@/components/admin/users-manager";
 
@@ -23,7 +25,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const current = monthKey(new Date());
   const mes = /^\d{4}-\d{2}$/.test(sp.mes ?? "") && sp.mes! <= current ? sp.mes! : current;
   const report = aba === "comissoes" ? await commissionReport(new Date(`${mes}-01T00:00:00-03:00`), new Date(`${shiftMonth(mes, 1)}-01T00:00:00-03:00`)) : null;
-  const [users, matrix] = await Promise.all([adminUsersView(), getLevelMatrix()]);
+  const [users, matrix, markups] = await Promise.all([adminUsersView(), getLevelMatrix(), db.markupProfile.findMany({ orderBy: [{ position: "asc" }, { name: "asc" }], select: { id: true, name: true } })]);
+  const tabLabel = (h: string) => MENU.find((m) => m.href === h)?.label ?? h;
   const counts = Object.fromEntries(LEVELS.map((l) => [l.key, users.filter((u) => u.active && u.level === l.key).length]));
   const areasOf = (lv: string | null) => (lv === "ADM" ? "Acesso total ao painel" : lv ? permissionsFor(lv as LevelKey, matrix).map((a) => AREAS.find((x) => x.key === a)?.label).filter(Boolean).join(" · ") : "Escolha um nível em Editar");
   return (
@@ -74,10 +77,15 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               <tbody className="divide-y divide-line">{users.map((u) => (
                 <tr key={u.id} className={u.active ? "" : "text-muted"} data-user={u.email}>
                   <td className="px-4 py-3"><span className="font-medium">{u.name}</span>{u.id === me.id && <span className="ml-1 text-xs text-muted">(você)</span>}<span className="block text-xs text-muted">{u.email}{u.phone ? ` · ${u.phone}` : ""}</span></td>
-                  <td className="px-4 py-3">{u.level ? <strong className="font-medium">{u.levelLabel}</strong> : <Badge tone="warning">Sem nível</Badge>}<span className="block max-w-xs text-xs text-muted">{areasOf(u.level)}</span>{u.commissionBps != null && <span className="mt-1 block text-xs">Comissão: <strong className="font-medium">{fmtCommission(u.commissionBps)}</strong> sobre vendas</span>}</td>
+                  <td className="px-4 py-3">{u.level ? <strong className="font-medium">{u.levelLabel}</strong> : <Badge tone="warning">Sem nível</Badge>}<span className="block max-w-xs text-xs text-muted">{u.customAccess && u.level !== "ADM" ? u.permissions.map((a) => AREAS.find((x) => x.key === a)?.label).filter(Boolean).join(" · ") : areasOf(u.level)}</span>{u.commissionBps != null && <span className="mt-1 block text-xs">Comissão: <strong className="font-medium">{fmtCommission(u.commissionBps)}</strong> sobre vendas</span>}
+                    {u.level !== "ADM" && (u.customAccess || u.hiddenTabs.length > 0 || u.markupIds.length > 0) && <span className="mt-1 block max-w-xs text-xs text-muted">
+                      {u.customAccess && <Badge tone="warning">Acesso personalizado</Badge>}
+                      {u.hiddenTabs.length > 0 && <span className="block">Abas escondidas: {u.hiddenTabs.map(tabLabel).join(", ")}</span>}
+                      {u.markupIds.length > 0 && <span className="block">Markups: {u.markupIds.map((id) => markups.find((m) => m.id === id)?.name).filter(Boolean).join(", ")}</span>}
+                    </span>}</td>
                   <td className="px-4 py-3">{u.active ? <Badge tone="success">Ativo</Badge> : <Badge tone="neutral">Desativado</Badge>}{u.active && u.pendingPassword && <span className="mt-1 block text-xs text-warning">Ainda não criou a senha própria</span>}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-xs">{dt(u.lastLoginAt)}</td>
-                  <td className="px-4 py-3 text-right"><UserRowActions self={u.id === me.id} u={{ ...u, lastLoginAt: u.lastLoginAt?.toISOString() ?? null, createdAt: u.createdAt.toISOString() }} /></td>
+                  <td className="px-4 py-3 text-right"><UserRowActions self={u.id === me.id} matrix={matrix} markups={markups} u={{ ...u, lastLoginAt: u.lastLoginAt?.toISOString() ?? null, createdAt: u.createdAt.toISOString() }} /></td>
                 </tr>))}</tbody>
             </table>
           </div>

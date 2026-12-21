@@ -1,11 +1,12 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "@/lib/db";
 import { randomToken, sha256 } from "@/lib/crypto";
 import { AppError } from "@/lib/errors";
 import type { AdminPermission } from "@prisma/client";
+import { isHiddenPath } from "@/modules/admin/menu";
 
 export const SESSION_COOKIE = "b2b_session";
 const ttlDays = () => Number(process.env.SESSION_TTL_DAYS ?? 30);
@@ -107,5 +108,9 @@ export async function requireAdminPage(permission: AdminPermission | AdminPermis
   if (v.user.mustChangePassword) redirect("/trocar-senha");
   const need = Array.isArray(permission) ? permission : [permission];
   if (!need.some((p) => v.admin!.permissions.includes(p))) redirect("/admin/sem-acesso");
+  if (v.admin.hiddenTabs.length) {
+    const path = (await headers()).get("x-pathname") ?? "";
+    if (path && isHiddenPath(path, v.admin.hiddenTabs)) redirect("/admin/sem-acesso");
+  }
   return { ...v, user: v.user, admin: v.admin };
 }

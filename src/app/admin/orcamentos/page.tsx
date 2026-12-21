@@ -2,6 +2,7 @@ import { parseDocNumber } from "@/lib/doc-code";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { requireAdminPage } from "@/modules/auth/session";
+import { quoteWhere, scopeOf } from "@/modules/admin-users/scope";
 import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
 import { STATUS_LABEL, validUntil } from "@/modules/quotes/totals";
@@ -15,16 +16,16 @@ import { orderCategoryOptions } from "@/modules/quotes/categories";
 const TONE = { RASCUNHO: "neutral", EMITIDO: "warning", ENVIADO: "warning", APROVADO: "success", RECUSADO: "danger", EXPIRADO: "danger" } as const;
 
 export default async function Quotes({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; categoria?: string }> }) {
-  await requireAdminPage("ORDERS");
+  const scope = scopeOf(await requireAdminPage("ORDERS"));
   const sp = await searchParams;
-  const where: Prisma.QuoteWhereInput = {};
+  const where: Prisma.QuoteWhereInput = { AND: [quoteWhere(scope)] };
   if (sp.status && sp.status in STATUS_LABEL) where.status = sp.status as keyof typeof STATUS_LABEL;
   if (sp.categoria) where.category = sp.categoria === "sem" ? null : sp.categoria;
   const n = sp.q ? parseDocNumber(sp.q) : null;
   if (sp.q?.trim()) where.OR = [...(n ? [{ number: n }] : []), { clientSnapshot: { path: ["name"], string_contains: sp.q } }, { clientSnapshot: { path: ["name"], string_contains: sp.q.toUpperCase() } }, { code: { contains: sp.q.trim().toUpperCase() } }];
   const [quotes, all, cats] = await Promise.all([
     db.quote.findMany({ where, orderBy: { createdAt: "desc" }, take: 200, include: { _count: { select: { items: true } } } }),
-    db.quote.groupBy({ by: ["status"], _sum: { totalCents: true }, _count: true }),
+    db.quote.groupBy({ by: ["status"], where: quoteWhere(scope), _sum: { totalCents: true }, _count: true }),
     orderCategoryOptions(),
   ]);
   const g = (s: string[]) => all.filter((x) => s.includes(x.status));

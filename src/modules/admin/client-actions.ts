@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { AppError } from "@/lib/errors";
 import { requireAdmin } from "@/modules/auth/session";
+import { scopeOf } from "@/modules/admin-users/scope";
 import { deleteClient, saveClientManual } from "@/modules/clients/service";
 import { CLIENT_COLS, type ClientCol } from "@/modules/clients/rules";
 import { isValidCnpj, normalizeCnpj } from "@/modules/companies/cnpj";
@@ -9,8 +10,8 @@ import { getCnpjProvider } from "@/modules/integrations/cnpj";
 
 export async function deleteClientAction(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    const { user } = await requireAdmin("CUSTOMERS");
-    await deleteClient(user.id, String(id));
+    const v = await requireAdmin("CUSTOMERS");
+    await deleteClient(v.user.id, String(id), scopeOf(v));
     revalidatePath("/admin/clientes");
     return { ok: true };
   } catch (e) { if (e instanceof AppError) return { ok: false, error: e.message }; console.error(e); return { ok: false, error: "Erro inesperado. Tente novamente." }; }
@@ -20,12 +21,13 @@ type R<T> = { ok: true; data: T } | { ok: false; error: string };
 const fail = (e: unknown): { ok: false; error: string } => { if (e instanceof AppError) return { ok: false, error: e.message }; console.error(e); return { ok: false, error: "Erro inesperado. Tente novamente." }; };
 
 /** Cria (id vazio) ou atualiza um cliente do cadastro comercial. */
-export async function saveClientAction(id: string | null, input: Record<string, string>): Promise<R<{ id: string; code: string | null; name: string; warnings: string[] }>> {
+export async function saveClientAction(id: string | null, input: Record<string, string>, ownerId?: string | null): Promise<R<{ id: string; code: string | null; name: string; warnings: string[] }>> {
   try {
-    const { user } = await requireAdmin("CUSTOMERS");
+    const v = await requireAdmin("CUSTOMERS"); const { user } = v;
     const clean: Partial<Record<ClientCol, string>> = {};
     for (const [k, v] of Object.entries(input ?? {})) if (CLIENT_COLS.has(k) && typeof v === "string") clean[k as ClientCol] = v.slice(0, 2000);
-    const data = await saveClientManual(user.id, id ? String(id) : null, clean);
+    const scope = scopeOf(v);
+    const data = await saveClientManual(user.id, id ? String(id) : null, clean, { scope, ownerId: scope || ownerId === undefined ? undefined : ownerId ? String(ownerId) : null });
     revalidatePath("/admin/clientes");
     return { ok: true, data };
   } catch (e) { return fail(e); }

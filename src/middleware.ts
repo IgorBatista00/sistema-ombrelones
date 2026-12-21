@@ -9,6 +9,9 @@ export function middleware(req: NextRequest) {
     url.search = `?next=${encodeURIComponent(req.nextUrl.pathname)}`;
     return NextResponse.redirect(url);
   }
-  return NextResponse.next();
+  // repassa o caminho para o servidor conferir abas escondidas por usuário
+  const headers = new Headers(req.headers);
+  headers.set("x-pathname", req.nextUrl.pathname);
+  return NextResponse.next({ request: { headers } });
 }
 export const config = { matcher: ["/admin/:path*", "/minha-conta/:path*", "/orcamento/:path*"] };

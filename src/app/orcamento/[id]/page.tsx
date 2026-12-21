@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/modules/auth/session";
+import { assertQuote, scopeOf } from "@/modules/admin-users/scope";
 import { formatBRL } from "@/lib/money";
 import { STATUS_LABEL, installments, validUntil } from "@/modules/quotes/totals";
 import { sheetTotals } from "@/modules/quotes/sheet";
@@ -10,7 +11,9 @@ import { QuoteDocToolbar } from "@/components/admin/quote-doc-toolbar";
 
 // o título vira o nome sugerido do arquivo ao "Salvar como PDF"
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const q = await loadSheet((await params).id).catch(() => null);
+  const { id } = await params;
+  const ok = await requireAdmin("ORDERS").then((v) => assertQuote(scopeOf(v), id)).then(() => true, () => false);
+  const q = ok ? await loadSheet(id).catch(() => null) : null;
   const name = q ? `Orçamento ${q.code ?? ""}${q.client?.name ? ` - ${q.client.name}` : ""}`.trim() : "Orçamento";
   return { title: { absolute: name }, robots: { index: false, follow: false } };
 }
@@ -18,8 +21,10 @@ const d = (x: Date) => x.toLocaleDateString("pt-BR", { timeZone: "UTC" });
 
 /** Documento padronizado (A4), mesmo layout da edição — imprimir ou "Salvar como PDF" pelo navegador. */
 export default async function QuoteDocument({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin("ORDERS");
-  const [q, company] = await Promise.all([loadSheet((await params).id), companyHeader()]);
+  const v = await requireAdmin("ORDERS");
+  const { id } = await params;
+  try { await assertQuote(scopeOf(v), id); } catch { notFound(); }
+  const [q, company] = await Promise.all([loadSheet(id), companyHeader()]);
   if (!q) notFound();
   const t = sheetTotals(q);
   const issued = new Date(q.issuedAt + "T12:00:00Z");

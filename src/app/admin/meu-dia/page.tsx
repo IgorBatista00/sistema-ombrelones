@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireAdminPage } from "@/modules/auth/session";
+import { scopeOf } from "@/modules/admin-users/scope";
 import { purchaseOrdersForDay } from "@/modules/purchase-orders/service";
 import { mlShippingSummary } from "@/modules/mercadolivre/service";
 import { myDay } from "@/modules/admin/my-day";
@@ -57,11 +58,12 @@ function ItemsTable({ items, money }: { items: { code: string | null; name: stri
 }
 
 export default async function MyDay({ searchParams }: { searchParams: Promise<{ data?: string }> }) {
-  const { admin } = await requireAdminPage(["DASHBOARD", "ORDERS", "LOGISTICS", "FINANCE", "STOCK"]);
+  const v = await requireAdminPage(["DASHBOARD", "ORDERS", "LOGISTICS", "FINANCE", "STOCK"]);
+  const { admin } = v;
   const d = resolveDay((await searchParams).data);
   const canStock = admin.permissions.includes("STOCK");
   const canMlShip = ["LOGISTICS", "ORDERS"].some((p) => admin.permissions.includes(p as never));
-  const [m, po, mlShip] = await Promise.all([myDay(d.day, admin.permissions), canStock ? purchaseOrdersForDay(d.day) : null, canMlShip ? mlShippingSummary() : null]);
+  const [m, po, mlShip] = await Promise.all([myDay(d.day, admin.permissions, scopeOf(v)), canStock ? purchaseOrdersForDay(d.day) : null, canMlShip ? mlShippingSummary() : null]);
   const title = new Date(`${d.day}T12:00:00Z`).toLocaleDateString("pt-BR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const quoteTotal = m.quotes.rows.length;
   const dl = m.deliveries, toDeliverCount = dl.today.length + dl.late.length;

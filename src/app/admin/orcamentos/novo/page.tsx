@@ -4,13 +4,15 @@ import { clientOptions, quoteProductOptions } from "@/modules/quotes/service";
 import { companyHeader, newSheet } from "@/modules/quotes/sheet-data";
 import { getOrderCategories } from "@/modules/quotes/categories";
 import { QuoteEditor } from "@/components/admin/quote-editor";
-import { listProfiles } from "@/modules/pricing/profiles";
+import { profilesFor } from "@/modules/pricing/profiles";
+import { scopeOf } from "@/modules/admin-users/scope";
 import { OrderCategoriesButton } from "@/components/admin/order-categories";
 import { PageHead } from "@/components/admin/ui";
 
 /** Novo orçamento: primeiro escolhe a categoria interna do pedido; depois abre a folha já com ela. */
 export default async function NewQuote({ searchParams }: { searchParams: Promise<{ categoria?: string }> }) {
-  const { user } = await requireAdminPage("ORDERS");
+  const v = await requireAdminPage("ORDERS");
+  const { user } = v;
   const sp = await searchParams;
   const categories = await getOrderCategories();
   const chosen = sp.categoria === "sem" ? "" : categories.find((c) => c === sp.categoria);
@@ -31,6 +33,6 @@ export default async function NewQuote({ searchParams }: { searchParams: Promise
       </>
     );
   }
-  const [products, clients, company] = await Promise.all([quoteProductOptions(), clientOptions(), companyHeader()]);
-  return <QuoteEditor profiles={await listProfiles()} products={products} clients={clients} company={company} categories={categories} initial={newSheet(user.name, chosen)} />;
+  const [products, clients, company] = await Promise.all([quoteProductOptions(), clientOptions(scopeOf(v)), companyHeader()]);
+  return <QuoteEditor profiles={await profilesFor(v.admin)} products={products} clients={clients} company={company} categories={categories} initial={newSheet(user.name, chosen)} />;
 }

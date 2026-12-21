@@ -10,6 +10,7 @@ import { z } from "zod";
 import type { CompanyStatus, OpeningType, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
+import { assertCompany, assertOrder, scopeOf } from "@/modules/admin-users/scope";
 import { requireAdmin } from "@/modules/auth/session";
 import { proposeQuote, proposeQuoteSchema } from "@/modules/orders/service";
 import { transition } from "@/modules/orders/transition";
@@ -71,8 +72,9 @@ export async function logisticAction(_: ActionState, fd: FormData): Promise<Acti
 
 export async function cancelOrderAction(_: ActionState, fd: FormData): Promise<ActionState> {
   try {
-    const { user } = await requireAdmin("ORDERS");
+    const v = await requireAdmin("ORDERS"); const { user } = v;
     const orderId = String(fd.get("orderId"));
+    await assertOrder(scopeOf(v), orderId);
     const reason = z.string().trim().min(3, "Informe o motivo").parse(fd.get("reason"));
     await db.$transaction(async (tx) => {
       await transition(tx, orderId, "COMMERCIAL", "CANCELED", { type: "ADMIN", id: user.id }, reason);
@@ -89,8 +91,9 @@ export async function cancelOrderAction(_: ActionState, fd: FormData): Promise<A
 
 export async function setCompanyStatusAction(_: ActionState, fd: FormData): Promise<ActionState> {
   try {
-    const { user } = await requireAdmin("CUSTOMERS");
+    const v = await requireAdmin("CUSTOMERS"); const { user } = v;
     const id = String(fd.get("companyId"));
+    await assertCompany(scopeOf(v), id);
     const choice = z.enum(["ACTIVE", "ACTIVE_MANUAL", "BLOCKED", "UNDER_REVIEW"]).parse(fd.get("status"));
     const status = (choice === "ACTIVE_MANUAL" ? "ACTIVE" : choice) as CompanyStatus;
     const reason = (fd.get("reason") as string) || null;

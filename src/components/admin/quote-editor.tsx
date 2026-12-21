@@ -35,7 +35,7 @@ export function QuoteEditor({ initial, products, clients, company, categories = 
   // markup: sugere o dos produtos enquanto ninguém escolheu manualmente
   const [markupTouched, setMarkupTouched] = useState(!!initial.markupProfileId);
   const suggested = useMemo(() => suggestProfile(q.items.filter((i) => i.variantId).map((i) => ({ quantity: parseInt(i.quantity) || 0, profileId: products.find((p) => p.variantId === i.variantId)?.markupProfileId ?? null }))), [q.items, products]);
-  useEffect(() => { if (!markupTouched && suggested && suggested !== q.markupProfileId) setQ((s) => ({ ...s, markupProfileId: suggested })); }, [suggested, markupTouched, q.markupProfileId]);
+  useEffect(() => { if (!markupTouched && suggested && suggested !== q.markupProfileId && profiles.some((p) => p.id === suggested)) setQ((s) => ({ ...s, markupProfileId: suggested })); }, [suggested, markupTouched, q.markupProfileId, profiles]);
   const result = useMemo(() => {
     const prof = profiles.find((p) => p.id === q.markupProfileId); if (!prof) return null;
     const t = sheetTotals(q); const { revenue } = productRevenue({ totalCents: t.total, freightTerm: q.freightTerm, freightCents: t.freight });

@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { hashPassword, passwordSchema, verifyPassword } from "@/modules/auth/password";
 import { commissionField, commissionOf, saleBelongsTo } from "./commission";
-import { DEFAULT_MATRIX, LEVELS, guardChange, levelLabel, matrixError, normalizeMatrix, permissionsFor, type LevelKey, type LevelMatrix } from "./levels";
+import { MENU } from "@/modules/admin/menu";
+import { ADM_ONLY, AREAS, DEFAULT_MATRIX, LEVELS, guardChange, levelLabel, matrixError, normalizeMatrix, permissionsFor, type LevelKey, type LevelMatrix } from "./levels";
 
 type Tx = Prisma.TransactionClient;
 const KEY = "access-levels";
@@ -26,7 +27,7 @@ export async function saveLevelMatrix(actorId: string, raw: unknown) {
     await tx.setting.upsert({ where: { key: KEY }, create: { key: KEY, value: m, updatedBy: actorId }, update: { value: m, updatedBy: actorId } });
     let changed = 0;
     for (const lv of Object.keys(m) as (keyof LevelMatrix)[]) {
-      const r = await tx.adminUser.updateMany({ where: { level: lv }, data: { permissions: permissionsFor(lv, m) as AdminPermission[] } });
+      const r = await tx.adminUser.updateMany({ where: { level: lv, customAccess: false }, data: { permissions: permissionsFor(lv, m) as AdminPermission[] } });
       changed += r.count;
     }
     await tx.auditLog.create({ data: { actorId, action: "access_levels.update", entity: "Setting", entityId: KEY, before, after: m } });
@@ -68,7 +69,16 @@ export const updateUserSchema = z.object({
   phone: z.string().trim().max(30).optional().transform((v) => v || null),
   level: levelEnum,
   commission: commissionField,
+  // acesso só desta pessoa (opcional): áreas próprias, abas escondidas e markups liberados
+  customAccess: z.boolean().optional().default(false),
+  permissions: z.array(z.string()).optional().default([]),
+  hiddenTabs: z.array(z.string()).optional().default([]),
+  markupIds: z.array(z.string()).optional().default([]),
 });
+
+/** Áreas válidas para a pessoa: Adm tem tudo; os demais nunca recebem as exclusivas do Adm. */
+const cleanAreas = (list: string[]) => AREAS.map((a) => a.key).filter((k) => list.includes(k) && !ADM_ONLY.includes(k));
+const cleanTabs = (list: string[]) => MENU.map((m) => m.href).filter((h) => list.includes(h) && h !== "/admin/usuarios");
 
 export async function updateAdminUser(actorId: string, userId: string, input: unknown) {
   const p = updateUserSchema.safeParse(input);
@@ -80,9 +90,14 @@ export async function updateAdminUser(actorId: string, userId: string, input: un
     const err = guardChange({ actorId, targetId: userId, targetLevel: u.adminRole.level, targetActive: u.isActive, nextLevel: f.level, nextActive: u.isActive, activeAdmCount: await activeAdmCount(tx) });
     if (err) throw new AppError("FORBIDDEN", err, 409);
     const m = await getLevelMatrix(tx);
+    const custom = f.level !== "ADM" && f.customAccess;
+    const perms = custom ? cleanAreas(f.permissions) : permissionsFor(f.level, m);
+    if (custom && perms.length === 0) throw new AppError("VALIDATION", "Marque pelo menos uma área para esta pessoa.", 422);
+    const markupIds = f.markupIds.length ? (await tx.markupProfile.findMany({ where: { id: { in: f.markupIds } }, select: { id: true } })).map((x) => x.id) : [];
+    const hiddenTabs = f.level === "ADM" ? [] : cleanTabs(f.hiddenTabs);
     await tx.user.update({ where: { id: userId }, data: { name: f.name, phone: f.phone } });
-    await tx.adminUser.update({ where: { userId }, data: { level: f.level, permissions: permissionsFor(f.level, m) as AdminPermission[], commissionBps: f.commission } });
-    await tx.auditLog.create({ data: { actorId, action: "admin_user.update", entity: "User", entityId: userId, before: { name: u.name, level: u.adminRole.level, commissionBps: u.adminRole.commissionBps }, after: { name: f.name, level: f.level, commissionBps: f.commission } } });
+    await tx.adminUser.update({ where: { userId }, data: { level: f.level, permissions: perms as AdminPermission[], commissionBps: f.commission, customAccess: custom, hiddenTabs, markupIds } });
+    await tx.auditLog.create({ data: { actorId, action: "admin_user.update", entity: "User", entityId: userId, before: { name: u.name, level: u.adminRole.level, commissionBps: u.adminRole.commissionBps }, after: { name: f.name, level: f.level, commissionBps: f.commission, customAccess: custom, permissions: perms, hiddenTabs, markupIds } } });
   });
 }
 
@@ -139,6 +154,7 @@ export async function adminUsersView() {
   return rows.sort((a, b) => order(a) - order(b) || a.user.name.localeCompare(b.user.name, "pt-BR")).map((r) => ({
     id: r.user.id, name: r.user.name, email: r.user.email, phone: r.user.phone, active: r.user.isActive, lastLoginAt: r.user.lastLoginAt, createdAt: r.user.createdAt,
     pendingPassword: r.user.mustChangePassword, level: r.level, levelLabel: levelLabel(r.level), commissionBps: r.commissionBps,
+    customAccess: r.customAccess, permissions: r.permissions as string[], hiddenTabs: r.hiddenTabs, markupIds: r.markupIds,
   }));
 }
 

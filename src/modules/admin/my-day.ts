@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { orderWhere, quoteWhere, saleWhere, type SalesScope } from "@/modules/admin-users/scope";
 import { dayRange } from "@/modules/quotes/funnel";
 import { aggregateItems, deliveryTarget, type DayItem } from "./my-day-rules";
 import { billingPending } from "@/modules/finance/billing";
@@ -8,23 +9,23 @@ import { rollDeliveries } from "@/modules/deliveries/service";
 type Perm = "ORDERS" | "LOGISTICS" | "FINANCE";
 
 /** Tudo do dia escolhido (fuso de Brasília). Cada bloco só é carregado para quem tem a permissão da área. */
-export async function myDay(day: string, perms: string[]) {
+export async function myDay(day: string, perms: string[], scope: SalesScope = null) {
   const can = (p: Perm) => perms.includes(p);
   const range = dayRange(day, day)!; // { gte: 00:00, lt: 24:00 } em Brasília
   if (can("LOGISTICS")) await rollDeliveries().catch((e) => console.error("reprogramação de entregas", e)); // não entregues ontem → envio de hoje
 
   const [sales, siteOrders, quotes, deliveries, receivables, expenses, overdue, undated, mlItems, mlReceipts, mlConn] = await Promise.all([
     can("ORDERS") || can("FINANCE")
-      ? db.sale.findMany({ where: { status: "ATIVA", closedAt: range }, orderBy: { closedAt: "asc" },
+      ? db.sale.findMany({ where: { status: "ATIVA", closedAt: range, ...saleWhere(scope) }, orderBy: { closedAt: "asc" },
           select: { id: true, code: true, clientName: true, totalCents: true, category: true, paymentTerms: true, seller: true, quoteId: true, closedAt: true,
             quote: { select: { items: { orderBy: { position: "asc" }, select: { code: true, name: true, quantity: true, totalCents: true, measures: true, finish: true } } } } } })
       : [],
     can("ORDERS")
-      ? db.order.findMany({ where: { payments: { some: { status: "PAID", paidAt: range } } }, orderBy: { createdAt: "asc" },
+      ? db.order.findMany({ where: { payments: { some: { status: "PAID", paidAt: range } }, ...(await orderWhere(scope)) }, orderBy: { createdAt: "asc" },
           select: { id: true, code: true, totalCents: true, subtotalCents: true, companySnapshot: true, items: { select: { sku: true, productName: true, variantName: true, quantity: true, totalCents: true } } } })
       : [],
     can("ORDERS")
-      ? db.quote.findMany({ where: { createdAt: range }, orderBy: { createdAt: "asc" }, select: { id: true, code: true, status: true, totalCents: true, category: true, clientSnapshot: true, createdAt: true, _count: { select: { items: true } } } })
+      ? db.quote.findMany({ where: { createdAt: range, ...quoteWhere(scope) }, orderBy: { createdAt: "asc" }, select: { id: true, code: true, status: true, totalCents: true, category: true, clientSnapshot: true, createdAt: true, _count: { select: { items: true } } } })
       : [],
     can("LOGISTICS")
       ? db.delivery.findMany({

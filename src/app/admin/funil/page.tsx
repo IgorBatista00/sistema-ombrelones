@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireAdminPage } from "@/modules/auth/session";
+import { scopeOf } from "@/modules/admin-users/scope";
 import { funnelCards, funnelFilterSchema } from "@/modules/quotes/service";
 import { PageHead } from "@/components/admin/ui";
 import { Button } from "@/components/ui/button";
@@ -11,9 +12,9 @@ import { PERIOD_LABEL, periodRange, type FunnelPeriod } from "@/modules/quotes/f
 export const metadata = { title: "Funil de orçamentos" };
 
 export default async function Funnel({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await requireAdminPage("ORDERS");
+  const scope = scopeOf(await requireAdminPage("ORDERS"));
   const f = funnelFilterSchema.parse(await searchParams);
-  const [cards, cats] = await Promise.all([funnelCards(f), orderCategoryOptions()]);
+  const [cards, cats] = await Promise.all([funnelCards(f, scope), orderCategoryOptions()]);
   const filtered = !!(f.q || f.criadoDe || f.criadoAte || f.fechadoDe || f.fechadoAte || f.categoria || (f.periodo && f.periodo !== "total"));
   const manualDates = !!(f.criadoDe || f.criadoAte || f.fechadoDe || f.fechadoAte);
   const period: FunnelPeriod = f.periodo ?? (manualDates ? ("" as FunnelPeriod) : "total");

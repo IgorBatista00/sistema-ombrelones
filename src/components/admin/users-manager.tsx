@@ -2,10 +2,12 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { createAdminUserAction, resetAdminUserPasswordAction, saveLevelMatrixAction, setAdminUserActiveAction, updateAdminUserAction } from "@/modules/admin/user-actions";
-import { ADM_ONLY, AREAS, LEVELS, generateTempPassword, type AreaKey, type LevelMatrix } from "@/modules/admin-users/levels";
+import { ADM_ONLY, AREAS, LEVELS, generateTempPassword, permissionsFor, type AreaKey, type LevelKey, type LevelMatrix } from "@/modules/admin-users/levels";
+import { MENU, MENU_GROUPS } from "@/modules/admin/menu";
 import { parseCommission } from "@/modules/admin-users/commission";
 
-type U = { id: string; name: string; email: string; phone: string | null; active: boolean; lastLoginAt: string | null; createdAt: string; pendingPassword: boolean; level: string | null; levelLabel: string; commissionBps: number | null };
+type U = { id: string; name: string; email: string; phone: string | null; active: boolean; lastLoginAt: string | null; createdAt: string; pendingPassword: boolean; level: string | null; levelLabel: string; commissionBps: number | null; customAccess: boolean; permissions: string[]; hiddenTabs: string[]; markupIds: string[] };
+export type MarkupOpt = { id: string; name: string };
 const inp = "mt-1 h-10 w-full rounded border border-line px-2";
 const btn = "inline-flex h-9 items-center whitespace-nowrap rounded px-4 text-sm";
 
@@ -24,6 +26,39 @@ function CommissionField({ value, onChange, level }: { value: string; onChange: 
       <span className="mt-1 flex items-center gap-2"><input className="h-10 w-28 rounded border border-line px-2 text-right tabular-nums" inputMode="decimal" placeholder="ex.: 3" value={value} onChange={(e) => onChange(e.target.value)} data-commission /><span>%</span></span>
       <span className="mt-1 block">{n != null && Number.isFinite(n) && n > 0 ? `Exemplo: venda de R$ 10.000,00 → comissão de ${n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}. ` : ""}Calculada sobre o valor total das vendas fechadas em que esta pessoa é o vendedor. Deixe vazio para quem não recebe comissão.</span>
     </label>
+  );
+}
+type Access = { customAccess: boolean; permissions: string[]; hiddenTabs: string[]; markupIds: string[] };
+/** Acesso só desta pessoa: áreas (ou as do nível), abas do menu e markups que pode usar nos orçamentos. */
+function AccessEditor({ level, matrix, markups, value, onChange }: { level: string; matrix: LevelMatrix; markups: MarkupOpt[]; value: Access; onChange: (v: Access) => void }) {
+  if (!level || level === "ADM") return <p className="mt-3 rounded border border-line bg-ink/[0.02] p-3 text-xs text-muted">O Adm sempre acessa todas as abas e todos os markups.</p>;
+  const perms = value.customAccess ? value.permissions : permissionsFor(level as LevelKey, matrix);
+  const can = (m: (typeof MENU)[number]) => (Array.isArray(m.perm) ? m.perm : [m.perm]).some((p) => perms.includes(p));
+  const tabs = MENU.filter(can).filter((m) => m.href !== "/admin/usuarios");
+  const tog = (list: string[], k: string) => (list.includes(k) ? list.filter((x) => x !== k) : [...list, k]);
+  const box = "flex items-start gap-2 rounded px-2 py-1.5 text-sm hover:bg-ink/[0.03]";
+  return (
+    <div className="mt-4 rounded border border-line p-3" data-access-editor>
+      <p className="text-sm font-medium">Acesso desta pessoa</p>
+      <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={value.customAccess} onChange={(e) => onChange({ ...value, customAccess: e.target.checked, permissions: e.target.checked && !value.permissions.length ? permissionsFor(level as LevelKey, matrix) : value.permissions })} data-custom-access /> Escolher as áreas só para esta pessoa</label>
+      <p className="ml-6 text-xs text-muted">{value.customAccess ? "Mudanças no nível de acesso não alteram mais esta pessoa." : `Segue as áreas do nível ${LEVELS.find((l) => l.key === level)?.label}.`}</p>
+      {value.customAccess && (
+        <div className="mt-2 grid gap-0.5 sm:grid-cols-2">{AREAS.filter((a) => !ADM_ONLY.includes(a.key)).map((a) => (
+          <label key={a.key} className={box}><input type="checkbox" className="mt-0.5" checked={value.permissions.includes(a.key)} onChange={() => onChange({ ...value, permissions: tog(value.permissions, a.key) })} data-area-check={a.key} /><span>{a.label}</span></label>))}</div>
+      )}
+      <p className="mt-3 text-xs font-medium uppercase tracking-label text-muted">Abas no menu</p>
+      {tabs.length ? (
+        <div className="mt-1 grid gap-0.5 sm:grid-cols-2">{MENU_GROUPS.flatMap((g) => tabs.filter((t) => t.group === g)).map((t) => (
+          <label key={t.href} className={box}><input type="checkbox" className="mt-0.5" checked={!value.hiddenTabs.includes(t.href)} onChange={() => onChange({ ...value, hiddenTabs: tog(value.hiddenTabs, t.href) })} data-tab-check={t.href} /><span>{t.label} <span className="text-xs text-muted">· {t.group}</span></span></label>))}</div>
+      ) : <p className="mt-1 text-xs text-muted">Marque pelo menos uma área.</p>}
+      <p className="mt-1 text-xs text-muted">Desmarque para esconder a aba. Ela some do menu e o endereço também fica bloqueado.</p>
+      {markups.length > 0 && <>
+        <p className="mt-3 text-xs font-medium uppercase tracking-label text-muted">Markups que pode usar nos orçamentos</p>
+        <div className="mt-1 grid gap-0.5 sm:grid-cols-2">{markups.map((mk) => (
+          <label key={mk.id} className={box}><input type="checkbox" className="mt-0.5" checked={value.markupIds.includes(mk.id)} onChange={() => onChange({ ...value, markupIds: tog(value.markupIds, mk.id) })} data-markup-check={mk.name} /><span>{mk.name}</span></label>))}</div>
+        <p className="mt-1 text-xs text-muted">{value.markupIds.length ? `${value.markupIds.length} markup(s) liberado(s).` : "Nenhum marcado = pode usar todos."}</p>
+      </>}
+    </div>
   );
 }
 const Err = ({ e }: { e: string | null }) => (e ? <p className="mt-3 rounded border border-danger/40 bg-danger/5 p-2 text-sm text-danger" role="alert">{e}</p> : null);
@@ -97,7 +132,9 @@ export function NewUserButton() {
   );
 }
 
-export function UserRowActions({ u, self }: { u: U; self: boolean }) {
+export function UserRowActions({ u, self, matrix, markups }: { u: U; self: boolean; matrix: LevelMatrix; markups: MarkupOpt[] }) {
+  const accessOf = (x: U): Access => ({ customAccess: x.customAccess, permissions: x.permissions, hiddenTabs: x.hiddenTabs, markupIds: x.markupIds });
+  const [acc, setAcc] = useState<Access>(accessOf(u));
   const [open, setOpen] = useState<null | "edit" | "pwd" | "toggle">(null);
   const [f, setF] = useState({ name: u.name, phone: u.phone ?? "", level: u.level ?? "", commission: bpsToInput(u.commissionBps) });
   const [pwd, setPwd] = useState("");
@@ -106,7 +143,7 @@ export function UserRowActions({ u, self }: { u: U; self: boolean }) {
   const close = () => { setOpen(null); setShown(null); setErr(null); };
   return (
     <span className="inline-flex flex-wrap justify-end gap-1">
-      <button className={`${btn} border border-line hover:bg-ink/5`} onClick={() => { setF({ name: u.name, phone: u.phone ?? "", level: u.level ?? "", commission: bpsToInput(u.commissionBps) }); setOpen("edit"); }} data-edit-user={u.email}>Editar</button>
+      <button className={`${btn} border border-line hover:bg-ink/5`} onClick={() => { setF({ name: u.name, phone: u.phone ?? "", level: u.level ?? "", commission: bpsToInput(u.commissionBps) }); setAcc(accessOf(u)); setOpen("edit"); }} data-edit-user={u.email}>Editar</button>
       {!self && u.active && <button className={`${btn} hover:bg-ink/5`} onClick={() => { setPwd(generateTempPassword()); setOpen("pwd"); }} data-reset-user={u.email}>Nova senha provisória</button>}
       {!self && <button className={`${btn} ${u.active ? "text-danger hover:bg-danger/5" : "hover:bg-ink/5"}`} onClick={() => setOpen("toggle")} data-toggle-user={u.email}>{u.active ? "Desativar" : "Reativar"}</button>}
       {open === "edit" && (
@@ -118,10 +155,11 @@ export function UserRowActions({ u, self }: { u: U; self: boolean }) {
           </div>
           <LevelPicker value={f.level} onChange={(level) => setF({ ...f, level })} />
           <CommissionField value={f.commission} level={f.level} onChange={(commission) => setF({ ...f, commission })} />
+          {!self && <AccessEditor level={f.level} matrix={matrix} markups={markups} value={acc} onChange={setAcc} />}
           {self && <p className="mt-2 text-xs text-muted">Este é o seu usuário: o seu próprio nível Adm só pode ser alterado por outro Adm.</p>}
           <Err e={err} />
           <div className="mt-4 flex justify-end gap-2"><button className={`${btn} hover:bg-ink/5`} onClick={close}>Cancelar</button>
-            <button className={`${btn} bg-accent text-accent-ink`} disabled={pending} onClick={() => go(() => updateAdminUserAction(u.id, f), close)}>{pending ? "Salvando…" : "Salvar"}</button></div>
+            <button className={`${btn} bg-accent text-accent-ink`} disabled={pending} onClick={() => go(() => updateAdminUserAction(u.id, { ...f, ...(self ? accessOf(u) : acc) }), close)}>{pending ? "Salvando…" : "Salvar"}</button></div>
         </Dialog>
       )}
       {open === "pwd" && (

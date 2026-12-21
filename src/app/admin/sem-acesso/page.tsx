@@ -9,7 +9,7 @@ export const metadata = { title: "Sem acesso" };
 export default async function NoAccess() {
   const v = await getViewer();
   if (!v.user || !v.admin) redirect("/entrar?next=/admin");
-  const home = homeFor(v.admin.permissions);
+  const home = homeFor(v.admin.permissions, v.admin.hiddenTabs);
   return (
     <div className="card mx-auto mt-10 max-w-lg p-8 text-center">
       <h1 className="font-sans text-xl font-medium">Esta área não faz parte do seu acesso</h1>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdminPage } from "@/modules/auth/session";
+import { assertOrder, scopeOf } from "@/modules/admin-users/scope";
 import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
 import { formatCnpj } from "@/modules/companies/cnpj";
@@ -12,9 +13,11 @@ import { Input } from "@/components/ui/field";
 import { Notice } from "@/components/ui/misc";
 
 export default async function OrderAdmin({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdminPage("ORDERS");
+  const scope = scopeOf(await requireAdminPage("ORDERS"));
+  const { id } = await params;
+  try { await assertOrder(scope, id); } catch { notFound(); }
   const order = await db.order.findUnique({
-    where: { id: (await params).id },
+    where: { id },
     include: { items: true, company: true, shippingQuote: true, payments: { orderBy: { createdAt: "desc" } }, shipments: true, history: { orderBy: { createdAt: "desc" } }, fiscalDocs: true },
   });
   if (!order) notFound();

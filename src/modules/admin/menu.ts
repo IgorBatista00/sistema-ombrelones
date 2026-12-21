@@ -47,14 +47,18 @@ export type MenuItem = { href: string; label: string; group: MenuGroup; icon: Me
 const can = (perms: readonly string[]) => (m: (typeof MENU)[number]) => (Array.isArray(m.perm) ? m.perm : [m.perm]).some((p) => perms.includes(p));
 
 /** Itens liberados, na ordem do menu (setor por setor). */
-export const allowedMenu = (perms: readonly string[]): MenuItem[] =>
-  MENU.filter(can(perms)).map(({ href, label, group, icon }) => ({ href, label, group, icon }));
+export const allowedMenu = (perms: readonly string[], hidden: readonly string[] = []): MenuItem[] =>
+  MENU.filter(can(perms)).filter((m) => !hidden.includes(m.href)).map(({ href, label, group, icon }) => ({ href, label, group, icon }));
 
 /** Itens liberados agrupados por setor; setores sem nenhum item liberado não aparecem. */
-export const allowedMenuGroups = (perms: readonly string[]) => {
-  const items = allowedMenu(perms);
+export const allowedMenuGroups = (perms: readonly string[], hidden: readonly string[] = []) => {
+  const items = allowedMenu(perms, hidden);
   return MENU_GROUPS.map((g) => ({ label: g, items: items.filter((i) => i.group === g) })).filter((g) => g.items.length > 0);
 };
 
 /** Primeira página que a pessoa pode abrir (destino depois do login). */
-export const homeFor = (perms: readonly string[]) => allowedMenu(perms)[0]?.href ?? "/admin/sem-acesso";
+export const homeFor = (perms: readonly string[], hidden: readonly string[] = []) => allowedMenu(perms, hidden)[0]?.href ?? "/admin/sem-acesso";
+
+/** A aba (página) está escondida para a pessoa? "/admin" (Dashboard) só bate exato; as demais valem para as subpáginas. */
+export const isHiddenPath = (path: string, hidden: readonly string[]) =>
+  hidden.some((h) => (h === "/admin" ? path === "/admin" : path === h || path.startsWith(h + "/")));

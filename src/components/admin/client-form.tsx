@@ -18,7 +18,9 @@ const maskCep = (v: string) => v.replace(/\D/g, "").slice(0, 8).replace(/(\d{5})
 const maskPhone = (v: string) => { const d = v.replace(/\D/g, "").slice(0, 11); return d.length > 10 ? d.replace(/(\d{2})(\d{5})(\d{0,4})/, "($1) $2-$3") : d.length > 6 ? d.replace(/(\d{2})(\d{4})(\d{0,4})/, "($1) $2-$3") : d.length > 2 ? d.replace(/(\d{2})(\d+)/, "($1) $2") : d; };
 
 /** Botão "Novo cliente" (sem id) ou "Editar" (com id + valores) — abre o formulário de cadastro. */
-export function ClientFormButton({ id, initial, label, variant = "primary" }: { id?: string; initial?: ClientFormValues; label?: string; variant?: "primary" | "link" }) {
+export type SellerOpt = { id: string; name: string };
+export function ClientFormButton({ id, initial, label, variant = "primary", sellers, ownerId }: { id?: string; initial?: ClientFormValues; label?: string; variant?: "primary" | "link"; sellers?: SellerOpt[]; ownerId?: string | null }) {
+  const [owner, setOwner] = useState(ownerId ?? "");
   const [open, setOpen] = useState(false);
   const [f, setF] = useState<Record<K, string>>(empty);
   const [msg, setMsg] = useState<{ tone: "success" | "danger" | "warning"; text: string } | null>(null);
@@ -26,7 +28,7 @@ export function ClientFormButton({ id, initial, label, variant = "primary" }: { 
   const router = useRouter();
   const edit = !!id;
 
-  const openForm = () => { setF({ ...empty(), ...Object.fromEntries(Object.entries(initial ?? {}).map(([k, v]) => [k, v ?? ""])) }); setMsg(null); setOpen(true); };
+  const openForm = () => { setOwner(ownerId ?? ""); setF({ ...empty(), ...Object.fromEntries(Object.entries(initial ?? {}).map(([k, v]) => [k, v ?? ""])) }); setMsg(null); setOpen(true); };
   useEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -53,7 +55,7 @@ export function ClientFormButton({ id, initial, label, variant = "primary" }: { 
     start(async () => {
       setMsg(null);
       const payload = { ...f, ...(pj ? { cpf: "" } : { cnpj: "", nome_fantasia: "" }) };
-      const r = await saveClientAction(id ?? null, payload);
+      const r = await saveClientAction(id ?? null, payload, sellers ? owner || null : undefined);
       if (!r.ok) { setMsg({ tone: "danger", text: r.error }); return; }
       router.refresh();
       setOpen(false);
@@ -126,6 +128,8 @@ export function ClientFormButton({ id, initial, label, variant = "primary" }: { 
                 </div>
               </fieldset>
 
+              {sellers && <Field label="Vendedor responsável" htmlFor="cf-owner" hint="O usuário Comercial só vê os clientes dos quais é responsável.">
+                <Select id="cf-owner" className="h-10" value={owner} onChange={(e) => setOwner(e.target.value)} data-client-owner><option value="">{edit ? "— sem responsável —" : "Eu mesmo"}</option>{sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>}
               <Field label="Observações internas" htmlFor="cf-notes"><Textarea id="cf-notes" value={f.observacoes} onChange={set("observacoes")} maxLength={2000} rows={3} /></Field>
               {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
             </div>

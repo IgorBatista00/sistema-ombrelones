@@ -68,3 +68,10 @@ export async function setProductsProfile(actorId: string, productIds: string[], 
     return { profileId, updated: before.length };
   });
 }
+
+/** Markups que a pessoa pode escolher no orçamento (lista vazia = todos; o markup já salvo no orçamento continua visível). */
+export async function profilesFor(admin: { level: string | null; markupIds: string[] }, keep?: string | null) {
+  const all = await listProfiles();
+  if (admin.level === "ADM" || !admin.markupIds.length) return all;
+  return all.filter((p) => admin.markupIds.includes(p.id) || p.id === keep);
+}

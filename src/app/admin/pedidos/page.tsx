@@ -3,6 +3,7 @@ import { expireReservationsIfDue } from "@/modules/orders/expire-lazy";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { requireAdminPage } from "@/modules/auth/session";
+import { orderWhere, scopeOf } from "@/modules/admin-users/scope";
 import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
 import { LABELS } from "@/modules/orders/state";
@@ -14,11 +15,11 @@ import { Button } from "@/components/ui/button";
 type SP = { q?: string; comercial?: string; financeiro?: string; logistico?: string; fiscal?: string; pagina?: string };
 
 export default async function OrdersAdmin({ searchParams }: { searchParams: Promise<SP> }) {
-  await requireAdminPage("ORDERS");
+  const scope = scopeOf(await requireAdminPage("ORDERS"));
   await expireReservationsIfDue();
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.pagina) || 1);
-  const where: Prisma.OrderWhereInput = {};
+  const where: Prisma.OrderWhereInput = { AND: [await orderWhere(scope)] };
   if (sp.q) {
     const n = parseDocNumber(sp.q);
     const digits = sp.q.replace(/[^0-9A-Za-z]/g, "").toUpperCase();
