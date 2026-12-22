@@ -30,7 +30,7 @@ function MoneyInput({ cents, onCommit, label, placeholder }: { cents: number | n
   const [v, setV] = useState(cents == null ? "" : num(cents));
   useEffect(() => setV(cents == null ? "" : num(cents)), [cents]);
   return (
-    <span className="relative inline-flex w-full min-w-[110px] max-w-[150px] items-center">
+    <span className="relative inline-flex w-full min-w-[96px] max-w-[130px] items-center">
       <span className="pointer-events-none absolute left-2 text-xs text-muted">R$</span>
       <input inputMode="decimal" aria-label={label} placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value)}
         onBlur={() => onCommit(parseMoney(v))} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
@@ -69,7 +69,7 @@ function IpiInput({ value, label, onSave }: { value: number | undefined; label: 
   };
   return (
     <span className="inline-flex flex-col items-end">
-      <span className="relative inline-flex w-20 items-center">
+      <span className="relative inline-flex w-[68px] items-center">
         <input inputMode="decimal" aria-label={label} value={v} placeholder="0" onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} data-sim-ipi
           className={`h-9 w-full rounded border bg-surface pl-2 pr-6 text-right text-sm tabular-nums focus:outline-none ${st === "err" ? "border-danger" : "border-line focus:border-ink"}`} />
         <span className="pointer-events-none absolute right-2 text-xs text-muted">%</span>
@@ -87,8 +87,8 @@ function CostCell({ r, cost, tag, simulated, onCommit }: { r: SimRow; cost: numb
       <p className="mt-0.5 text-[11px]"><span className="text-warning">custo simulado</span> · <button type="button" className="link" onClick={() => { onCommit(null); setEdit(false); }}>voltar ao do sistema</button></p></div>
   );
   return (
-    <div className="tabular-nums">{cost != null ? <span className="font-medium">{brl(cost)}</span> : <span className="text-danger">sem custo no sistema</span>}
-      <p className="text-[11px] text-muted">{tag ?? "cadastre o custo no Estoque ou no produto"} · <button type="button" className="link" onClick={() => setEdit(true)} data-sim-cost-edit>simular outro</button></p></div>
+    <div className="min-w-[110px] max-w-[150px] tabular-nums">{cost != null ? <span className="font-medium">{brl(cost)}</span> : <span className="text-danger">sem custo no sistema</span>}
+      <p className="text-[11px] leading-snug text-muted">{tag ?? "cadastre o custo no Estoque ou no produto"} · <button type="button" className="link" onClick={() => setEdit(true)} data-sim-cost-edit>simular outro</button></p></div>
   );
 }
 
@@ -255,26 +255,26 @@ export function LojistaSimulator({ rows, categories, kits: savedKits, ipi: saved
       <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm" data-sim-table>
           <thead className="border-b border-line text-[11px] uppercase tracking-label text-muted">
-            <tr>{["Foto", "Produto", "Custo do produto (R$)", "Preço do site", "Preço de venda", "IPI (%)", "Total p/ cliente (com IPI)", "Imposto + taxas", "Lucro", "Margem", `Preço p/ ${pct(target)}`].map((h) => <th key={h} className="whitespace-nowrap px-3 py-3 font-normal">{h}</th>)}</tr>
+            <tr>{["Foto", "Produto", "Custo (R$)", "Preço do site", "Preço de venda", "IPI", "Total cliente (c/ IPI)", "Imposto + taxas", "Lucro", "Margem", `Preço p/ ${pct(target)}`].map((h) => <th key={h} className="px-2 py-3 align-bottom font-normal leading-tight">{h}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-line">
             {calc.map(({ r, cost, price, ipiPct, tot, m, suggested }) => {
               const tone = !m ? "" : m.profitCents < 0 ? "text-danger" : m.marginPct < target ? "text-warning" : "text-success";
               return (
                 <tr key={r.id} data-sim-row={r.sku}>
-                  <td className="px-3 py-2"><span className="block h-12 w-12 overflow-hidden rounded border border-line bg-white">{r.image && <img src={r.image} alt="" className="h-full w-full object-contain" loading="lazy" />}</span></td>
-                  <td className="min-w-[200px] max-w-[300px] px-3 py-2"><p className="font-medium leading-snug">{r.name}</p><p className="text-xs text-muted">{[r.code, r.variant, r.category].filter(Boolean).join(" · ")}</p></td>
-                  <td className="px-3 py-2" data-stack="1"><CostCell r={r} cost={cost ?? null} tag={costTag(r)} simulated={s.costs[r.id] != null}
+                  <td className="px-2 py-2"><span className="block h-10 w-10 overflow-hidden rounded border border-line bg-white">{r.image && <img src={r.image} alt="" className="h-full w-full object-contain" loading="lazy" />}</span></td>
+                  <td className="min-w-[140px] max-w-[240px] px-2 py-2"><p className="font-medium leading-snug">{r.name}</p><p className="text-xs text-muted">{[r.code, r.variant, r.category].filter(Boolean).join(" · ")}</p></td>
+                  <td className="px-2 py-2" data-stack="1"><CostCell r={r} cost={cost ?? null} tag={costTag(r)} simulated={s.costs[r.id] != null}
                     onCommit={(c) => setCost(r.id, c != null && c !== (s.costSource === "medio" ? r.avgCostCents ?? r.costFinalCents : r.costFinalCents ?? r.avgCostCents) ? c : null)} /></td>
-                  <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted">{brl(r.sitePriceCents)}</td>
-                  <td className="px-3 py-2" data-stack="1"><MoneyInput cents={price ?? null} label={`Preço de venda de ${r.name}`} placeholder="preço" onCommit={(c) => setPrice(r.id, c != null && c !== r.sitePriceCents ? c : null)} />
+                  <td className="whitespace-nowrap px-2 py-2 tabular-nums text-muted">{brl(r.sitePriceCents)}</td>
+                  <td className="px-2 py-2" data-stack="1"><MoneyInput cents={price ?? null} label={`Preço de venda de ${r.name}`} placeholder="preço" onCommit={(c) => setPrice(r.id, c != null && c !== r.sitePriceCents ? c : null)} />
                     {s.prices[r.id] != null && <p className="mt-0.5 text-[11px] text-warning">simulado</p>}</td>
-                  <td className="px-3 py-2 text-right"><IpiInput value={ipi[r.productId]} label={`IPI de ${r.name}`} onSave={(v) => saveIpi(r.productId, v)} /></td>
-                  <td className="whitespace-nowrap px-3 py-2 tabular-nums" data-sim-total>{tot ? <><b>{brl(tot.totalCents)}</b>{ipiPct ? <p className="text-[11px] text-muted">+ IPI {pct(ipiPct)} = {brl(tot.ipiCents)}</p> : <p className="text-[11px] text-muted">sem IPI</p>}</> : "—"}</td>
-                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{m ? <>− {brl(m.taxCents + m.otherCents)} <span className="text-xs text-muted">({pct(totalFees)} da venda)</span><p className="text-[11px] text-muted">imposto {pct(fees.taxPct)} = {brl(m.taxCents)} · taxas {pct(totalFees - fees.taxPct)} = {brl(m.otherCents)}</p></> : price ? <span className="text-xs text-muted">{pct(totalFees)} da venda</span> : "—"}</td>
-                  <td className={`whitespace-nowrap px-3 py-2 font-medium tabular-nums ${tone}`}>{m ? brl(m.profitCents) : "—"}</td>
-                  <td className={`whitespace-nowrap px-3 py-2 font-medium tabular-nums ${tone}`} data-sim-margin>{m ? pct(m.marginPct) : "—"}{m?.markupX && <p className="text-[11px] font-normal text-muted">{m.markupX.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}× o custo</p>}</td>
-                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{suggested != null ? <button type="button" className="link" title="Usar este preço" onClick={() => setPrice(r.id, suggested)}>{brl(suggested)}</button> : "—"}</td>
+                  <td className="px-2 py-2 text-right"><IpiInput value={ipi[r.productId]} label={`IPI de ${r.name}`} onSave={(v) => saveIpi(r.productId, v)} /></td>
+                  <td className="whitespace-nowrap px-2 py-2 tabular-nums" data-sim-total>{tot ? <><b>{brl(tot.totalCents)}</b>{ipiPct ? <p className="text-[11px] text-muted">+ IPI {pct(ipiPct)} = {brl(tot.ipiCents)}</p> : <p className="text-[11px] text-muted">sem IPI</p>}</> : "—"}</td>
+                  <td className="min-w-[120px] max-w-[170px] px-2 py-2 tabular-nums">{m ? <><span className="whitespace-nowrap">− {brl(m.taxCents + m.otherCents)}</span><span className="block text-xs text-muted">({pct(totalFees)} da venda)</span><p className="text-[11px] leading-snug text-muted">imposto {pct(fees.taxPct)} = {brl(m.taxCents)} · taxas {pct(totalFees - fees.taxPct)} = {brl(m.otherCents)}</p></> : price ? <span className="text-xs text-muted">{pct(totalFees)} da venda</span> : "—"}</td>
+                  <td className={`whitespace-nowrap px-2 py-2 font-medium tabular-nums ${tone}`}>{m ? brl(m.profitCents) : "—"}</td>
+                  <td className={`whitespace-nowrap px-2 py-2 font-medium tabular-nums ${tone}`} data-sim-margin>{m ? pct(m.marginPct) : "—"}{m?.markupX && <p className="text-[11px] font-normal text-muted">{m.markupX.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}× o custo</p>}</td>
+                  <td className="whitespace-nowrap px-2 py-2 tabular-nums">{suggested != null ? <button type="button" className="link" title="Usar este preço" onClick={() => setPrice(r.id, suggested)}>{brl(suggested)}</button> : "—"}</td>
                 </tr>
               );
             })}
