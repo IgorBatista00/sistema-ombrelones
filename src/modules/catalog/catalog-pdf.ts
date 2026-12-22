@@ -88,7 +88,7 @@ export async function buildCatalogPdf(items: CatalogItem[], o: CatalogOptions) {
     titleLines.forEach((l, i) => text(p, l, M, H - 220 - i * 46, 40, bold, WHITE));
     let y = H - 220 - titleLines.length * 46 - 6;
     text(p, o.edition, M, y, 13, font, PALE); y -= 22;
-    wrap("Empresa especializada em soluções para sombreamento. Somos importadores de ombrelones, guarda-sóis, bases e acessórios.", font, 12, W - 2 * M - 60).forEach((l) => { text(p, l, M, y, 12, font, WHITE); y -= 17; });
+    wrap("Empresa especializada em soluções para sombreamento: ombrelones, guarda-sóis, bases e acessórios.", font, 12, W - 2 * M - 60).forEach((l) => { text(p, l, M, y, 12, font, WHITE); y -= 17; });
     // foto de destaque: o primeiro produto com foto
     const hero = items.map((i) => i.image && images.get(i.image)).find(Boolean) as PDFImage | undefined;
     if (hero) {

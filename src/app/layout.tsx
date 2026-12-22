@@ -10,7 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(appUrl()),
     title: { default: `${s.brandName} · Soluções em sombreamento`, template: `%s · ${s.brandName}` },
-    description: "Especialistas em soluções de sombreamento: ombrelones centrais e laterais, modelos com LED, guarda-sóis, bases e acessórios importados.",
+    description: "Especialistas em soluções de sombreamento: ombrelones centrais e laterais, modelos com LED, guarda-sóis, bases e acessórios.",
     openGraph: { type: "website", locale: "pt_BR", siteName: s.brandName },
     appleWebApp: { capable: true, title: s.brandName, statusBarStyle: "default" },
   };

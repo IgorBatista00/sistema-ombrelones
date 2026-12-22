@@ -22,14 +22,14 @@ function orgLd(s: Awaited<ReturnType<typeof getSiteSettings>>) {
   if (isPlaceholder(s.brandName)) return null;
   const contact = s.phone || s.email ? [{ "@type": "ContactPoint", contactType: "sales", areaServed: "BR", availableLanguage: "Portuguese", ...(s.phone ? { telephone: s.phone } : {}), ...(s.email ? { email: s.email } : {}) }] : undefined;
   return [
-    { "@context": "https://schema.org", "@type": "Organization", name: s.brandName, url: siteUrl(), logo: `${siteUrl()}/marca/logo-ombrelar.svg`, ...(s.legalName ? { legalName: s.legalName } : {}), ...(s.cnpj ? { taxID: s.cnpj } : {}), ...(s.address ? { address: s.address } : {}), ...(contact ? { contactPoint: contact } : {}), ...(instagramUrl(s.instagram) ? { sameAs: [instagramUrl(s.instagram)] } : {}), description: "Empresa especializada em soluções para sombreamento: ombrelones, guarda-sóis, bases e acessórios importados." },
+    { "@context": "https://schema.org", "@type": "Organization", name: s.brandName, url: siteUrl(), logo: `${siteUrl()}/marca/logo-ombrelar.svg`, ...(s.legalName ? { legalName: s.legalName } : {}), ...(s.cnpj ? { taxID: s.cnpj } : {}), ...(s.address ? { address: s.address } : {}), ...(contact ? { contactPoint: contact } : {}), ...(instagramUrl(s.instagram) ? { sameAs: [instagramUrl(s.instagram)] } : {}), description: "Empresa especializada em soluções para sombreamento: ombrelones, guarda-sóis, bases e acessórios." },
     { "@context": "https://schema.org", "@type": "WebSite", name: s.brandName, url: siteUrl(), inLanguage: "pt-BR" },
   ];
 }
 
 const BENEFITS = [
   { title: "Compra direta pelo site", text: "Monte seu pedido e finalize online, a qualquer hora." },
-  { title: "Especialistas em sombreamento", text: "Ombrelones, guarda-sóis, bases e acessórios importados." },
+  { title: "Especialistas em sombreamento", text: "Ombrelones, guarda-sóis, bases e acessórios." },
   { title: "Catálogo completo", text: "Todos os modelos com ficha técnica detalhada." },
   { title: "Sem pedido mínimo", text: "Compre a quantidade que o seu espaço precisa." },
   { title: "Atendimento especializado", text: "Ajudamos a escolher o modelo, o tamanho e a quantidade certos." },
@@ -55,7 +55,7 @@ export default async function HomePage() {
     { icon: <BagIcon width={26} height={26} />, title: "Desconto por quantidade", text: "A partir de 3 itens no carrinho, de qualquer produto, automático" },
     { icon: <ChatIcon width={26} height={26} />, title: "Atendimento especializado", text: settings.businessHours ? `WhatsApp e telefone · ${settings.businessHours}` : "Ajudamos a escolher o modelo e o tamanho" },
     { icon: <LockIcon width={26} height={26} />, title: "Compre pelo site", text: "Cadastro com CNPJ e pedido online, sem pedido mínimo" },
-    { icon: <ArrowIcon width={26} height={26} />, title: "Somos importadores", text: "Ombrelones, guarda-sóis, bases e acessórios" },
+    { icon: <ArrowIcon width={26} height={26} />, title: "Linha completa", text: "Ombrelones, guarda-sóis, bases e acessórios" },
   ];
 
   const org = orgLd(settings);
@@ -72,7 +72,7 @@ export default async function HomePage() {
             <p className="mb-6 flex items-center gap-3 text-xs font-semibold uppercase tracking-label text-brand"><span className="h-0.5 w-8 bg-brand" aria-hidden />Especialistas em soluções de sombreamento</p>
             <h1 className="text-[2.6rem] font-semibold leading-[1.04] md:text-[4.2rem]">Sombra e conforto <span className="text-brand">para o seu espaço.</span></h1>
             <p className="mt-6 max-w-xl text-base text-canvas/80 md:text-lg">
-              Conheça nossa linha de ombrelones, guarda-sóis, bases e acessórios importados. Veja os preços e compre direto pelo site.
+              Conheça nossa linha de ombrelones, guarda-sóis, bases e acessórios. Veja os preços e compre direto pelo site.
             </p>
             <div className="mt-10 flex flex-col gap-3 sm:flex-row">
               <ButtonLink href="/produtos" variant="brand">Explorar produtos</ButtonLink>
