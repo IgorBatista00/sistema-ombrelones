@@ -27,6 +27,7 @@ export const MENU: { href: string; label: string; group: MenuGroup; icon: MenuIc
 
   { href: "/admin/marketing", label: "Marketing", group: "Marketing", icon: "chart", perm: "DASHBOARD" },
   { href: "/admin/banners", label: "Banners da loja", group: "Marketing", icon: "image", perm: "PRODUCTS" },
+  { href: "/admin/catalogo", label: "Catálogo em PDF", group: "Marketing", icon: "file", perm: "ORDERS" },
   { href: "/admin/whatsapp", label: "Catálogo WhatsApp", group: "Marketing", icon: "chat", perm: "PRODUCTS" },
 
   { href: "/admin/estoque", label: "Estoque", group: "Compras e estoque", icon: "boxes", perm: "STOCK" },
