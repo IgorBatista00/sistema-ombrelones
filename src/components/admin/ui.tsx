@@ -19,6 +19,23 @@ export function Table({ head, children, empty }: { head: string[]; children: Rea
   );
 }
 export const Td = ({ children, className = "" }: { children: ReactNode; className?: string }) => <td className={`whitespace-nowrap px-4 py-3 ${className}`}>{children}</td>;
-export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
-  return <div className="card p-5"><p className="label">{label}</p><p className="mt-3 text-2xl">{value}</p>{hint && <p className="mt-1 text-xs text-muted">{hint}</p>}</div>;
+export function Stat({ label, value, hint, info }: { label: string; value: ReactNode; hint?: string; info?: ReactNode }) {
+  return (
+    <div className="card relative p-5">
+      <div className="flex items-start justify-between gap-2"><p className="label">{label}</p>{info && <InfoTip title={label}>{info}</InfoTip>}</div>
+      <p className="mt-3 text-2xl">{value}</p>{hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+    </div>
+  );
+}
+
+/** Botão "?" que abre a explicação de como o número é calculado (sem JavaScript: <details>). */
+export function InfoTip({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group shrink-0 [&_summary::-webkit-details-marker]:hidden" data-info>
+      <summary className="grid h-6 w-6 cursor-pointer list-none place-items-center rounded-full border border-line text-xs font-medium text-muted hover:border-ink hover:text-ink group-open:border-ink group-open:bg-ink group-open:text-white" aria-label={`Como é calculado: ${title}`} title="Como é calculado">?</summary>
+      <div className="absolute inset-x-3 top-12 z-20 rounded border border-line bg-white p-3 text-left text-xs leading-relaxed text-ink shadow-lg sm:inset-x-auto sm:right-3 sm:w-80">
+        <p className="mb-1 font-medium">Como é calculado</p>{children}
+      </div>
+    </details>
+  );
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatBRL } from "@/lib/money";
+import { InfoTip } from "@/components/admin/ui";
 
 /** Sub-abas da área de Orçamentos. */
 export function QuoteTabs({ current }: { current: "lista" | "dashboard" }) {
@@ -15,11 +16,11 @@ const compact = (c: number) => { const v = c / 100; return v >= 1e6 ? `${(v / 1e
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 export const monthLabel = (k: string) => { const [y, m] = k.split("-"); return `${MES[+m - 1]}/${y.slice(2)}`; };
 
-export function Section({ title, hint, children, id, action }: { title: string; hint?: string; children: ReactNode; id?: string; action?: ReactNode }) {
+export function Section({ title, hint, children, id, action, info }: { title: string; hint?: string; children: ReactNode; id?: string; action?: ReactNode; info?: ReactNode }) {
   return (
-    <section className="card mt-6 p-5" aria-labelledby={id} data-dash-section={id}>
+    <section className="card relative mt-6 p-5" aria-labelledby={id} data-dash-section={id}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-        <div><h2 id={id} className="font-sans text-lg font-medium">{title}</h2>{hint && <p className="text-xs text-muted">{hint}</p>}</div>{action}
+        <div><h2 id={id} className="font-sans text-lg font-medium">{title}</h2>{hint && <p className="text-xs text-muted">{hint}</p>}</div><div className="flex items-center gap-2">{action}{info && <InfoTip title={title}>{info}</InfoTip>}</div>
       </div>
       {children}
     </section>
