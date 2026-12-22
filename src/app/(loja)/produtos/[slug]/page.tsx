@@ -40,6 +40,8 @@ export default async function ProductPage({ params }: Props) {
   if (!product) notFound();
   const [compatible, payment] = await Promise.all([listCompatible([product.id], viewer.canSeePrices), getPaymentDisplayConfig()]);
   // "Relacionados" não repete o que já aparece como compatível
+  // ombrelone vendido sozinho (não conjunto): a base não acompanha — aviso em destaque e na descrição
+  const noBase = product.category.slug.startsWith("ombrelones") && !product.kit;
   const related = (await listRelated(product.id, product.categoryId, viewer.canSeePrices)).filter((r) => !compatible.some((c) => c.id === r.id));
 
   const pkg = product.variants[0]?.packages ?? [];
@@ -71,7 +73,7 @@ export default async function ProductPage({ params }: Props) {
     sku: product.variants[0]?.sku,
     category: product.category.name,
     image: product.images.map((i) => absUrl(i.url)),
-    description: product.description ?? undefined,
+    description: [product.description, noBase ? "Base não inclusa (vendida separadamente)." : null].filter(Boolean).join("\n\n") || undefined,
     color: product.color ?? undefined,
     material: product.frameMaterial ?? undefined,
     ...(product.code ? { mpn: product.code } : {}),
@@ -94,6 +96,12 @@ export default async function ProductPage({ params }: Props) {
         <div className="lg:sticky lg:top-28 lg:self-start">
           <p className="label">{product.category.name}</p>
           <h1 className="mt-3 text-3xl leading-tight md:text-4xl">{product.name}</h1>
+          {noBase && (
+            <p className="mt-4 rounded-lg border-2 border-brand bg-brand/10 px-4 py-3 text-sm text-ink" role="note" data-no-base>
+              <b className="font-semibold">Base não inclusa.</b> Este ombrelone é vendido sem a base. Se aparecer uma base nas fotos, ela é só ilustrativa.{" "}
+              <a href="/categorias/bases-e-acessorios" className="font-medium underline">Ver bases</a>{compatible.length > 0 && <> ou as compatíveis em “Complete seu pedido”</>}.
+            </p>
+          )}
           {product.kit && (() => {
             const price = product.variants[0]?.priceCents ?? null, sep = product.kit.separateCents;
             const save = price != null && sep != null && sep > price ? sep - price : 0;
@@ -129,7 +137,10 @@ export default async function ProductPage({ params }: Props) {
             items={compatible.map(toCompat)}
             canBuy={viewer.canBuy && viewer.role !== "VIEWER"}
           />
-          {product.description && <div className="mt-10 space-y-3 border-t border-line pt-8 text-sm leading-relaxed text-muted">{product.description.split("\n").map((p, i) => <p key={i}>{p}</p>)}</div>}
+          {(product.description || noBase) && <div className="mt-10 space-y-3 border-t border-line pt-8 text-sm leading-relaxed text-muted">
+            {noBase && <p className="text-ink"><b className="font-semibold">Atenção: a base não acompanha o ombrelone.</b> Ela é vendida separadamente.</p>}
+            {product.description?.split("\n").map((p, i) => <p key={i}>{p}</p>)}
+          </div>}
         </div>
       </div>
 
