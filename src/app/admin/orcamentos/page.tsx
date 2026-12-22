@@ -12,6 +12,7 @@ import { Input, Select } from "@/components/ui/field";
 import { Badge } from "@/components/ui/misc";
 import { DuplicateQuoteButton } from "@/components/admin/quote-editor";
 import { orderCategoryOptions } from "@/modules/quotes/categories";
+import { QuoteTabs } from "@/components/admin/quote-dashboard-parts";
 
 const TONE = { RASCUNHO: "neutral", EMITIDO: "warning", ENVIADO: "warning", APROVADO: "success", RECUSADO: "danger", EXPIRADO: "danger" } as const;
 
@@ -35,6 +36,7 @@ export default async function Quotes({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <PageHead title="Orçamentos" subtitle="Propostas comerciais com dados e fotos do cadastro de produtos" action={<Link href="/admin/orcamentos/novo" className="inline-flex h-10 items-center rounded bg-accent px-5 text-sm text-accent-ink">Novo orçamento</Link>} />
+      <QuoteTabs current="lista" />
       <div className="kpis grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Em aberto" value={formatBRL(sum(["EMITIDO", "ENVIADO"]))} hint={`${cnt(["EMITIDO", "ENVIADO"])} aguardando o cliente`} />
         <Stat label="Aprovados" value={formatBRL(sum(["APROVADO"]))} hint={`${cnt(["APROVADO"])} orçamento(s)`} />
