@@ -28,14 +28,14 @@ export function Stat({ label, value, hint, info }: { label: string; value: React
   );
 }
 
-/** Botão "?" que abre a explicação de como o número é calculado (sem JavaScript: <details>). */
+/** Ícone "i": ao passar o mouse (ou tocar, no celular) mostra como o número é calculado. */
 export function InfoTip({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <details className="group shrink-0 [&_summary::-webkit-details-marker]:hidden" data-info>
-      <summary className="grid h-6 w-6 cursor-pointer list-none place-items-center rounded-full border border-line text-xs font-medium text-muted hover:border-ink hover:text-ink group-open:border-ink group-open:bg-ink group-open:text-white" aria-label={`Como é calculado: ${title}`} title="Como é calculado">?</summary>
-      <div className="absolute inset-x-3 top-12 z-20 rounded border border-line bg-white p-3 text-left text-xs leading-relaxed text-ink shadow-lg sm:inset-x-auto sm:right-3 sm:w-80">
-        <p className="mb-1 font-medium">Como é calculado</p>{children}
-      </div>
-    </details>
+    <span className="group shrink-0" data-info>
+      <span tabIndex={0} role="button" aria-label={`Como é calculado: ${title}`} className="grid h-5 w-5 cursor-help place-items-center rounded-full border border-line font-serif text-[11px] font-semibold italic text-muted outline-none hover:border-ink hover:text-ink focus:border-ink focus:text-ink">i</span>
+      <span role="tooltip" className="pointer-events-none invisible fixed inset-x-4 bottom-4 z-50 block sm:absolute sm:inset-x-3 sm:bottom-auto sm:top-11 sm:z-20 rounded border border-line bg-white p-3 text-left text-xs font-normal normal-case leading-relaxed tracking-normal text-ink opacity-0 shadow-lg group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 sm:left-auto sm:right-3 sm:w-80">
+        <span className="mb-1 block font-medium">Como é calculado</span>{children}
+      </span>
+    </span>
   );
 }
