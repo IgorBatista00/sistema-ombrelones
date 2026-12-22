@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { requireAdminPage } from "@/modules/auth/session";
 import { PageHead } from "@/components/admin/ui";
 import { simulatorRows } from "@/modules/pricing/simulator";
@@ -12,9 +13,11 @@ export const metadata = { title: "Lojista Tabela" };
 /** Simulador de preços: custo médio + imposto + taxas → lucro e margem. Só leitura no sistema. */
 export default async function LojistaTabela() {
   const { admin } = await requireAdminPage("PRODUCTS");
+  // o Comercial não vê o simulador (custos, margens, outras tabelas): só a tabela de venda dele
+  if (admin.level === "COMERCIAL") redirect(admin.salesTableId ? `/admin/lojista-tabela/tabelas/${admin.salesTableId}` : "/admin/minhas-vendas/tabela");
   const manage = admin.level === "ADM"; // só o Adm cria e altera; os demais só veem (o Comercial, só a dele)
   const [{ rows, categories }, kits, ipi, all] = await Promise.all([simulatorRows(), getKits(), getIpiMap(), listSalesTables()]);
-  const tables = admin.level === "COMERCIAL" ? all.filter((t) => t.id === admin.salesTableId) : all;
+  const tables = all;
   return (
     <>
       <PageHead title="Lojista Tabela" subtitle="Simule preços de venda: custo médio do produto, imposto e taxas em %, IPI de cada produto, e veja o lucro em R$ e a margem em %."
