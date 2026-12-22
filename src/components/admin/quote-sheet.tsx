@@ -42,11 +42,23 @@ function Cell({ label, value, onEdit, span = 1, ph, edit }: { label: string; val
     </div>
   );
 }
+/** Caixa de texto que cresce com o conteúdo (o texto nunca fica escondido). */
+function AutoArea({ value, onEdit, label }: { value: string; onEdit: (v: string) => void; label: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const fit = () => { el.style.height = "auto"; el.style.height = `${el.scrollHeight + 2}px`; };
+    fit();
+    const ro = new ResizeObserver(fit); ro.observe(el.parentElement ?? el);
+    return () => ro.disconnect();
+  }, [value]);
+  return <textarea ref={ref} className="qs-in qs-ta" rows={3} value={value} onChange={(e) => onEdit(e.target.value)} aria-label={label} />;
+}
 function Field({ label, value, onEdit, area, edit }: { label: string; value: string; onEdit: (v: string) => void; area?: boolean; edit: boolean }) {
   return (
     <>
       <div className="qs-lbl">{label}</div>
-      {edit ? (area ? <textarea className="qs-in qs-ta" rows={3} value={value} onChange={(e) => onEdit(e.target.value)} aria-label={label} /> : <input className="qs-in" value={value} onChange={(e) => onEdit(e.target.value)} aria-label={label} />)
+      {edit ? (area ? <AutoArea value={value} onEdit={onEdit} label={label} /> : <input className="qs-in" value={value} onChange={(e) => onEdit(e.target.value)} aria-label={label} />)
         : <div className={`qs-val ${area ? "qs-notes" : ""}`}>{value || "\u00a0"}</div>}
     </>
   );
