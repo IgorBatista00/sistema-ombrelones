@@ -16,7 +16,8 @@ import { Notice } from "@/components/ui/misc";
 
 /** Tela de edição: a própria folha do orçamento, editável (o que se vê é o que sai impresso). */
 type ProfileOpt = MarkupProfileRule & { id: string; name: string };
-export function QuoteEditor({ initial, products, clients, company, categories = [], profiles = [] }: { initial: SheetData; products: QuoteProductOption[]; clients: ClientOption[]; company: CompanyHeader; categories?: string[]; profiles?: ProfileOpt[] }) {
+/** internal=false (Comercial): sem escolha de markup nem resultado/margem; o markup segue o sugerido pelos produtos, só para o Dashboard. */
+export function QuoteEditor({ initial, products, clients, company, categories = [], profiles = [], internal = true }: { initial: SheetData; products: QuoteProductOption[]; clients: ClientOption[]; company: CompanyHeader; categories?: string[]; profiles?: ProfileOpt[]; internal?: boolean }) {
   const [q, setQ] = useState<SheetData>(initial);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -77,6 +78,7 @@ export function QuoteEditor({ initial, products, clients, company, categories = 
           <option value="">Sem categoria</option>
           {[...new Set([...categories, ...(q.category ? [q.category] : [])])].map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
+        {internal && <>
         <span className="h-6 w-px bg-line" aria-hidden />
         <label htmlFor="q-markup" className="font-medium">Markup da venda</label>
         <select id="q-markup" className="h-9 rounded border border-line bg-white px-2" value={q.markupProfileId} data-quote-markup
@@ -86,6 +88,7 @@ export function QuoteEditor({ initial, products, clients, company, categories = 
         {result && <span className={`text-xs ${result.belowMin ? "font-medium text-danger" : "text-muted"}`} data-quote-result>
           Resultado estimado: {formatBRL(result.result)} ({fmtPct(result.marginBps, 1)}){result.belowMin ? " · abaixo da margem mínima" : ""}{result.missing ? " · há item sem custo" : ""}</span>}
         <span className="w-full text-xs text-muted">Uso interno: não aparece no orçamento impresso nem no PDF. O markup define os custos (cartão, comissões, imposto…) usados no resultado da operação do Dashboard.</span>
+        </>}
       </div>
       {error && <div className="mb-4"><Notice tone="danger">{error}</Notice></div>}
       <div className="overflow-x-auto"><QuoteSheet edit data={q} onChange={setQ} company={company} products={products} clients={clients} onUpload={upload} /></div>

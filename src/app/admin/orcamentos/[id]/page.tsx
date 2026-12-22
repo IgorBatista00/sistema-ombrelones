@@ -16,5 +16,6 @@ export default async function EditQuote({ params }: { params: Promise<{ id: stri
   const [products, clients, company, categories] = await Promise.all([tablePricesFor(v.admin.salesTableId).then(quoteProductOptions), clientOptions(scope), companyHeader(), getOrderCategories()]);
   const sheet = await loadSheet(id, products);
   if (!sheet) notFound();
-  return <QuoteEditor profiles={await profilesFor(v.admin, sheet.markupProfileId)} key={sheet.id} products={products} clients={clients} company={company} initial={sheet} categories={categories} />;
+  const com = v.admin.level === "COMERCIAL"; // sem custo no navegador do Comercial
+  return <QuoteEditor internal={!com} profiles={await profilesFor(v.admin, sheet.markupProfileId)} key={sheet.id} products={com ? products.map((p) => ({ ...p, unitCostCents: null })) : products} clients={clients} company={company} initial={com ? { ...sheet, items: sheet.items.map((i) => ({ ...i, unitCostCents: null })) } : sheet} categories={categories} />;
 }

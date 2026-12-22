@@ -35,5 +35,6 @@ export default async function NewQuote({ searchParams }: { searchParams: Promise
     );
   }
   const [products, clients, company] = await Promise.all([tablePricesFor(v.admin.salesTableId).then(quoteProductOptions), clientOptions(scopeOf(v)), companyHeader()]);
-  return <QuoteEditor profiles={await profilesFor(v.admin)} products={products} clients={clients} company={company} categories={categories} initial={newSheet(user.name, chosen)} />;
+  const com = v.admin.level === "COMERCIAL"; // sem custo no navegador do Comercial
+  return <QuoteEditor internal={!com} profiles={await profilesFor(v.admin)} products={com ? products.map((p) => ({ ...p, unitCostCents: null })) : products} clients={clients} company={company} categories={categories} initial={newSheet(user.name, chosen)} />;
 }
