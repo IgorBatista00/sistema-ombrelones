@@ -223,3 +223,11 @@ select[data-searchable="1"] { pointer-events: none; }
   .po-doc-table td:nth-child(3) { grid-column: 2; }
   .po-doc-table td[data-label]::before { content: attr(data-label); display: block; font-size: 10px; letter-spacing: .05em; text-transform: uppercase; color: rgb(var(--muted)); }
 }
+
+/* Janelas (role=dialog) abertas a partir de um botão dentro de uma tabela: não herdam o alinhamento,
+   a quebra de linha, a fonte nem as caixas de rótulo da célula. Vale para todas as abas. */
+td [role="dialog"], th [role="dialog"] {
+  text-align: left; white-space: normal; font-size: 1rem; line-height: 1.5; font-weight: 400;
+  letter-spacing: normal; text-transform: none; font-variant-numeric: normal; color: rgb(var(--ink));
+}
+td [role="dialog"] label, th [role="dialog"] label { white-space: normal; }
