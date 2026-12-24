@@ -142,7 +142,7 @@ export function MlDashboardView({ d, qs }: { d: MlDashboard; qs: (p: Record<stri
           </ul>
         </Card>
         <Card title="Margem baixa" sub="Anúncios com margem abaixo de 10% no período">
-          {d.lowMargin.length ? <ul className="space-y-2 text-sm">{d.lowMargin.map((l) => <li key={l.id} className="flex items-center gap-2"><Photo src={l.images[0] ?? null} alt={l.title} size={32} /><span className="min-w-0 flex-1 truncate" title={l.title}>{l.title}</span><span className={`whitespace-nowrap font-medium ${(l.marginBps ?? 0) < 0 ? "text-danger" : "text-warning"}`}>{pct(l.marginBps)}</span></li>)}</ul> : <p className="text-sm text-muted">Nenhum anúncio com margem abaixo de 10%.</p>}
+          {d.lowMargin.length ? <ul className="space-y-2 text-sm">{d.lowMargin.map((l) => <li key={l.id} className="flex items-center gap-2"><Photo src={l.images[0] ?? null} alt={l.title} size={32} /><span className="min-w-0 flex-1"><Link className="block truncate hover:underline" title={`${l.title} — abrir o anúncio`} href={qs({ aba: "anuncios", q: l.mlb ?? l.title })}>{l.title}</Link><span className="block truncate text-xs text-muted" title={l.linked.join(" + ")}>{l.linked.length ? `Produto ligado: ${l.linked.join(" + ")}` : "Sem produto ligado"}</span></span><span className={`whitespace-nowrap font-medium ${(l.marginBps ?? 0) < 0 ? "text-danger" : "text-warning"}`}>{pct(l.marginBps)}</span></li>)}</ul> : <p className="text-sm text-muted">Nenhum anúncio com margem abaixo de 10%.</p>}
         </Card>
         <Card title="Últimas vendas" action={<Link className="link text-xs" href={qs({ aba: "vendas" })}>Ver todas</Link>}>
           <ul className="divide-y divide-line text-sm">

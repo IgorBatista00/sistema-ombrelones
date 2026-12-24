@@ -59,13 +59,13 @@ export async function mlDashboard(f: MlFilter) {
   });
   const lmap = new Map(listings.map((l) => [l.id, l]));
   const imgOf = (c: (typeof listings)[number]["components"][number]) => c.variant.product.images.find((i) => i.variantId === c.variantId)?.url ?? c.variant.product.images[0]?.url ?? null;
-  const byListing = new Map<string, Agg & { id: string; title: string; mlb: string | null; type: string | null; images: string[] }>();
+  const byListing = new Map<string, Agg & { id: string; title: string; mlb: string | null; type: string | null; images: string[]; linked: string[] }>();
   const byProduct = new Map<string, Agg & { id: string; name: string; sku: string; image: string | null }>();
   const byType = { classico: agg(), premium: agg(), outro: agg() };
   for (const r of active) for (const l of r.lines) {
     const li = l.listingId ? lmap.get(l.listingId) : null;
     const key = li?.id ?? `sem:${l.itemId}`;
-    const a = byListing.get(key) ?? { ...agg(), id: key, title: li?.title ?? l.title, mlb: li?.mlItemId ?? l.itemId, type: li?.listingType ?? null, images: li ? li.components.map(imgOf).filter(Boolean) as string[] : [] };
+    const a = byListing.get(key) ?? { ...agg(), id: key, title: li?.title ?? l.title, mlb: li?.mlItemId ?? l.itemId, type: li?.listingType ?? null, images: li ? li.components.map(imgOf).filter(Boolean) as string[] : [], linked: li ? li.components.map((c) => `${c.quantity > 1 ? `${c.quantity}× ` : ""}${c.variant.product.name} (${c.variant.sku})`) : [] };
     a.revenue += l.productCents; a.profit += l.profit; a.units += l.quantity; a.orders++; a.cost += l.cost; a.fees += l.fees + l.shipping; a.costMissing ||= l.costMissing;
     byListing.set(key, a);
     const t = byType[(li?.listingType as "classico" | "premium") ?? "outro"] ?? byType.outro;
