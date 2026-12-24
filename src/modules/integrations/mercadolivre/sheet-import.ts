@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { readMatrix } from "@/modules/products/excel";
-import { extraMoneyCols, findHeader, parseMlRow, type MlSheetRow } from "./sheet-rules";
+import { extraMoneyCols, findHeader, parseMlRow, suspiciousOrders, type MlSheetRow } from "./sheet-rules";
 import { applyMlStock, getOwnPrefixes, relinkItems } from "@/modules/mercadolivre/service";
 import { allocatePackShipping, foreignOf } from "@/modules/mercadolivre/rules";
 import { spDay } from "@/modules/purchase-orders/rules";
@@ -54,6 +54,9 @@ async function analyze(buf: Buffer, filename: string) {
     return { ...o, action, note: fromApi.has(orderId) ? "Já veio pela integração direta — mantida a versão da integração." : null };
   });
   const lineIssues = parsed.filter((r) => r.errors.length || r.warnings.length).map((r) => ({ line: r.line, orderId: r.orderId, errors: r.errors, warnings: r.warnings }));
+  for (const s of suspiciousOrders(parsed.flatMap((r) => (r.ok ? [r.ok] : [])))) {
+    lineIssues.push({ line: s.lines[0], orderId: s.orderId, errors: [], warnings: [`O nº de venda ${s.orderId} aparece nas linhas ${s.lines.join(", ")} com compradores ou dias diferentes. Isso acontece quando a planilha foi aberta e salva no Excel (ele corta números longos) e juntaria vendas diferentes numa só. Importe o arquivo original baixado do Mercado Livre.`] });
+  }
   // resumos de pacote que uma importação antiga gravou como venda: removidos ao importar de novo
   const summaryIds = parsed.filter((r) => r.packSummary && r.orderId && !byOrder.has(r.orderId)).map((r) => r.orderId);
   const staleSummaries = summaryIds.length ? (await db.mlReceipt.findMany({ where: { orderId: { in: summaryIds }, paymentId: { startsWith: SHEET_PREFIX } }, select: { orderId: true } })).map((x) => x.orderId) : [];

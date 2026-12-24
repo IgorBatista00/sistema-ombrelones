@@ -81,7 +81,12 @@ export function parseMlDate(raw: string | undefined): Date | null {
   const t = norm(String(raw ?? "")).replace(/ hs?$/, "");
   if (!t) return null;
   const iso = String(raw).trim().match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/);
-  if (iso) { const d = new Date(String(raw).trim()); return Number.isNaN(d.getTime()) ? null : d; }
+  if (iso) {
+    // data gravada como data do Excel chega como "…Z", mas é a hora do relógio de Brasília (o Excel não guarda fuso):
+    // sem isso, uma venda feita entre 0h e 3h cairia no dia (ou mês) anterior
+    if (iso[3] === "Z") { const w = String(raw).trim(); return parseMlDate(`${w.slice(8, 10)}/${w.slice(5, 7)}/${w.slice(0, 4)} ${w.slice(11, 16)}`); }
+    const d = new Date(String(raw).trim()); return Number.isNaN(d.getTime()) ? null : d;
+  }
   let y = 0, m = 0, d = 0, hh = 12, mm = 0;
   const ext = t.match(/^(\d{1,2}) de ([a-z]+) de (\d{4})(?: (\d{1,2}) (\d{2}))?/);
   const br = t.match(/^(\d{1,2}) (\d{1,2}) (\d{4})(?: (\d{1,2}) (\d{2}))?/);
@@ -157,4 +162,21 @@ export function parseMlRow(cells: string[], cols: Map<MlSheetField, number>, lin
     saleFeeCents: fee != null ? Math.abs(fee) : null, shippingFeeCents: shipFee != null ? Math.abs(shipFee) : null, shipBy: parseMlDate(g("shipBy")) ?? shipByFromStatus(status, saleDate!),
     inPack: /^sim$/i.test(g("pack")), bonusCents: bonus || null, otherLines,
   } };
+}
+
+/**
+ * Pedidos com linhas de compradores ou dias diferentes no mesmo nº de venda: sinal de nº cortado pelo Excel
+ * (números com mais de 15 dígitos perdem o final quando a planilha é aberta e salva), que juntaria vendas diferentes.
+ */
+export function suspiciousOrders(rows: Pick<MlSheetRow, "orderId" | "buyer" | "saleDate" | "line">[]) {
+  const by = new Map<string, typeof rows>();
+  for (const r of rows) by.set(r.orderId, [...(by.get(r.orderId) ?? []), r]);
+  const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d);
+  const out: { orderId: string; lines: number[] }[] = [];
+  for (const [orderId, rs] of by) {
+    if (rs.length < 2) continue;
+    const buyers = new Set(rs.map((r) => (r.buyer ?? "").trim().toLowerCase()).filter(Boolean)), days = new Set(rs.map((r) => day(r.saleDate)));
+    if (buyers.size > 1 || days.size > 1) out.push({ orderId, lines: rs.map((r) => r.line) });
+  }
+  return out;
 }

@@ -25,3 +25,16 @@ describe("planilha de vendas do Mercado Livre", () => {
     expect(parseMlRow(["2000010", "data ruim", "", "", "", "1", "10,00", "", "", "", "", "", "", "", "X", "", "", ""], cols, 8).errors[0]).toMatch(/Data da venda/);
   });
 });
+
+import { suspiciousOrders } from "@/modules/integrations/mercadolivre/sheet-rules";
+describe("planilha ML: datas do Excel e nº cortado", () => {
+  it("data do Excel (sem fuso) é hora de Brasília", () => {
+    expect(parseMlDate("2026-12-01T01:30:00.000Z")?.toISOString()).toBe("2026-12-01T04:30:00.000Z");
+    expect(parseMlDate("2026-11-17T08:41:00-03:00")?.toISOString()).toBe("2026-11-17T11:41:00.000Z");
+  });
+  it("avisa quando o mesmo nº tem compradores ou dias diferentes", () => {
+    const d = new Date("2026-11-17T15:00:00Z");
+    expect(suspiciousOrders([{ orderId: "1", buyer: "ana", saleDate: d, line: 2 }, { orderId: "1", buyer: "ANA", saleDate: d, line: 3 }])).toEqual([]);
+    expect(suspiciousOrders([{ orderId: "1", buyer: "ana", saleDate: d, line: 2 }, { orderId: "1", buyer: "bia", saleDate: d, line: 3 }])).toEqual([{ orderId: "1", lines: [2, 3] }]);
+  });
+});
