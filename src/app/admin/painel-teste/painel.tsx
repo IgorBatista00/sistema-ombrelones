@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PainelData } from "./data";
 
 /**
@@ -43,17 +43,30 @@ function Delta({ now, prev, money }: { now: number | null; prev: number | null; 
 
 function Card({ title, children, className = "", action }: { title: string; children: React.ReactNode; className?: string; action?: React.ReactNode }) {
   return (
-    <section className={`pt-card rounded-2xl p-5 ${className}`}>
-      <div className="mb-3 flex items-center justify-between gap-2"><h2 className="pt-muted text-xs font-medium uppercase tracking-[0.12em]">{title}</h2>{action}</div>
-      {children}
+    <section className={`pt-card flex min-h-0 flex-col rounded-2xl p-4 ${className}`}>
+      <div className="mb-2 flex shrink-0 items-center justify-between gap-2"><h2 className="pt-muted text-[11px] font-medium uppercase tracking-[0.12em]">{title}</h2>{action}</div>
+      <div className="pt-body min-h-0 flex-1">{children}</div>
     </section>
   );
+}
+
+/** Tamanho real do elemento (para os gráficos ocuparem o espaço do quadro). */
+function useSize<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const ro = new ResizeObserver(([e]) => setSize({ w: Math.round(e.contentRect.width), h: Math.round(e.contentRect.height) }));
+    ro.observe(el); return () => ro.disconnect();
+  }, []);
+  return [ref, size] as const;
 }
 
 /** Faturamento mês a mês: área empilhada por canal, com linha-guia e valores ao passar o mouse. */
 function RevenueChart({ data, pal }: { data: PainelData["monthly"]; pal: Palette }) {
   const [hover, setHover] = useState<number | null>(null);
-  const W = 720, H = 240, P = { l: 8, r: 8, t: 16, b: 26 };
+  const [box, size] = useSize<HTMLDivElement>();
+  const W = Math.max(280, size.w || 720), H = Math.max(90, size.h || 220), P = { l: 4, r: 4, t: 10, b: 22 };
   const max = Math.max(1, ...data.map((d) => d.total));
   const x = (i: number) => P.l + (i * (W - P.l - P.r)) / Math.max(1, data.length - 1);
   const y = (v: number) => H - P.b - (v / max) * (H - P.t - P.b);
@@ -64,14 +77,15 @@ function RevenueChart({ data, pal }: { data: PainelData["monthly"]; pal: Palette
   };
   const h = hover != null ? data[hover] : null;
   return (
-    <div className="relative">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Faturamento por mês e canal" onMouseLeave={() => setHover(null)}>
+    <div className="flex h-full min-h-[200px] flex-col lg:min-h-0">
+    <div ref={box} className="relative min-h-0 flex-1">
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="absolute inset-0 h-full w-full" role="img" aria-label="Faturamento por mês e canal" onMouseLeave={() => setHover(null)}>
         {[0.25, 0.5, 0.75, 1].map((f) => <line key={f} x1={P.l} x2={W - P.r} y1={y(max * f)} y2={y(max * f)} className="pt-grid" strokeWidth="1" />)}
         <path d={layer((d) => d.direto, () => 0)} fill={pal.a} opacity="0.9" />
         <path d={layer((d) => d.site, (d) => d.direto)} fill={pal.b} opacity="0.85" />
         <path d={layer((d) => d.ml, (d) => d.direto + d.site)} fill={pal.c} opacity="0.85" />
         {hover != null && <line x1={x(hover)} x2={x(hover)} y1={P.t} y2={H - P.b} className="pt-guide" strokeWidth="1.5" strokeDasharray="3 3" />}
-        {data.map((d, i) => <text key={d.month} x={x(i)} y={H - 6} textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"} className="pt-axis" fontSize="11">{mLabel(d.month)}</text>)}
+        {data.map((d, i) => (W / data.length < 52 && (data.length - 1 - i) % 2 === 1) ? null : <text key={d.month} x={x(i)} y={H - 6} textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"} className="pt-axis" fontSize="11">{mLabel(d.month)}</text>)}
         {data.map((d, i) => <rect key={`h${d.month}`} x={x(i) - (W / data.length) / 2} y={0} width={W / data.length} height={H} fill="transparent" onMouseEnter={() => setHover(i)} />)}
       </svg>
       {h && (
@@ -81,7 +95,8 @@ function RevenueChart({ data, pal }: { data: PainelData["monthly"]; pal: Palette
           <p className="pt-muted mt-1">{h.count} venda(s)</p>
         </div>
       )}
-      <div className="mt-2 flex flex-wrap gap-4 text-xs">{(["direto", "site", "ml"] as const).map((k, i) => <span key={k} className="pt-muted inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: [pal.a, pal.b, pal.c][i] }} />{CH_LABEL[k]}</span>)}</div>
+    </div>
+      <div className="mt-2 flex shrink-0 flex-wrap gap-4 text-xs">{(["direto", "site", "ml"] as const).map((k, i) => <span key={k} className="pt-muted inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: [pal.a, pal.b, pal.c][i] }} />{CH_LABEL[k]}</span>)}</div>
     </div>
   );
 }
@@ -95,25 +110,25 @@ function GoalGauge({ month, pal }: { month: PainelData["month"]; pal: Palette })
   const pct = goal ? Math.min(1, month.revenue / goal) : 0;
   const R = 80, C = Math.PI * R;
   return (
-    <div className="flex flex-col items-center">
-      <svg viewBox="0 0 200 116" className="w-full max-w-[260px]" role="img" aria-label={goal ? `${Math.round(pct * 100)}% da meta` : "Meta não definida"}>
+    <div className="flex h-full flex-col items-center justify-center">
+      <svg viewBox="0 0 200 112" className="min-h-0 w-full max-w-[230px] flex-1" role="img" aria-label={goal ? `${Math.round(pct * 100)}% da meta` : "Meta não definida"}>
         <path d="M20 100 A80 80 0 0 1 180 100" fill="none" className="pt-track" strokeWidth="16" strokeLinecap="round" />
         {pct > 0 && <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke={pal.b} strokeWidth="16" strokeLinecap="round" strokeDasharray={`${C * pct} ${C}`} style={{ transition: "stroke-dasharray .8s ease" }} />}
         <text x="100" y="86" textAnchor="middle" fontSize="26" fontWeight="600" className="pt-text">{goal ? `${Math.round((month.revenue / goal) * 100)}%` : "—"}</text>
         <text x="100" y="106" textAnchor="middle" fontSize="10" className="pt-axis">{goal ? "da meta do mês" : "defina a meta"}</text>
       </svg>
-      <dl className="mt-2 grid w-full grid-cols-3 gap-2 text-center text-xs">
+      <dl className="mt-1 grid w-full shrink-0 grid-cols-3 gap-2 text-center text-xs">
         <div><dt className="pt-muted">Realizado</dt><dd className="font-medium">{brlShort(month.revenue)}</dd></div>
         <div title="Faturamento até hoje ÷ dias corridos × dias do mês"><dt className="pt-muted">Projeção</dt><dd className="font-medium">{brlShort(proj)}</dd></div>
         <div><dt className="pt-muted">Meta</dt><dd className="font-medium">{goal ? brlShort(goal) : "—"}</dd></div>
       </dl>
       {edit ? (
-        <form className="mt-3 flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); setEdit(false); }}>
+        <form className="mt-2 flex w-full shrink-0 gap-2" onSubmit={(e) => { e.preventDefault(); setEdit(false); }}>
           <input autoFocus inputMode="decimal" placeholder="Ex.: 150.000" value={goalTxt} onChange={(e) => setGoalTxt(e.target.value.replace(/[^\d.,]/g, ""))} className="pt-input h-9 min-w-0 flex-1 rounded-lg px-3 text-sm" aria-label="Meta do mês em reais" />
           <button className="h-9 rounded-lg px-3 text-sm font-medium text-white" style={{ background: pal.a }}>OK</button>
         </form>
-      ) : <button type="button" onClick={() => setEdit(true)} className="pt-muted mt-3 text-xs underline-offset-2 hover:underline">{goal ? "Alterar meta" : "Definir meta do mês"}</button>}
-      <p className="pt-muted mt-1 text-[11px]">Dia {month.day} de {month.days} · meta salva só neste navegador</p>
+      ) : <button type="button" onClick={() => setEdit(true)} className="pt-muted mt-2 shrink-0 text-xs underline underline-offset-2 hover:opacity-80">{goal ? "Alterar meta" : "Definir meta do mês"}</button>}
+      <p className="pt-muted mt-0.5 shrink-0 text-[10px]" title="A meta fica salva só neste navegador">Dia {month.day} de {month.days}</p>
     </div>
   );
 }
@@ -124,18 +139,18 @@ function Heatmap({ grid, pal }: { grid: number[][]; pal: Palette }) {
   let best = { d: 0, h: 0, n: -1 };
   grid.forEach((row, d) => row.forEach((n, h) => { if (n > best.n) best = { d, h, n }; }));
   return (
-    <div>
-      <div className="overflow-x-auto">
-        <div className="grid min-w-[560px] gap-[3px]" style={{ gridTemplateColumns: "34px repeat(24, minmax(0, 1fr))" }}>
+    <div className="flex h-full flex-col">
+      <div className="min-h-0 flex-1 overflow-x-auto">
+        <div className="pt-heat grid h-full min-w-[480px] gap-[3px] lg:min-w-0" style={{ gridTemplateColumns: "30px repeat(24, minmax(0, 1fr))", gridTemplateRows: "14px repeat(7, minmax(12px, 1fr))" }}>
           <span />
           {Array.from({ length: 24 }, (_, h) => <span key={h} className="pt-axis text-center text-[10px]">{h % 3 === 0 ? `${h}h` : ""}</span>)}
           {grid.map((row, d) => [
             <span key={`l${d}`} className="pt-axis self-center text-[11px]">{DOW[d]}</span>,
-            ...row.map((n, h) => <span key={`${d}-${h}`} title={`${DOW[d]} ${h}h–${h + 1}h · ${n} visita(s)`} className="pt-cell aspect-square rounded-[4px]" style={n ? { background: pal.b, opacity: 0.15 + 0.85 * (n / max) } : undefined} />),
+            ...row.map((n, h) => <span key={`${d}-${h}`} title={`${DOW[d]} ${h}h–${h + 1}h · ${n} visita(s)`} className="pt-cell min-h-[12px] rounded-[3px]" style={n ? { background: pal.b, opacity: 0.15 + 0.85 * (n / max) } : undefined} />),
           ])}
         </div>
       </div>
-      <p className="pt-muted mt-3 text-xs">{total ? <>Horário com mais visitas: <b className="pt-text font-medium">{DOW[best.d]}, {best.h}h às {best.h + 1}h</b> · {total.toLocaleString("pt-BR")} visita(s) no período</> : "Nenhuma visita registrada no período."}</p>
+      <p className="pt-muted mt-2 shrink-0 truncate text-xs">{total ? <>Horário com mais visitas: <b className="pt-text font-medium">{DOW[best.d]}, {best.h}h às {best.h + 1}h</b> · {total.toLocaleString("pt-BR")} visita(s) no período</> : "Nenhuma visita registrada no período."}</p>
     </div>
   );
 }
@@ -153,7 +168,7 @@ export function Painel({ d, name, periodLabel, periods, current }: { d: PainelDa
   // rosca dos canais
   let acc = 0; const R = 54, C = 2 * Math.PI * R;
   return (
-    <div className={`painel-teste ${theme === "escuro" ? "pt-dark" : ""} -mx-4 -my-5 min-h-screen px-4 py-5 md:-m-10 md:p-10`} data-painel-teste>
+    <div className={`painel-teste ${theme === "escuro" ? "pt-dark" : ""} relative -mx-4 -my-5 px-4 py-5 md:-m-10 md:p-5`} data-painel-teste>
       <style>{`
         .painel-teste{--bg:#f6f4ef;--card:#fff;--line:#e6e8ee;--text:#112750;--muted:#5b6b8c;--cell:#eef0f4;background:var(--bg);color:var(--text)}
         .painel-teste.pt-dark{--bg:#0d1424;--card:#151e33;--line:#26314a;--text:#eef2fa;--muted:#93a1bd;--cell:#1d2740}
@@ -167,103 +182,104 @@ export function Painel({ d, name, periodLabel, periods, current }: { d: PainelDa
         .painel-teste .pt-down{background:rgba(220,38,38,.12);color:#b91c1c} .painel-teste.pt-dark .pt-down{color:#f87171}
         .painel-teste .pt-row:hover{background:var(--bg)}
         .painel-teste .pt-chip{border:1px solid var(--line)} .painel-teste .pt-chip[aria-current="true"]{background:var(--text);color:var(--card);border-color:var(--text)}
+              .painel-teste .pt-main{display:grid;gap:12px;margin-top:12px;grid-template-columns:minmax(0,1fr)}
+        .painel-teste .pt-main>section{min-height:260px}
+        @media (min-width:768px){.painel-teste .pt-main{grid-template-columns:repeat(2,minmax(0,1fr))}.painel-teste .pt-wide{grid-column:span 2}}
+        /* tela cheia: tudo numa tela só, sem rolar (computador com pelo menos 1024 × 600) */
+        @media (min-width:1024px) and (min-height:600px){
+          .painel-teste{height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+          .painel-teste .pt-main{flex:1;min-height:0;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+          .painel-teste .pt-main>section{min-height:0}
+          .painel-teste .pt-main>.pt-c6{grid-column:span 6}.painel-teste .pt-main>.pt-c5{grid-column:span 5}.painel-teste .pt-main>.pt-c4{grid-column:span 4}.painel-teste .pt-main>.pt-c3{grid-column:span 3}
+        }
       `}</style>
 
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="pt-muted text-xs font-medium uppercase tracking-[0.14em]">Painel · versão de teste</p>
-          <h1 className="mt-1 font-sans text-2xl font-medium sm:text-3xl">{hello}, {name.split(" ")[0]}</h1>
-          <p className="pt-muted mt-1 text-sm">{periodLabel}: {dBr(d.period.de)} a {dBr(d.period.ate)} · comparado com {dBr(d.period.prevDe)} a {dBr(d.period.prevAte)}</p>
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-sans text-xl font-medium leading-tight">{hello}, {name.split(" ")[0]} <span className="pt-muted ml-1 align-middle text-[10px] font-medium uppercase tracking-[0.14em]">painel · teste</span></h1>
+          <p className="pt-muted text-xs">{periodLabel}: {dBr(d.period.de)} a {dBr(d.period.ate)} · comparado com {dBr(d.period.prevDe)} a {dBr(d.period.prevAte)}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {periods.map(([key, label]) => <Link key={key} href={`?dias=${key}`} aria-current={current === key ? "true" : undefined} className="pt-chip rounded-full px-3 py-1.5 text-xs">{label}</Link>)}
-          <button type="button" onClick={() => setSettings((s) => !s)} aria-expanded={settings} className="pt-chip rounded-full px-3 py-1.5 text-xs" data-pt-settings>⚙ Aparência</button>
+        <div className="relative flex flex-wrap items-center gap-1.5">
+          {periods.map(([key, label]) => <Link key={key} href={`?dias=${key}`} aria-current={current === key ? "true" : undefined} className="pt-chip rounded-full px-2.5 py-1 text-xs">{label}</Link>)}
+          <button type="button" onClick={() => setSettings((s) => !s)} aria-expanded={settings} className="pt-chip rounded-full px-2.5 py-1 text-xs" data-pt-settings>⚙ Aparência</button>
+          {settings && (
+            <div className="pt-card absolute right-0 top-full z-30 mt-2 w-[min(92vw,420px)] space-y-3 rounded-2xl p-4 text-sm shadow-xl" data-pt-settings-panel>
+              <div className="flex items-center gap-2"><span className="pt-muted w-14 text-xs">Tema</span>
+                {(["claro", "escuro"] as const).map((t) => <button key={t} type="button" onClick={() => setTheme(t)} aria-current={theme === t ? "true" : undefined} className="pt-chip rounded-full px-3 py-1 text-xs capitalize">{t}</button>)}
+              </div>
+              <div className="flex flex-wrap items-center gap-2"><span className="pt-muted w-14 text-xs">Paleta</span>
+                {Object.entries(PALETTES).map(([key, p]) => (
+                  <button key={key} type="button" onClick={() => setPalKey(key)} aria-current={palKey === key ? "true" : undefined} className="pt-chip inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs">
+                    <span className="flex">{[p.a, p.b, p.c].map((c) => <i key={c} className="-ml-1 inline-block h-3.5 w-3.5 rounded-full border border-white first:ml-0" style={{ background: c }} />)}</span>{p.name}
+                  </button>
+                ))}
+              </div>
+              <p className="pt-muted text-xs">Fica salvo só neste navegador.</p>
+            </div>
+          )}
         </div>
       </header>
 
-      {settings && (
-        <div className="pt-card mb-6 flex flex-wrap items-center gap-6 rounded-2xl p-4 text-sm" data-pt-settings-panel>
-          <div className="flex items-center gap-2"><span className="pt-muted text-xs">Tema</span>
-            {(["claro", "escuro"] as const).map((t) => <button key={t} type="button" onClick={() => setTheme(t)} aria-current={theme === t ? "true" : undefined} className="pt-chip rounded-full px-3 py-1 text-xs capitalize">{t}</button>)}
-          </div>
-          <div className="flex flex-wrap items-center gap-2"><span className="pt-muted text-xs">Paleta</span>
-            {Object.entries(PALETTES).map(([key, p]) => (
-              <button key={key} type="button" onClick={() => setPalKey(key)} aria-current={palKey === key ? "true" : undefined} className="pt-chip inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs">
-                <span className="flex">{[p.a, p.b, p.c].map((c) => <i key={c} className="-ml-1 inline-block h-3.5 w-3.5 rounded-full border border-white first:ml-0" style={{ background: c }} />)}</span>{p.name}
-              </button>
-            ))}
-          </div>
-          <p className="pt-muted text-xs">Fica salvo só neste navegador.</p>
-        </div>
-      )}
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-3 grid shrink-0 grid-cols-2 gap-3 xl:grid-cols-4">
         {[
           { t: "Faturamento", v: brl(k.revenue), delta: <Delta now={k.revenue} prev={k.prevRevenue} money /> },
           { t: "Vendas", v: k.orders.toLocaleString("pt-BR"), delta: <Delta now={k.orders} prev={k.prevOrders} /> },
           { t: "Ticket médio", v: brl(k.ticket), delta: <Delta now={k.ticket} prev={k.prevTicket} money /> },
           k.visitors != null ? { t: "Visitantes no site", v: k.visitors.toLocaleString("pt-BR"), delta: <Delta now={k.visitors} prev={k.prevVisitors} /> } : { t: "Clientes que compraram", v: k.buyers.toLocaleString("pt-BR"), delta: <Delta now={k.buyers} prev={k.prevBuyers} /> },
         ].map((c) => (
-          <div key={c.t} className="pt-card rounded-2xl p-5" data-pt-kpi>
-            <p className="pt-muted text-xs font-medium uppercase tracking-[0.12em]">{c.t}</p>
-            <p className="mt-2 font-sans text-2xl font-medium tabular-nums">{c.v}</p>
-            <div className="mt-2">{c.delta}</div>
+          <div key={c.t} className="pt-card rounded-2xl px-4 py-3" data-pt-kpi>
+            <p className="pt-muted text-[11px] font-medium uppercase tracking-[0.12em]">{c.t}</p>
+            <p className="mt-1 font-sans text-xl font-medium tabular-nums">{c.v}</p>
+            <div className="mt-1 truncate">{c.delta}</div>
           </div>
         ))}
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
-        <Card title="Faturamento · últimos 12 meses" className="xl:col-span-2"><RevenueChart data={d.monthly} pal={pal} /></Card>
-        <Card title={`Meta de ${MES[+d.month.key.slice(5, 7) - 1]}`}><GoalGauge month={d.month} pal={pal} /></Card>
-      </div>
-
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
-        <Card title="Vendas por canal">
-          <div className="flex items-center gap-5">
-            <svg viewBox="0 0 140 140" className="h-32 w-32 shrink-0 -rotate-90" role="img" aria-label="Participação dos canais">
+      <div className="pt-main">
+        <Card title="Faturamento · últimos 12 meses" className="pt-c6 pt-wide"><RevenueChart data={d.monthly} pal={pal} /></Card>
+        <Card title={`Meta de ${MES[+d.month.key.slice(5, 7) - 1]}`} className="pt-c3"><GoalGauge month={d.month} pal={pal} /></Card>
+        <Card title="Vendas por canal" className="pt-c3">
+          <div className="flex h-full flex-col items-center justify-center gap-3">
+            <svg viewBox="0 0 140 140" className="min-h-0 w-full max-w-[120px] flex-1 -rotate-90" role="img" aria-label="Participação dos canais">
               <circle cx="70" cy="70" r={R} fill="none" className="pt-track" strokeWidth="18" />
               {totalCh > 0 && d.channels.map((c) => { const len = (c.cents / totalCh) * C; const el = <circle key={c.key} cx="70" cy="70" r={R} fill="none" stroke={chColor[c.key]} strokeWidth="18" strokeDasharray={`${Math.max(0, len - 2)} ${C}`} strokeDashoffset={-acc} />; acc += len; return el; })}
             </svg>
-            <ul className="min-w-0 flex-1 space-y-2.5 text-sm">
+            <ul className="w-full shrink-0 space-y-1.5 text-xs">
               {d.channels.map((c) => (
-                <li key={c.key}><div className="flex items-center justify-between gap-2"><span className="inline-flex items-center gap-2"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: chColor[c.key] }} />{c.label}</span><span className="font-medium tabular-nums">{(c.shareBps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</span></div><p className="pt-muted text-xs">{brl(c.cents)} · {c.count} venda(s)</p></li>
+                <li key={c.key} className="flex items-center justify-between gap-2" title={`${brl(c.cents)} · ${c.count} venda(s)`}><span className="inline-flex min-w-0 items-center gap-2"><i className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: chColor[c.key] }} /><span className="truncate">{c.label}</span></span><span className="shrink-0 tabular-nums"><b className="font-medium">{(c.shareBps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</b> <span className="pt-muted">· {brlShort(c.cents)}</span></span></li>
               ))}
             </ul>
           </div>
         </Card>
-        <Card title="Visitas ao site · dia e hora" className="xl:col-span-2">{d.heatmap ? <Heatmap grid={d.heatmap} pal={pal} /> : <p className="pt-muted text-sm">Sem acesso aos dados de visitas.</p>}</Card>
-      </div>
-
-      <div className="mt-4 grid gap-4 xl:grid-cols-5">
-        <Card title="Últimas vendas" className="xl:col-span-3">
+        <Card title="Visitas ao site · dia e hora" className="pt-c5 pt-wide">{d.heatmap ? <Heatmap grid={d.heatmap} pal={pal} /> : <p className="pt-muted text-sm">Sem acesso aos dados de visitas.</p>}</Card>
+        <Card title="Últimas vendas" className="pt-c4">
           {d.recent.length ? (
-            <ul className="-mx-2">
-              {d.recent.map((r) => (
+            <ul className="-mx-2 h-full overflow-hidden">
+              {d.recent.slice(0, 6).map((r) => (
                 <li key={r.id}>
-                  <Link href={r.href} className="pt-row flex items-center gap-3 rounded-lg px-2 py-2.5">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[11px] font-semibold text-white" style={{ background: chColor[r.channel] }}>{r.channel === "ml" ? "ML" : r.channel === "site" ? "Site" : "Dir"}</span>
-                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{r.who}</span><span className="pt-muted block truncate text-xs">{CH_LABEL[r.channel]} · {r.ref}</span></span>
-                    <span className="text-right"><span className="block text-sm font-medium tabular-nums">{brl(r.cents)}</span><span className="pt-muted block text-xs">{new Date(r.when).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })}</span></span>
+                  <Link href={r.href} className="pt-row flex items-center gap-2.5 rounded-lg px-2 py-1.5">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[9px] font-semibold text-white" style={{ background: chColor[r.channel] }}>{r.channel === "ml" ? "ML" : r.channel === "site" ? "Site" : "Dir"}</span>
+                    <span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium">{r.who}</span><span className="pt-muted block truncate text-[11px]">{CH_LABEL[r.channel]} · {r.ref}</span></span>
+                    <span className="text-right"><span className="block text-xs font-medium tabular-nums">{brlShort(r.cents)}</span><span className="pt-muted block text-[11px]">{new Date(r.when).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })}</span></span>
                   </Link>
                 </li>
               ))}
             </ul>
           ) : <p className="pt-muted text-sm">Nenhuma venda no período.</p>}
         </Card>
-        <Card title="Produtos mais vendidos" className="xl:col-span-2">
+        <Card title="Mais vendidos" className="pt-c3">
           {d.top.length ? (
-            <ol className="space-y-3">
-              {d.top.map((t, i) => { const max = d.top[0].cents || 1; return (
-                <li key={t.code + t.name}>
-                  <div className="flex items-baseline justify-between gap-2 text-sm"><span className="min-w-0 truncate"><span className="pt-muted mr-2 tabular-nums">{i + 1}</span>{t.name}</span><span className="shrink-0 font-medium tabular-nums">{brlShort(t.cents)}</span></div>
-                  <div className="mt-1 flex items-center gap-2"><div className="pt-cell h-1.5 flex-1 overflow-hidden rounded-full"><div className="h-full rounded-full" style={{ width: `${(t.cents / max) * 100}%`, background: pal.b }} /></div><span className="pt-muted w-14 text-right text-[11px]">{t.quantity} un.</span></div>
+            <ol className="h-full space-y-2 overflow-hidden">
+              {d.top.slice(0, 6).map((t, i) => { const max = d.top[0].cents || 1; return (
+                <li key={t.code + t.name} title={`${t.name} · ${brl(t.cents)} · ${t.quantity} un.`}>
+                  <div className="flex items-baseline justify-between gap-2 text-xs"><span className="min-w-0 truncate"><span className="pt-muted mr-1.5 tabular-nums">{i + 1}</span>{t.name}</span><span className="shrink-0 font-medium tabular-nums">{brlShort(t.cents)}</span></div>
+                  <div className="pt-cell mt-1 h-1.5 overflow-hidden rounded-full"><div className="h-full rounded-full" style={{ width: `${(t.cents / max) * 100}%`, background: pal.b }} /></div>
                 </li>
               ); })}
             </ol>
           ) : <p className="pt-muted text-sm">Nenhuma venda no período.</p>}
         </Card>
       </div>
-      <p className="pt-muted mt-6 text-center text-[11px]">Versão de teste do painel. Os números seguem as mesmas regras do Dashboard (vendas diretas, site e Mercado Livre sem tarifas).</p>
     </div>
   );
 }
