@@ -12,6 +12,7 @@ export type MenuIcon =
 export const MENU: { href: string; label: string; group: MenuGroup; icon: MenuIcon; perm: AdminPermission | AdminPermission[]; levels?: string[] }[] = [
   { href: "/admin/meu-dia", label: "Meu dia", group: "Visão geral", icon: "sun", perm: ["DASHBOARD", "ORDERS", "LOGISTICS", "FINANCE", "STOCK"] },
   { href: "/admin", label: "Dashboard", group: "Visão geral", icon: "dashboard", perm: "DASHBOARD" },
+  { href: "/admin/painel-teste", label: "Painel (teste)", group: "Visão geral", icon: "chart", perm: "DASHBOARD" }, // TESTE: para remover, apague esta linha e a pasta src/app/admin/painel-teste
 
   { href: "/admin/pedidos", label: "Pedidos", group: "Vendas", icon: "bag", perm: "ORDERS" },
   { href: "/admin/orcamentos", label: "Orçamentos", group: "Vendas", icon: "file", perm: "ORDERS" },
