@@ -103,12 +103,13 @@ export async function setPlannedMethod(actorId: string, receivableId: string, me
   ]);
 }
 
-export const BILLING_STEPS = ["faturar", "boletos", "emitidos", "atraso", "recebido"] as const;
+export const BILLING_STEPS = ["faturar", "boletos", "enviar", "emitidos", "atraso", "recebido"] as const;
 export type BillingStep = (typeof BILLING_STEPS)[number];
 export const billingFilterSchema = z.object({
   etapa: z.enum(BILLING_STEPS).catch("faturar"),
   q: z.string().trim().max(120).optional().catch(undefined), pedido: z.string().max(60).optional().catch(undefined),
   de: z.string().optional().catch(undefined), ate: z.string().optional().catch(undefined), // período do "recebido"
+  enviados: z.enum(["1"]).optional().catch(undefined), // "prontos para enviar": mostrar os já enviados
 });
 
 /** Tudo da esteira: vendas a faturar e parcelas por etapa, com os números do topo. */

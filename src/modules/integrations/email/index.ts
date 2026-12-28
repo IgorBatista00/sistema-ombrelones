@@ -12,7 +12,8 @@ export type EmailTemplate =
   | { kind: "quote-available"; orderNumber: string; url: string }
   | { kind: "quote-requested-admin"; orderNumber: string; company: string; url: string }
   | { kind: "order-shipped"; orderNumber: string; url: string; tracking?: string | null }
-  | { kind: "order-delivered"; orderNumber: string; url: string };
+  | { kind: "order-delivered"; orderNumber: string; url: string }
+  | { kind: "billing-docs"; subject: string; text: string };
 
 const brand = "Ombrelar";
 
@@ -32,12 +33,16 @@ export function render(t: EmailTemplate): { subject: string; text: string } {
       return { subject: `Nova solicitação de cotação — pedido nº ${t.orderNumber}`, text: `${t.company} solicitou cotação de frete.\n${t.url}` };
     case "order-shipped":
       return { subject: `Pedido nº ${t.orderNumber} expedido`, text: `Seu pedido foi expedido.${t.tracking ? `\nRastreamento: ${t.tracking}` : ""}\n${t.url}` };
+    case "billing-docs":
+      return { subject: t.subject, text: t.text };
     case "order-delivered":
       return { subject: `Pedido nº ${t.orderNumber} entregue`, text: `A entrega do pedido nº ${t.orderNumber} foi confirmada.\n${t.url}` };
   }
 }
 
-export async function sendEmail(to: string, template: EmailTemplate) {
+export type EmailAttachment = { filename: string; content: Buffer };
+
+export async function sendEmail(to: string, template: EmailTemplate, attachments: EmailAttachment[] = []) {
   const { subject, text } = render(template);
   const provider = process.env.EMAIL_PROVIDER;
   if (!provider) {
@@ -48,7 +53,7 @@ export async function sendEmail(to: string, template: EmailTemplate) {
     console.error(`[email] PENDENTE: EMAIL_PROVIDER não configurado. E-mail "${subject}" não enviado.`);
     return { sent: false, reason: "not-configured" as const };
   }
-  if (provider === "resend") return sendViaResend(to, subject, text);
+  if (provider === "resend") return sendViaResend(to, subject, text, attachments);
   console.error(`[email] Provedor "${provider}" não suportado (use "resend").`);
   return { sent: false, reason: "not-implemented" as const };
 }
@@ -57,7 +62,7 @@ export async function sendEmail(to: string, template: EmailTemplate) {
 export const isEmailConfigured = () => process.env.EMAIL_PROVIDER === "resend" && !!process.env.RESEND_API_KEY?.trim() && !!process.env.EMAIL_FROM?.trim();
 
 /** Resend (resend.com): plano gratuito de 3.000 e-mails/mês (100/dia). Remetente precisa ser de um domínio verificado lá. */
-async function sendViaResend(to: string, subject: string, text: string) {
+async function sendViaResend(to: string, subject: string, text: string, attachments: EmailAttachment[] = []) {
   const key = process.env.RESEND_API_KEY?.trim(), from = process.env.EMAIL_FROM?.trim();
   if (!key || !from) {
     console.error("[email] PENDENTE: RESEND_API_KEY ou EMAIL_FROM não configurados.");
@@ -67,8 +72,8 @@ async function sendViaResend(to: string, subject: string, text: string) {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: [to], subject, text, ...(process.env.EMAIL_REPLY_TO?.trim() ? { reply_to: process.env.EMAIL_REPLY_TO.trim() } : {}) }),
-      signal: AbortSignal.timeout(10_000),
+      body: JSON.stringify({ from, to: [to], subject, text, ...(attachments.length ? { attachments: attachments.map((a) => ({ filename: a.filename, content: a.content.toString("base64") })) } : {}), ...(process.env.EMAIL_REPLY_TO?.trim() ? { reply_to: process.env.EMAIL_REPLY_TO.trim() } : {}) }),
+      signal: AbortSignal.timeout(attachments.length ? 30_000 : 10_000),
     });
     if (!res.ok) {
       const body = (await res.json().catch(() => ({}))) as { name?: string; message?: string };

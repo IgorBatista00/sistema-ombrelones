@@ -1038,6 +1038,7 @@ model Sale {
   receivables     Receivable[]
   documents       FinanceDocument[]
   notes           SaleNote[]
+  dispatches      SaleDispatch[]
 
   category String? // categoria interna do pedido
 
@@ -1692,4 +1693,22 @@ model SalesTableItem {
 
   @@unique([tableId, variantId])
   @@index([variantId])
+}
+
+/// Envio da NF e dos boletos ao cliente (Financeiro › Prontos para enviar). O link público usa um token (guardado só o hash).
+model SaleDispatch {
+  id          String   @id @default(cuid())
+  saleId      String
+  tokenHash   String   @unique
+  expiresAt   DateTime
+  sentAt      DateTime @default(now())
+  sentById    String
+  sentBy      String // nome (exibição)
+  email       String?
+  emailStatus String // enviado | falhou | sem_email | nao_configurado
+  whatsapp    String? // número usado no link do WhatsApp
+  docIds      String[]
+  sale        Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@index([saleId, sentAt])
 }

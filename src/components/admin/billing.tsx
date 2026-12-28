@@ -125,3 +125,40 @@ export function UndoButton({ kind, id, label }: { kind: "nf" | "boleto"; id: str
   return <button className="text-xs text-muted hover:text-danger hover:underline disabled:opacity-50" disabled={pending}
     onClick={() => { if (confirm(kind === "nf" ? "Desfazer o registro da NF desta venda? O arquivo anexado continua nos documentos." : "Desfazer o registro do boleto desta parcela? O PDF do boleto anexado a ela também será removido.")) start(async () => { const r = kind === "nf" ? await clearInvoiceAction(id) : await clearBoletoAction(id); if (!r.ok) alert(r.error); router.refresh(); }); }}>{label}</button>;
 }
+
+/** "Enviar para cliente": e-mail com a NF e os boletos anexados + WhatsApp com a mensagem e o link (abre numa nova aba). */
+export function SendDocsButton({ saleId, code, client, email, whatsapp, again }: { saleId: string; code: string; client: string; email: string | null; whatsapp: string | null; again?: boolean }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string; wa?: string | null } | null>(null);
+  async function send() {
+    setBusy(true); setMsg(null);
+    const w = whatsapp ? window.open("about:blank", "_blank") : null; // abre já no clique (o navegador bloqueia janelas abertas depois)
+    try {
+      const r = await fetch("/api/admin/financeiro/enviar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ saleId }) });
+      const raw = (await r.json().catch(() => ({}))) as { error?: string | { message?: string }; message?: string; data?: { emailStatus?: string; whatsappUrl?: string | null } };
+      const j = { ...raw.data, error: typeof raw.error === "string" ? raw.error : raw.error?.message ?? raw.message };
+      if (!r.ok) { w?.close(); setMsg({ tone: "err", text: j.error ?? "Não foi possível enviar." }); return; }
+      if (w && j.whatsappUrl) w.location.href = j.whatsappUrl; else w?.close();
+      const em = j.emailStatus === "enviado" ? `E-mail enviado para ${email}.` : j.emailStatus === "sem_email" ? "Cliente sem e-mail cadastrado." : j.emailStatus === "nao_configurado" ? "E-mail não enviado: o envio de e-mail não está configurado." : "O e-mail falhou.";
+      setMsg({ tone: j.emailStatus === "enviado" || j.whatsappUrl ? "ok" : "err", text: `${em}${j.whatsappUrl ? " O WhatsApp abriu com a mensagem pronta: confira e toque em enviar." : ""}`, wa: j.whatsappUrl });
+    } finally { setBusy(false); }
+  }
+  return (
+    <>
+      <button type="button" onClick={() => { setMsg(null); setOpen(true); }} className={`inline-flex h-9 items-center whitespace-nowrap rounded px-3 text-sm font-medium ${again ? "border border-line hover:border-ink" : "bg-ink text-white hover:opacity-90"}`} data-send-docs={code}>{again ? "Reenviar" : "Enviar para cliente"}</button>
+      {open && (
+        <Dialog title={`${again ? "Reenviar" : "Enviar"} NF e boletos · ${code}`} sub={client} onClose={() => { if (busy) return; setOpen(false); if (msg?.tone === "ok") router.refresh(); }}>
+          <ul className="mt-4 space-y-2 text-sm">
+            <li className="flex gap-2"><span className="w-20 shrink-0 text-muted">E-mail</span>{email ? <span className="break-all">{email} <span className="text-xs text-muted">(com os arquivos anexados)</span></span> : <span className="text-warning">sem e-mail válido no cadastro</span>}</li>
+            <li className="flex gap-2"><span className="w-20 shrink-0 text-muted">WhatsApp</span>{whatsapp ? <span>{whatsapp} <span className="text-xs text-muted">(abre com a mensagem e o link)</span></span> : <span className="text-warning">sem celular válido no cadastro</span>}</li>
+          </ul>
+          {msg && <p className={`mt-4 rounded px-3 py-2 text-sm ${msg.tone === "ok" ? "bg-success/10 text-success" : "bg-danger/10 text-danger"}`} role="status">{msg.text}{msg.wa && <> <a className="link" href={msg.wa} target="_blank" rel="noopener">Abrir o WhatsApp de novo</a></>}</p>}
+          <div className="mt-5 flex justify-end gap-2">
+            <button type="button" className="h-10 rounded px-4 text-sm text-muted hover:text-ink" onClick={() => { setOpen(false); if (msg?.tone === "ok") router.refresh(); }} disabled={busy} data-send-close>{msg?.tone === "ok" ? "Fechar" : "Cancelar"}</button>
+            {msg?.tone !== "ok" && <button type="button" className="h-10 rounded bg-ink px-4 text-sm font-medium text-white disabled:opacity-50" onClick={send} disabled={busy || (!email && !whatsapp)} data-send-confirm>{busy ? "Enviando..." : "Enviar agora"}</button>}
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}

@@ -21,7 +21,8 @@ import { ExpenseActions, ExpenseToolbar } from "@/components/admin/expenses";
 import { MlSheetImportButton } from "@/components/admin/ml-sheet-import";
 import { billingFilterSchema, billingView, type BillingStep } from "@/modules/finance/billing";
 import { PARCEL_STAGE_LABEL } from "@/modules/finance/billing-rules";
-import { BoletoButton, InvoiceButton, PlannedMethodSelect, UndoButton } from "@/components/admin/billing";
+import { BoletoButton, InvoiceButton, PlannedMethodSelect, SendDocsButton, UndoButton } from "@/components/admin/billing";
+import { readyToSendView } from "@/modules/finance/dispatch";
 import { expensesView } from "@/modules/finance/expenses";
 import { EXPENSE_STATE_LABEL } from "@/modules/finance/expense-rules";
 import { DOC_TYPES } from "@/modules/finance/document-rules";
@@ -222,7 +223,7 @@ async function OtherIncomes({ f }: { f: FinanceFilters }) {
 /** Faturamento e cobrança: esteira das vendas do funil — a faturar → boleto a emitir → boleto emitido → recebido. */
 async function Billing({ sp }: { sp: Record<string, string | undefined> }) {
   const f = billingFilterSchema.parse(sp);
-  const v = await billingView(f);
+  const [v, rs] = await Promise.all([billingView(f), readyToSendView({ q: f.q, pedido: f.pedido, enviados: f.enviados === "1" })]);
   const k = v.kpis;
   const opts = await orderCategoryOptions();
   const hrefStep = (etapa: BillingStep) => `/admin/financeiro?${new URLSearchParams({ aba: "faturamento", etapa, ...(f.q ? { q: f.q } : {}), ...(f.pedido ? { pedido: f.pedido } : {}) })}`;
@@ -248,12 +249,13 @@ async function Billing({ sp }: { sp: Record<string, string | undefined> }) {
   return (
     <>
       <p className="mb-4 max-w-4xl text-sm text-muted">Vendas fechadas nos orçamentos: informe a NF, registre os boletos das parcelas e dê baixa quando receber. Clique em cada etapa para ver a lista do que falta. (Mercado Livre e site faturam pelo próprio canal.)</p>
-      <div className="kpis mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="kpis mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         {step("faturar", "1", "A faturar", String(k.faturar.count), `${formatBRL(k.faturar.cents)}${k.faturar.urgent ? ` · ${k.faturar.urgent} já entregue/em rota` : ""}`, k.faturar.urgent ? "danger" : undefined)}
         {step("boletos", "2", "Boletos a emitir", String(k.boletos.count), `${formatBRL(k.boletos.cents)}${k.boletos.dueSoon ? ` · ${k.boletos.dueSoon} vencem em até 7 dias` : ""}`)}
-        {step("emitidos", "3", "Boletos emitidos", String(k.emitidos.count), `${formatBRL(k.emitidos.cents)} aguardando pagamento${k.emitidos.overdue ? ` · ${k.emitidos.overdue} vencido(s)` : ""}`)}
+        {step("enviar", "3", "Prontos para enviar", String(rs.pendingCount), `${formatBRL(rs.pendingCents)} · NF e boletos prontos para mandar ao cliente`)}
+        {step("emitidos", "4", "Boletos emitidos", String(k.emitidos.count), `${formatBRL(k.emitidos.cents)} aguardando pagamento${k.emitidos.overdue ? ` · ${k.emitidos.overdue} vencido(s)` : ""}`)}
         {step("atraso", "!", "Em atraso", formatBRL(k.atraso.cents), `${k.atraso.count} parcela(s) vencida(s)`, k.atraso.count ? "danger" : undefined)}
-        {step("recebido", "4", "Recebido", formatBRL(k.recebido.cents), `${k.recebido.count} parcela(s) · ${k.recebido.from.split("-").reverse().join("/")} a ${k.recebido.to.split("-").reverse().join("/")}`)}
+        {step("recebido", "5", "Recebido", formatBRL(k.recebido.cents), `${k.recebido.count} parcela(s) · ${k.recebido.from.split("-").reverse().join("/")} a ${k.recebido.to.split("-").reverse().join("/")}`)}
       </div>
       <form className="card mb-5 flex flex-wrap items-end gap-3 p-4" role="search">
         <input type="hidden" name="aba" value="faturamento" /><input type="hidden" name="etapa" value={f.etapa} />
@@ -282,6 +284,27 @@ async function Billing({ sp }: { sp: Record<string, string | undefined> }) {
         <Table head={["Vencimento", "Venda", "Parcela", "Valor", "Forma", "", ""]} empty={v.aEmitir.length === 0}>
           {v.aEmitir.map((p) => parcelRow(p, <BoletoButton receivableId={p.id} code={p.code} client={p.clientName} label={p.label} amount={formatBRL(p.amountCents)} due={day(p.dueDate)} compact />))}
         </Table>
+      )}
+      {f.etapa === "enviar" && (
+        <>
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+            <Link href={hrefStep("enviar")} aria-current={!f.enviados ? "true" : undefined} className={`rounded-full border px-3 py-1 ${!f.enviados ? "border-ink bg-ink text-white" : "border-line hover:border-ink"}`}>A enviar ({rs.pendingCount})</Link>
+            <Link href={`${hrefStep("enviar")}&enviados=1`} aria-current={f.enviados ? "true" : undefined} className={`rounded-full border px-3 py-1 ${f.enviados ? "border-ink bg-ink text-white" : "border-line hover:border-ink"}`}>Já enviados ({rs.sentCount})</Link>
+            <span className="text-xs text-muted">Vendas com NF informada e todos os boletos das parcelas registrados. O envio manda um e-mail com os arquivos e abre o WhatsApp com a mensagem pronta.</span>
+          </div>
+          <Table head={["Venda", "NF", "Boletos", "Contato do cliente", f.enviados ? "Enviado" : "Valor", ""]} empty={rs.list.length === 0}>
+            {rs.list.map((s) => (
+              <tr key={s.id} data-ready-send={s.code}>
+                <Td><Link className="font-medium hover:underline" href={`/admin/financeiro/venda/${s.id}`}>{s.code}</Link><div className="max-w-56 truncate text-xs text-muted">{s.clientName}</div></Td>
+                <Td className="text-xs"><span className="font-medium">NF {s.invoiceNumber}</span>{s.nfDocs.length ? s.nfDocs.map((d) => <a key={d.id} className="link block max-w-40 truncate" href={`/api/admin/financeiro/documentos/${d.id}`} target="_blank" rel="noopener">{d.fileName}</a>) : <div className="text-warning">sem arquivo da NF (vai só o número)</div>}</Td>
+                <Td className="text-xs">{s.boletos.length ? s.boletos.map((b) => <div key={b.id}>{b.label} · {day(b.dueDate)} · {formatBRL(b.amountCents)}{!b.docs.length && !b.line ? <span className="text-warning"> (sem arquivo)</span> : !b.docs.length ? <span className="text-muted"> (só a linha)</span> : null}</div>) : <span className="text-muted">sem boleto{s.otherParcels ? ` (${s.otherParcels} parcela(s) por Pix/cartão)` : ""}</span>}</Td>
+                <Td className="text-xs">{s.email ? <div className="max-w-52 truncate" title={s.email}>{s.email}</div> : <div className="text-warning">sem e-mail</div>}{s.whatsapp ? <div>{s.whatsapp}</div> : <div className="text-warning">sem celular</div>}</Td>
+                <Td className="whitespace-nowrap text-xs">{f.enviados && s.last ? <>{s.last.sentAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}<div className="text-muted">por {s.last.sentBy}</div><div className="text-muted">{s.last.emailStatus === "enviado" ? "e-mail enviado" : s.last.emailStatus === "sem_email" ? "sem e-mail" : "e-mail não enviado"}{s.last.whatsapp ? " · WhatsApp" : ""}</div></> : <span className="text-sm">{formatBRL(s.totalCents)}</span>}</Td>
+                <Td className="text-right"><SendDocsButton saleId={s.id} code={s.code} client={s.clientName} email={s.email} whatsapp={s.whatsapp} again={!!s.last} /></Td>
+              </tr>
+            ))}
+          </Table>
+        </>
       )}
       {f.etapa === "emitidos" && (
         <Table head={["Vencimento", "Venda", "Parcela", "Valor", "Forma", "Boleto", ""]} empty={v.emitidos.length === 0}>
