@@ -5,6 +5,7 @@ export const LEVELS = [
   { key: "COMERCIAL", label: "Comercial", hint: "Orçamentos, funil, pedidos e clientes." },
   { key: "EXPEDICAO", label: "Expedição", hint: "Logística, entregas, estoque e ordens de compra." },
   { key: "FINANCEIRO", label: "Financeiro", hint: "Financeiro, faturamento, cobrança e dashboard." },
+  { key: "APRESENTACAO", label: "Apresentação", hint: "Só o Painel, em tela cheia, para deixar numa TV. Não vê nem altera mais nada." },
 ] as const;
 export type LevelKey = (typeof LEVELS)[number]["key"];
 export const levelLabel = (k: string | null | undefined) => LEVELS.find((l) => l.key === k)?.label ?? "Sem nível";
@@ -26,7 +27,11 @@ const ALL = AREAS.map((a) => a.key) as AreaKey[];
 /** Áreas que só o Adm pode ter (evita que alguém se dê mais acesso). */
 export const ADM_ONLY: AreaKey[] = ["ADMIN_USERS"];
 
-export type LevelMatrix = Record<Exclude<LevelKey, "ADM">, AreaKey[]>;
+/** Níveis com acesso fixo (fora da tabela de níveis): o Apresentação só abre o Painel. */
+export const FIXED_LEVELS = ["ADM", "APRESENTACAO"] as const;
+export const PRESENTATION_HOME = "/admin/painel";
+export const isPresentation = (level: string | null | undefined) => level === "APRESENTACAO";
+export type LevelMatrix = Record<Exclude<LevelKey, (typeof FIXED_LEVELS)[number]>, AreaKey[]>;
 export const DEFAULT_MATRIX: LevelMatrix = {
   COMERCIAL: ["ORDERS", "CUSTOMERS"],
   EXPEDICAO: ["LOGISTICS", "STOCK"],
@@ -45,7 +50,9 @@ export function normalizeMatrix(raw: unknown): LevelMatrix {
 }
 
 export function permissionsFor(level: LevelKey, matrix: LevelMatrix): AreaKey[] {
-  return level === "ADM" ? [...ALL] : ALL.filter((a) => matrix[level].includes(a));
+  if (level === "ADM") return [...ALL];
+  if (level === "APRESENTACAO") return [];
+  return ALL.filter((a) => matrix[level].includes(a));
 }
 
 /** Um nível precisa de pelo menos uma área, senão a pessoa entra e não vê nada. */
@@ -84,6 +91,7 @@ export function generateTempPassword(rand: (n: number) => number = cryptoRand) {
 export const COMERCIAL_DENIED_AREAS: AreaKey[] = ["DASHBOARD", "FINANCE"];
 export const COMERCIAL_DENIED_TABS = ["/admin/mercadolivre", "/admin/marketing"];
 export function effectiveAccess(a: { level: string | null; permissions: readonly string[]; hiddenTabs: readonly string[] }) {
+  if (a.level === "APRESENTACAO") return { permissions: [] as string[], hiddenTabs: [] as string[] }; // só o Painel (ver session/layout)
   if (a.level !== "COMERCIAL") return { permissions: [...a.permissions], hiddenTabs: [...a.hiddenTabs] };
   return { permissions: a.permissions.filter((p) => !COMERCIAL_DENIED_AREAS.includes(p as AreaKey)), hiddenTabs: [...new Set([...a.hiddenTabs, ...COMERCIAL_DENIED_TABS])] };
 }

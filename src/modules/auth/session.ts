@@ -107,6 +107,7 @@ export async function requireAdminPage(permission: AdminPermission | AdminPermis
   if (!v.user) redirect("/entrar?next=/admin");
   if (!v.admin) redirect("/");
   if (v.user.mustChangePassword) redirect("/trocar-senha");
+  if (v.admin.level === "APRESENTACAO") redirect("/admin/painel"); // usuário de TV: só o Painel
   const need = Array.isArray(permission) ? permission : [permission];
   if (!need.some((p) => v.admin!.permissions.includes(p))) redirect("/admin/sem-acesso");
   if (v.admin.hiddenTabs.length) {
@@ -114,4 +115,27 @@ export async function requireAdminPage(permission: AdminPermission | AdminPermis
     if (path && isHiddenPath(path, v.admin.hiddenTabs)) redirect("/admin/sem-acesso");
   }
   return { ...v, user: v.user, admin: v.admin };
+}
+
+/** Painel (TV): quem tem Dashboard ou o usuário Apresentação. */
+export async function requirePainelViewer() {
+  const v = await getViewer();
+  if (!v.user) redirect("/entrar?next=/admin/painel");
+  if (!v.admin) redirect("/");
+  if (v.user.mustChangePassword) redirect("/trocar-senha");
+  const tv = v.admin.level === "APRESENTACAO";
+  if (!tv && !v.admin.permissions.includes("DASHBOARD")) redirect("/admin/sem-acesso");
+  return { ...v, user: v.user, admin: v.admin, tv };
+}
+
+/** Renova a sessão de quem está com o Painel aberto (TV ligada não pode cair por tempo). Só em rota de API. */
+export async function renewSession() {
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (!token) return false;
+  const expiresAt = new Date(Date.now() + ttlDays() * 86_400_000);
+  const r = await db.session.updateMany({ where: { id: sha256(token), expiresAt: { gt: new Date() } }, data: { expiresAt } });
+  if (!r.count) return false;
+  jar.set(SESSION_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", expires: expiresAt });
+  return true;
 }

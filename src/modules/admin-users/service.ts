@@ -90,7 +90,7 @@ export async function updateAdminUser(actorId: string, userId: string, input: un
     const err = guardChange({ actorId, targetId: userId, targetLevel: u.adminRole.level, targetActive: u.isActive, nextLevel: f.level, nextActive: u.isActive, activeAdmCount: await activeAdmCount(tx) });
     if (err) throw new AppError("FORBIDDEN", err, 409);
     const m = await getLevelMatrix(tx);
-    const custom = f.level !== "ADM" && f.customAccess;
+    const custom = f.level !== "ADM" && f.level !== "APRESENTACAO" && f.customAccess;
     const perms = custom ? cleanAreas(f.permissions) : permissionsFor(f.level, m);
     if (custom && perms.length === 0) throw new AppError("VALIDATION", "Marque pelo menos uma área para esta pessoa.", 422);
     const markupIds = f.markupIds.length ? (await tx.markupProfile.findMany({ where: { id: { in: f.markupIds } }, select: { id: true } })).map((x) => x.id) : [];

@@ -5,8 +5,7 @@ import { mlSalesView, range } from "@/modules/mercadolivre/service";
 import { spDay } from "@/modules/purchase-orders/rules";
 
 /**
- * PAINEL (TESTE) — dados só de leitura, a partir das mesmas regras do Dashboard.
- * Tudo deste teste fica na pasta src/app/admin/painel-teste + 1 linha no menu: para remover, apague os dois.
+ * Painel — dados só de leitura, a partir das mesmas regras do Dashboard.
  */
 const DAY = 86_400_000;
 const isoToUtc = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));

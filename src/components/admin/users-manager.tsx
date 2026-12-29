@@ -32,6 +32,7 @@ type Access = { customAccess: boolean; permissions: string[]; hiddenTabs: string
 /** Acesso só desta pessoa: áreas (ou as do nível), abas do menu e markups que pode usar nos orçamentos. */
 function AccessEditor({ level, matrix, markups, value, onChange }: { level: string; matrix: LevelMatrix; markups: MarkupOpt[]; value: Access; onChange: (v: Access) => void }) {
   if (!level || level === "ADM") return <p className="mt-3 rounded border border-line bg-ink/[0.02] p-3 text-xs text-muted">O Adm sempre acessa todas as abas e todos os markups.</p>;
+  if (level === "APRESENTACAO") return <p className="mt-3 rounded border border-line bg-ink/[0.02] p-3 text-xs text-muted" data-tv-hint>Este usuário só abre o <b className="font-medium">Painel</b>, em tela cheia, sem menu. Ideal para deixar logado numa TV: o painel se atualiza sozinho a cada minuto e a sessão não expira enquanto ele estiver aberto.</p>;
   const perms = value.customAccess ? value.permissions : permissionsFor(level as LevelKey, matrix);
   const can = (m: (typeof MENU)[number]) => (Array.isArray(m.perm) ? m.perm : [m.perm]).some((p) => perms.includes(p));
   const com = level === "COMERCIAL";
@@ -197,14 +198,14 @@ export function LevelMatrixEditor({ initial, counts }: { initial: LevelMatrix; c
   const [m, setM] = useState<LevelMatrix>(initial);
   const [msg, setMsg] = useState<string | null>(null);
   const { err, pending, go } = useAct();
-  const levels = LEVELS.filter((l) => l.key !== "ADM") as { key: keyof LevelMatrix; label: string }[];
+  const levels = LEVELS.filter((l) => l.key !== "ADM" && l.key !== "APRESENTACAO") as { key: keyof LevelMatrix; label: string }[];
   const toggle = (lv: keyof LevelMatrix, a: AreaKey) => { setMsg(null); setM((s) => ({ ...s, [lv]: s[lv].includes(a) ? s[lv].filter((x) => x !== a) : [...s[lv], a] })); };
   const dirty = JSON.stringify(m) !== JSON.stringify(initial);
   return (
     <div>
       <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-line text-[11px] uppercase tracking-label text-muted"><tr><th className="px-4 py-3 font-normal">Área do painel</th>{LEVELS.map((l) => <th key={l.key} className="px-4 py-3 text-center font-normal">{l.label}<span className="block normal-case tracking-normal">{counts[l.key] ?? 0} usuário(s)</span></th>)}</tr></thead>
+          <thead className="border-b border-line text-[11px] uppercase tracking-label text-muted"><tr><th className="px-4 py-3 font-normal">Área do painel</th>{LEVELS.filter((l) => l.key !== "APRESENTACAO").map((l) => <th key={l.key} className="px-4 py-3 text-center font-normal">{l.label}<span className="block normal-case tracking-normal">{counts[l.key] ?? 0} usuário(s)</span></th>)}</tr></thead>
           <tbody className="divide-y divide-line">{AREAS.map((a) => (
             <tr key={a.key} data-area={a.key}>
               <td className="px-4 py-3"><span className="font-medium">{a.label}</span>{a.hint && <span className="block text-xs text-muted">{a.hint}</span>}</td>
@@ -216,7 +217,7 @@ export function LevelMatrixEditor({ initial, counts }: { initial: LevelMatrix; c
             </tr>))}</tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-muted">O Adm sempre tem acesso a tudo. “Usuários e níveis de acesso” é exclusivo do Adm. O Comercial nunca vê Dashboard, Financeiro, Marketing nem Mercado Livre (só as próprias vendas, em “Minhas vendas”). Ao salvar, o acesso de quem já está em cada nível muda na hora (o menu da pessoa se ajusta no próximo clique).</p>
+      <p className="mt-3 text-xs text-muted">O Adm sempre tem acesso a tudo. “Usuários e níveis de acesso” é exclusivo do Adm. O Comercial nunca vê Dashboard, Financeiro, Marketing nem Mercado Livre (só as próprias vendas, em “Minhas vendas”). O nível Apresentação só abre o Painel (para TV) e não entra nesta tabela. Ao salvar, o acesso de quem já está em cada nível muda na hora (o menu da pessoa se ajusta no próximo clique).</p>
       <Err e={err} />
       {msg && <p className="mt-3 rounded border border-success/40 bg-success/5 p-2 text-sm text-success" role="status">{msg}</p>}
       <div className="mt-4 flex justify-end gap-2">

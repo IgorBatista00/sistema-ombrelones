@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { PainelData } from "./data";
 
 /**
- * PAINEL (TESTE) — visual alternativo do Dashboard: tema claro/escuro e paletas ficam só neste navegador
- * (localStorage), sem nada no banco. Para remover o teste: apague a pasta painel-teste e a linha do menu.
+ * Painel: visão geral em uma tela. Tema e paleta ficam neste navegador (cada TV/computador escolhe o seu);
+ * a meta do mês fica no sistema. Atualiza sozinho a cada minuto e mantém a sessão viva (TV).
  */
 type Palette = { name: string; a: string; b: string; c: string; aDark: string };
 const PALETTES: Record<string, Palette> = {
@@ -102,10 +103,19 @@ function RevenueChart({ data, pal }: { data: PainelData["monthly"]; pal: Palette
 }
 
 /** Meta do mês: semicírculo com o realizado, a projeção pelo ritmo atual e a meta (guardada neste navegador). */
-function GoalGauge({ month, pal }: { month: PainelData["month"]; pal: Palette }) {
-  const [goalTxt, setGoalTxt] = useStored<string>(`painel-teste:meta:${month.key}`, "");
-  const [edit, setEdit] = useState(false);
-  const goal = Math.round(Number(goalTxt.replace(/\./g, "").replace(",", ".")) * 100) || 0;
+function GoalGauge({ month, pal, goal, canEdit }: { month: PainelData["month"]; pal: Palette; goal: number | null; canEdit: boolean }) {
+  const router = useRouter();
+  const [edit, setEdit] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
+  const [goalTxt, setGoalTxt] = useState(goal ? (goal / 100).toLocaleString("pt-BR") : "");
+  async function save(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setErr(null);
+    const n = goalTxt.trim() ? Math.round(Number(goalTxt.replace(/\./g, "").replace(",", ".")) * 100) : null;
+    const r = await fetch("/api/admin/painel/meta", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ month: month.key, cents: n }) }).catch(() => null);
+    setBusy(false);
+    if (!r?.ok) { setErr("Não foi possível salvar a meta."); return; }
+    setEdit(false); router.refresh();
+  }
+  goal = goal ?? 0;
   const proj = month.day ? Math.round((month.revenue / month.day) * month.days) : 0;
   const pct = goal ? Math.min(1, month.revenue / goal) : 0;
   const R = 80, C = Math.PI * R;
@@ -115,7 +125,7 @@ function GoalGauge({ month, pal }: { month: PainelData["month"]; pal: Palette })
         <path d="M20 100 A80 80 0 0 1 180 100" fill="none" className="pt-track" strokeWidth="16" strokeLinecap="round" />
         {pct > 0 && <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke={pal.b} strokeWidth="16" strokeLinecap="round" strokeDasharray={`${C * pct} ${C}`} style={{ transition: "stroke-dasharray .8s ease" }} />}
         <text x="100" y="86" textAnchor="middle" fontSize="26" fontWeight="600" className="pt-text">{goal ? `${Math.round((month.revenue / goal) * 100)}%` : "—"}</text>
-        <text x="100" y="106" textAnchor="middle" fontSize="10" className="pt-axis">{goal ? "da meta do mês" : "defina a meta"}</text>
+        <text x="100" y="106" textAnchor="middle" fontSize="10" className="pt-axis">{goal ? "da meta do mês" : canEdit ? "defina a meta" : "meta não definida"}</text>
       </svg>
       <dl className="mt-1 grid w-full shrink-0 grid-cols-3 gap-2 text-center text-xs">
         <div><dt className="pt-muted">Realizado</dt><dd className="font-medium">{brlShort(month.revenue)}</dd></div>
@@ -123,12 +133,13 @@ function GoalGauge({ month, pal }: { month: PainelData["month"]; pal: Palette })
         <div><dt className="pt-muted">Meta</dt><dd className="font-medium">{goal ? brlShort(goal) : "—"}</dd></div>
       </dl>
       {edit ? (
-        <form className="mt-2 flex w-full shrink-0 gap-2" onSubmit={(e) => { e.preventDefault(); setEdit(false); }}>
+        <form className="mt-2 flex w-full shrink-0 gap-2" onSubmit={save}>
           <input autoFocus inputMode="decimal" placeholder="Ex.: 150.000" value={goalTxt} onChange={(e) => setGoalTxt(e.target.value.replace(/[^\d.,]/g, ""))} className="pt-input h-9 min-w-0 flex-1 rounded-lg px-3 text-sm" aria-label="Meta do mês em reais" />
-          <button className="h-9 rounded-lg px-3 text-sm font-medium text-white" style={{ background: pal.a }}>OK</button>
+          <button disabled={busy} className="h-9 rounded-lg px-3 text-sm font-medium text-white disabled:opacity-60" style={{ background: pal.a }}>{busy ? "…" : "OK"}</button>
         </form>
-      ) : <button type="button" onClick={() => setEdit(true)} className="pt-muted mt-2 shrink-0 text-xs underline underline-offset-2 hover:opacity-80">{goal ? "Alterar meta" : "Definir meta do mês"}</button>}
-      <p className="pt-muted mt-0.5 shrink-0 text-[10px]" title="A meta fica salva só neste navegador">Dia {month.day} de {month.days}</p>
+      ) : canEdit ? <button type="button" onClick={() => setEdit(true)} className="pt-muted mt-2 shrink-0 text-xs underline underline-offset-2 hover:opacity-80" data-pt-goal>{goal ? "Alterar meta" : "Definir meta do mês"}</button> : null}
+      {err && <p className="mt-1 text-xs text-red-600">{err}</p>}
+      <p className="pt-muted mt-0.5 shrink-0 text-[10px]">Dia {month.day} de {month.days}</p>
     </div>
   );
 }
@@ -155,9 +166,23 @@ function Heatmap({ grid, pal }: { grid: number[][]; pal: Palette }) {
   );
 }
 
-export function Painel({ d, name, periodLabel, periods, current }: { d: PainelData; name: string; periodLabel: string; periods: readonly (readonly [string, string])[]; current: string }) {
-  const [theme, setTheme] = useStored<"claro" | "escuro">("painel-teste:tema", "claro");
-  const [palKey, setPalKey] = useStored<string>("painel-teste:paleta", "ombrelar");
+const REFRESH_MS = 60_000, PING_MS = 6 * 60 * 60_000;
+
+export function Painel({ d, goal, canEditGoal, tv, name, periodLabel, periods, current }: { d: PainelData; goal: number | null; canEditGoal: boolean; tv: boolean; name: string; periodLabel: string; periods: readonly (readonly [string, string])[]; current: string }) {
+  const router = useRouter();
+  const [updated, setUpdated] = useState<Date | null>(null);
+  useEffect(() => { setUpdated(new Date()); }, [d]);
+  // atualiza sozinho a cada minuto (pausa com a aba escondida) e renova a sessão (a TV não desloga)
+  useEffect(() => {
+    const tick = () => { if (document.visibilityState === "visible") router.refresh(); };
+    const ping = () => { fetch("/api/admin/painel/ping", { method: "POST" }).catch(() => {}); };
+    ping();
+    const a = setInterval(tick, REFRESH_MS), b = setInterval(ping, PING_MS);
+    return () => { clearInterval(a); clearInterval(b); };
+  }, [router]);
+  const fullscreen = () => { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); else el.requestFullscreen?.().catch(() => {}); };
+  const [theme, setTheme] = useStored<"claro" | "escuro">("painel:tema", "claro");
+  const [palKey, setPalKey] = useStored<string>("painel:paleta", "ombrelar");
   const [settings, setSettings] = useState(false);
   const base = PALETTES[palKey] ?? PALETTES.ombrelar;
   const pal = theme === "escuro" ? { ...base, a: base.aDark } : base; // no escuro a cor principal clareia para aparecer
@@ -168,39 +193,40 @@ export function Painel({ d, name, periodLabel, periods, current }: { d: PainelDa
   // rosca dos canais
   let acc = 0; const R = 54, C = 2 * Math.PI * R;
   return (
-    <div className={`painel-teste ${theme === "escuro" ? "pt-dark" : ""} relative -mx-4 -my-5 px-4 py-5 md:-m-10 md:p-5`} data-painel-teste>
+    <div className={`painel-x ${theme === "escuro" ? "pt-dark" : ""} relative -mx-4 -my-5 px-4 py-5 md:-m-10 md:p-5`} data-painel>
       <style>{`
-        .painel-teste{--bg:#f6f4ef;--card:#fff;--line:#e6e8ee;--text:#112750;--muted:#5b6b8c;--cell:#eef0f4;background:var(--bg);color:var(--text)}
-        .painel-teste.pt-dark{--bg:#0d1424;--card:#151e33;--line:#26314a;--text:#eef2fa;--muted:#93a1bd;--cell:#1d2740}
-        .painel-teste .pt-card{background:var(--card);border:1px solid var(--line)}
-        .painel-teste .pt-muted{color:var(--muted)} .painel-teste .pt-text{fill:var(--text);color:var(--text)}
-        .painel-teste .pt-axis{fill:var(--muted);color:var(--muted)} .painel-teste .pt-grid{stroke:var(--line)} .painel-teste .pt-guide{stroke:var(--muted)}
-        .painel-teste .pt-track{stroke:var(--cell)} .painel-teste .pt-cell{background:var(--cell)}
-        .painel-teste .pt-tip{background:var(--card);border:1px solid var(--line);color:var(--text)}
-        .painel-teste .pt-input{background:var(--bg);border:1px solid var(--line);color:var(--text)}
-        .painel-teste .pt-up{background:rgba(22,163,74,.12);color:#15803d} .painel-teste.pt-dark .pt-up{color:#4ade80}
-        .painel-teste .pt-down{background:rgba(220,38,38,.12);color:#b91c1c} .painel-teste.pt-dark .pt-down{color:#f87171}
-        .painel-teste .pt-row:hover{background:var(--bg)}
-        .painel-teste .pt-chip{border:1px solid var(--line)} .painel-teste .pt-chip[aria-current="true"]{background:var(--text);color:var(--card);border-color:var(--text)}
-              .painel-teste .pt-main{display:grid;gap:12px;margin-top:12px;grid-template-columns:minmax(0,1fr)}
-        .painel-teste .pt-main>section{min-height:260px}
-        @media (min-width:768px){.painel-teste .pt-main{grid-template-columns:repeat(2,minmax(0,1fr))}.painel-teste .pt-wide{grid-column:span 2}}
+        .painel-x{--bg:#f6f4ef;--card:#fff;--line:#e6e8ee;--text:#112750;--muted:#5b6b8c;--cell:#eef0f4;background:var(--bg);color:var(--text)}
+        .painel-x.pt-dark{--bg:#0d1424;--card:#151e33;--line:#26314a;--text:#eef2fa;--muted:#93a1bd;--cell:#1d2740}
+        .painel-x .pt-card{background:var(--card);border:1px solid var(--line)}
+        .painel-x .pt-muted{color:var(--muted)} .painel-x .pt-text{fill:var(--text);color:var(--text)}
+        .painel-x .pt-axis{fill:var(--muted);color:var(--muted)} .painel-x .pt-grid{stroke:var(--line)} .painel-x .pt-guide{stroke:var(--muted)}
+        .painel-x .pt-track{stroke:var(--cell)} .painel-x .pt-cell{background:var(--cell)}
+        .painel-x .pt-tip{background:var(--card);border:1px solid var(--line);color:var(--text)}
+        .painel-x .pt-input{background:var(--bg);border:1px solid var(--line);color:var(--text)}
+        .painel-x .pt-up{background:rgba(22,163,74,.12);color:#15803d} .painel-x.pt-dark .pt-up{color:#4ade80}
+        .painel-x .pt-down{background:rgba(220,38,38,.12);color:#b91c1c} .painel-x.pt-dark .pt-down{color:#f87171}
+        .painel-x .pt-row:hover{background:var(--bg)}
+        .painel-x .pt-chip{border:1px solid var(--line)} .painel-x .pt-chip[aria-current="true"]{background:var(--text);color:var(--card);border-color:var(--text)}
+              .painel-x .pt-main{display:grid;gap:12px;margin-top:12px;grid-template-columns:minmax(0,1fr)}
+        .painel-x .pt-main>section{min-height:260px}
+        @media (min-width:768px){.painel-x .pt-main{grid-template-columns:repeat(2,minmax(0,1fr))}.painel-x .pt-wide{grid-column:span 2}}
         /* tela cheia: tudo numa tela só, sem rolar (computador com pelo menos 1024 × 600) */
         @media (min-width:1024px) and (min-height:600px){
-          .painel-teste{height:100dvh;overflow:hidden;display:flex;flex-direction:column}
-          .painel-teste .pt-main{flex:1;min-height:0;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
-          .painel-teste .pt-main>section{min-height:0}
-          .painel-teste .pt-main>.pt-c6{grid-column:span 6}.painel-teste .pt-main>.pt-c5{grid-column:span 5}.painel-teste .pt-main>.pt-c4{grid-column:span 4}.painel-teste .pt-main>.pt-c3{grid-column:span 3}
+          .painel-x{height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+          .painel-x .pt-main{flex:1;min-height:0;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+          .painel-x .pt-main>section{min-height:0}
+          .painel-x .pt-main>.pt-c6{grid-column:span 6}.painel-x .pt-main>.pt-c5{grid-column:span 5}.painel-x .pt-main>.pt-c4{grid-column:span 4}.painel-x .pt-main>.pt-c3{grid-column:span 3}
         }
       `}</style>
 
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-sans text-xl font-medium leading-tight">{hello}, {name.split(" ")[0]} <span className="pt-muted ml-1 align-middle text-[10px] font-medium uppercase tracking-[0.14em]">painel · teste</span></h1>
+          <h1 className="font-sans text-xl font-medium leading-tight">{tv ? "Ombrelar · Painel de vendas" : `${hello}, ${name.split(" ")[0]}`} <span className="pt-muted ml-1 align-middle text-[10px] font-medium uppercase tracking-[0.14em]" title="Atualiza sozinho a cada minuto"><i className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-green-500 align-middle" />ao vivo{updated ? ` · ${updated.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}` : ""}</span></h1>
           <p className="pt-muted text-xs">{periodLabel}: {dBr(d.period.de)} a {dBr(d.period.ate)} · comparado com {dBr(d.period.prevDe)} a {dBr(d.period.prevAte)}</p>
         </div>
         <div className="relative flex flex-wrap items-center gap-1.5">
           {periods.map(([key, label]) => <Link key={key} href={`?dias=${key}`} aria-current={current === key ? "true" : undefined} className="pt-chip rounded-full px-2.5 py-1 text-xs">{label}</Link>)}
+          <button type="button" onClick={fullscreen} className="pt-chip rounded-full px-2.5 py-1 text-xs" title="Tela cheia (TV)" data-pt-full>⛶ Tela cheia</button>
           <button type="button" onClick={() => setSettings((s) => !s)} aria-expanded={settings} className="pt-chip rounded-full px-2.5 py-1 text-xs" data-pt-settings>⚙ Aparência</button>
           {settings && (
             <div className="pt-card absolute right-0 top-full z-30 mt-2 w-[min(92vw,420px)] space-y-3 rounded-2xl p-4 text-sm shadow-xl" data-pt-settings-panel>
@@ -214,7 +240,8 @@ export function Painel({ d, name, periodLabel, periods, current }: { d: PainelDa
                   </button>
                 ))}
               </div>
-              <p className="pt-muted text-xs">Fica salvo só neste navegador.</p>
+              <p className="pt-muted text-xs">Tema e paleta ficam salvos só neste navegador (cada TV ou computador escolhe o seu).</p>
+              {tv && <button type="button" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }).catch(() => {}); window.location.assign("/entrar?next=/admin/painel"); }} className="pt-chip rounded-full px-3 py-1 text-xs" data-pt-logout>Sair deste usuário</button>}
             </div>
           )}
         </div>
@@ -237,7 +264,7 @@ export function Painel({ d, name, periodLabel, periods, current }: { d: PainelDa
 
       <div className="pt-main">
         <Card title="Faturamento · últimos 12 meses" className="pt-c6 pt-wide"><RevenueChart data={d.monthly} pal={pal} /></Card>
-        <Card title={`Meta de ${MES[+d.month.key.slice(5, 7) - 1]}`} className="pt-c3"><GoalGauge month={d.month} pal={pal} /></Card>
+        <Card title={`Meta de ${MES[+d.month.key.slice(5, 7) - 1]}`} className="pt-c3"><GoalGauge month={d.month} pal={pal} goal={goal} canEdit={canEditGoal} /></Card>
         <Card title="Vendas por canal" className="pt-c3">
           <div className="flex h-full flex-col items-center justify-center gap-3">
             <svg viewBox="0 0 140 140" className="min-h-0 w-full max-w-[120px] flex-1 -rotate-90" role="img" aria-label="Participação dos canais">

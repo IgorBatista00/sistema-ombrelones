@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { getViewer } from "@/modules/auth/session";
 import { getSiteSettings } from "@/modules/companies/site-settings";
 import { AdminNav } from "@/components/admin/nav";
@@ -19,6 +20,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!v.user) redirect("/entrar?next=/admin");
   if (!v.admin) redirect("/");
   if (v.user.mustChangePassword) redirect("/trocar-senha");
+  // usuário Apresentação (TV): só o Painel, em tela cheia, sem menu
+  if (v.admin.level === "APRESENTACAO") {
+    const path = (await headers()).get("x-pathname") ?? "";
+    if (path && !path.startsWith("/admin/painel")) redirect("/admin/painel");
+    return <div className="min-h-dvh bg-[#f4f2ee]"><main id="conteudo" className="admin-main tv-main min-w-0 px-4 py-5 md:p-10">{children}</main></div>;
+  }
   const s = await getSiteSettings();
   const groups = allowedMenuGroups(v.admin.permissions, v.admin.hiddenTabs, v.admin.level);
   return (
